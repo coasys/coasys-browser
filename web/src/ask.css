@@ -1,0 +1,137 @@
+/* The one line at the bottom of a place, and the sheet over it with what was said. What else stands at the lower edge stands above the line. */
+:root { --line-room: 0px; }
+:root[data-ask] { --line-room: 66px; }
+:root[data-ask][data-where] { --line-room: 102px; }
+/* The back of a space ends above the line. What is beside the map is not to be seen there, and takes no room from it. */
+:root[data-ask] { --foot: var(--line-room); }
+@media (max-width: 699px) { :root[data-ask] { --foot: var(--row-high, 64px); } }
+body.flip-back .askline { --east: 0px; }
+.askline { position: fixed; z-index: 28; box-sizing: border-box; left: calc((100vw + var(--west, 0px) + var(--beside-call, 0px) - var(--east, 0px)) / 2); bottom: 12px; translate: -50% 0; width: clamp(240px, calc(100vw - var(--west, 0px) - var(--beside-call, 0px) - var(--east, 0px) - 200px), 680px); display: flex; flex-direction: column; border-radius: 24px; border: 1px solid var(--line); background: color-mix(in oklab, var(--surface) 96%, transparent); box-shadow: var(--shadow); color: var(--we-role-text); }
+.askline[hidden], .askline [hidden] { display: none !important; }
+.askline[data-writes] { border-color: color-mix(in oklab, var(--we-role-accent) 65%, var(--line)); }
+.askline button { font: inherit; color: inherit; cursor: pointer; }
+.askline :focus-visible { outline: 2px solid var(--we-role-accent); outline-offset: 1px; }
+.ask-row { display: flex; align-items: flex-end; gap: 6px; margin: 0; padding: 4px; min-height: 36px; cursor: text; }
+.ask-row > button { flex: none; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--dim); }
+.ask-row > button:hover { background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.askline .icon { width: 18px; height: 18px; font-size: 18px; color: inherit; }
+.ask-row > [data-do='send'] { background: var(--we-role-accent); color: var(--we-role-on-accent); }
+.ask-row > [data-do='send']:hover { background: var(--we-role-accent); color: var(--we-role-on-accent); filter: brightness(1.06); }
+.ask-row > [data-do='send']:disabled { background: none; color: var(--dim); filter: none; cursor: default; }
+.ask-row > [data-do='show'] .icon { transition: rotate 0.16s; }
+.askline[data-open] .ask-row > [data-do='show'] .icon { rotate: 180deg; }
+/* To whom: the one that is on is filled. Alone it only says who. */
+.ask-to { flex: none; display: flex; gap: 2px; padding: 2px; border-radius: 18px; background: var(--we-role-surface-sunken); cursor: default; }
+.ask-to button { position: relative; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border: 0; border-radius: 16px; background: none; color: var(--dim); font-size: 13px; font-weight: 600; }
+.ask-to button:hover { color: var(--we-role-text); }
+.ask-to button[aria-pressed='true'] { background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.ask-to button[data-to='agent'][aria-pressed='true'] { background: color-mix(in oklab, var(--we-role-accent) 20%, var(--surface)); }
+.ask-to button[data-news]::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--we-role-place-lilac); }
+.askline textarea { flex: 1; min-width: 0; box-sizing: border-box; height: 36px; max-height: 132px; padding: 8px 4px 8px 8px; border: 0; outline: none; resize: none; background: none; color: inherit; font: inherit; font-size: 14.5px; line-height: 20px; scrollbar-width: none; }
+.askline textarea:focus-visible { outline: none; }
+.askline textarea::placeholder { color: var(--dim); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ask-row > kbd { flex: none; align-self: center; margin-right: 2px; }
+.askline[data-writes] .ask-row > kbd { display: none; }
+.ask-why { flex: 1; min-width: 0; align-self: center; display: flex; align-items: center; gap: 10px; margin: 0; padding: 4px 6px 4px 8px; font-size: 13px; line-height: 1.35; color: var(--dim); cursor: default; }
+.ask-why span { flex: 1; min-width: 0; text-wrap: pretty; }
+.ask-why button { flex: none; min-height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: var(--we-role-accent); color: var(--we-role-on-accent); font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+/* The thing that is chosen and the place around it: the one that is filled is where the line goes. */
+.ask-where { display: flex; gap: 2px; margin: 4px 4px 0; padding: 2px; border-radius: 16px; background: var(--we-role-surface-sunken); }
+.ask-where button { position: relative; flex: 0 1 auto; min-width: 0; height: 28px; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: var(--dim); font-size: 13px; font-weight: 600; }
+.ask-where button span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-where button:hover { color: var(--we-role-text); }
+.ask-where button[aria-pressed='true'] { background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.ask-where button[data-news]::after { content: ''; position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--we-role-place-lilac); }
+[data-where] .frame.current .listing { padding-bottom: 36px; }
+
+.ask-sheet { display: flex; flex-direction: column; min-height: 0; height: min(270px, calc(100vh - var(--bar) - 250px)); border-bottom: 1px solid var(--line); }
+.askline[data-size='large'] .ask-sheet { height: max(200px, min(780px, calc(100vh - var(--bar) - 176px))); }
+[data-strip] .askline[data-size='large'] .ask-sheet { height: max(200px, min(780px, calc(100vh - var(--bar) - 248px))); }
+.ask-sheet header { flex: none; display: flex; align-items: center; gap: 2px; padding: 6px 8px 2px 10px; touch-action: none; }
+.ask-sheet header > button { flex: none; width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--dim); }
+.ask-sheet header button:hover { background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.ask-sheet header .icon { width: 16px; height: 16px; font-size: 16px; }
+.ask-tabs { flex: 1; min-width: 0; display: flex; gap: 2px; }
+.ask-tabs button { height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: none; color: var(--dim); font-size: 13px; font-weight: 600; }
+.ask-tabs button[aria-pressed='true'] { color: var(--we-role-text); background: var(--we-role-surface-raised); }
+.ask-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ask-body .agent { flex: 1; height: auto; padding: 6px 16px 12px; }
+.ask-body .side .panel { padding-top: 4px; }
+
+/* What stands at the lower edge of a map, a list or a page stands above the line. */
+@media (min-width: 700px) {
+  [data-ask] :is(.map-legend, .map-tilt) { bottom: var(--line-room); }
+  [data-ask] .map-legend { left: calc(var(--west, 0px) + var(--beside-call, 0px) + 12px); }
+  [data-ask] .map-tilt { left: calc(var(--west, 0px) + var(--beside-call, 0px) + 214px); }
+  [data-ask] .zoomer { bottom: var(--line-room); }
+  [data-ask] .hints { bottom: 22px; max-width: calc((100vw - 680px) / 2 - 28px); }
+  [data-ask] .tools { max-height: calc(100vh - var(--bar) - 60px - var(--line-room)); }
+  [data-ask][data-strip] .tools { max-height: calc(100vh - var(--bar) - 124px - var(--line-room)); }
+  [data-ask] .tools-note:not([data-why='read']) { bottom: calc(var(--line-room) + 8px); }
+  :root[data-ask][data-tools] .map-legend { max-height: calc(100vh - var(--bar) - var(--tools-h, 0px) - 70px - var(--line-room)); }
+  :root[data-ask][data-strip][data-tools] .map-legend { max-height: calc(100vh - var(--bar) - var(--tools-h, 0px) - 134px - var(--line-room)); }
+  [data-ask] .map-doors .more { bottom: calc(var(--line-room) + 50px); }
+  [data-ask] .maybe-round { bottom: calc(var(--line-room) + 8px); }
+  [data-ask] .maybes > .maybe-more { bottom: calc(var(--line-room) + 8px); }
+  [data-ask] .call[data-size='large'] { bottom: var(--line-room); }
+  [data-ask] .emptyplace { max-height: calc(50% - 62px - var(--line-room) - 6px); }
+  /* The sheet has the room beside it only in a wide window: in a smaller one what stands in the corners waits till it is shut. */
+  [data-ask][data-tight] :is(.map-tilt, .hints) { visibility: hidden; }
+  [data-ask][data-tight='very'] :is(.map-legend, .zoomer) { visibility: hidden; }
+  /* Between the legend and the buttons of the camera, which one still wants while one talks. */
+  [data-ask][data-tight='some'] .askline { width: min(680px, calc(100vw - var(--west, 0px) - var(--beside-call, 0px) - var(--east, 0px) - 428px)); }
+  /* Between two panels there is room for one of them. */
+  [data-ask][data-narrow] :is(.map-legend, .map-tilt) { visibility: hidden; }
+}
+/* So low a window has no room for both under the strip of a call. */
+@media (max-height: 760px) and (min-width: 700px) { [data-ask][data-strip] .map-legend { display: none; } }
+@media (max-width: 1340px) { [data-ask] .hints { display: none; } }
+@media (max-width: 900px) and (min-width: 700px) { .ask-to button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .ask-to button { padding: 0 9px; } }
+
+/* A view that is tried stands over the sheet, which is as small as it can be then. */
+[data-ask] .preview { bottom: calc(var(--line-room) + 8px); }
+[data-over] .preview { bottom: calc(var(--line-high, 330px) + 24px); }
+:root:has(.preview:not([hidden])) .askline[data-size] .ask-sheet { height: min(270px, calc(100vh - var(--bar) - 250px)); }
+
+/* What an empty place offers to begin with stands where the sheet opens: it is there again when that is shut. */
+[data-over] .emptyplace:has(.card) { visibility: hidden; }
+@media (max-height: 840px) { [data-over] .emptyplace:not(:has(.edit)) { visibility: hidden; } }
+
+/* A phone: the row at the bottom is the line, with the plus for what one can make at its left. */
+@media (max-width: 699px) {
+  .askline { left: 0; right: 0; bottom: var(--keys, 0px); translate: none; width: auto; border-width: 1px 0 0; border-radius: 0; background: var(--surface); z-index: 31; padding-bottom: env(safe-area-inset-bottom); }
+  .askline[data-open] { border-radius: 20px 20px 0 0; box-shadow: 0 -12px 40px rgb(0 0 0 / 0.4); }
+  .ask-row { gap: 6px; padding: 10px 8px; }
+  .ask-row > button { width: 44px; height: 44px; }
+  .ask-row > :is([data-do='plus'], [data-do='undo']) { border: 1px solid var(--line); color: var(--we-role-text); }
+  .ask-row > [data-do='plus'] .icon { transition: rotate 0.16s; }
+  [data-plus] .ask-row > [data-do='plus'] .icon { rotate: 45deg; }
+  .ask-to { border-radius: 22px; }
+  .ask-to button { height: 40px; width: 38px; padding: 0; justify-content: center; border-radius: 20px; }
+  .ask-to button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* Sixteen, or a phone goes nearer by itself when one writes. */
+  .askline textarea { height: 44px; padding: 12px 2px 12px 4px; font-size: 16px; }
+  .ask-why { padding-left: 4px; }
+  /* While one writes the line has the row for itself. */
+  .askline[data-writes] .ask-row > :is([data-do='plus'], [data-do='undo'], [data-do='show']) { display: none; }
+  .ask-row > [data-do='send']:disabled { display: none; }
+  .ask-row > [data-do='show'] { width: 34px; }
+  .ask-sheet { height: 42vh; }
+  .askline[data-size='large'] .ask-sheet { height: calc(100dvh - var(--bar) - var(--row-high, 64px) - 14px - var(--keys, 0px)); }
+  .ask-sheet header { position: relative; padding-top: 14px; }
+  .ask-sheet header::before { content: ''; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; translate: -50% 0; border-radius: 2px; background: var(--we-role-border-strong, var(--line)); }
+  .ask-sheet header > button { width: 40px; height: 40px; }
+  .ask-tabs button { height: 38px; }
+  /* What can be made comes up over the row when the plus is pressed. */
+  .ask-where { margin: 6px 8px 0; }
+  .ask-where button { flex: 1 1 0; height: 36px; }
+  [data-ask] .tools { bottom: calc(var(--row-high, 64px) + 1px); z-index: 30; border-radius: 18px 18px 0 0; padding-bottom: 10px; }
+  [data-ask]:not([data-plus]) .tools { display: none; }
+  [data-plus] :is(.map-steps.on, .map-tilt) { display: none; }
+  [data-ask] :is(.dock, .west), [data-ask][data-dropped] .west { bottom: var(--row-high, 64px); height: calc(58vh - 40px); z-index: 27; }
+  [data-ask] .kinds-all { bottom: calc(var(--row-high, 64px) + 8px); }
+  /* What lies over the map hides its buttons, and does not stand on them. */
+  :is([data-over], [data-dock], [data-picked], [data-west], [data-dropped]) :is(.map-tilt, .map-steps.on) { display: none; }
+  [data-over]:has(.askline[data-size='large']) :is(.map-legend, .horizon b, .sift, .whohere, .map-place .switch, .map-strip) { visibility: hidden; }
+}

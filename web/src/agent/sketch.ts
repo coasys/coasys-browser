@@ -4,7 +4,7 @@
  *
  * It is a session like those of the agent (`node/sessions.ts`), so it may read this one space and write nothing. It is taken away again.
  */
-import { shapeChange } from '../dna';
+import { type ShapeChange, shapeChange } from '../dna';
 import type { Draft } from '../dna-form';
 import type { Shape } from '../shapes';
 import { part, textOf, type Tree } from '../tree';
@@ -49,11 +49,20 @@ export function draftOf(reply: string, read: (text: string) => Tree, kinds: Map<
   const name = textOf(clean, 'NAME') ?? '';
   const c = shapeChange(clean, new Map([...kinds].filter(([k]) => k !== name)));
   if (typeof c === 'string') return c;
-  const colour = part(clean, 'COLOUR')?.[1];
+  return begun(clean, c);
+}
+const begun = (t: Tree, c: ShapeChange): Draft => {
+  const colour = part(t, 'COLOUR')?.[1];
   return {
-    kind: c.label || name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(), whatFor: c.whatFor, icon: c.icon, ...(typeof colour === 'number' ? { colour } : {}),
+    kind: c.label || c.name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(), whatFor: c.whatFor, icon: c.icon, ...(typeof colour === 'number' ? { colour } : {}),
     fields: c.add.map((f) => ({ name: f.name, type: f.type === 'ref' ? `>${f.of}` : f.type, why: f.whatFor, ...(f.options.length ? { options: f.options } : {}) })),
   };
+};
+/** The form for a kind, begun with a `SHAPE` that was looked at already. */
+export function draftIn(t: Tree): Draft | undefined {
+  const led = t[3].filter((c) => c[0] === 'RELATION').map((c) => textOf(c, 'SHAPE') ?? '');
+  const c = shapeChange(t, new Map(led.map((k) => [k, { name: k, cls: k, parents: [], abstract: false, properties: [] }])));
+  return typeof c === 'string' ? undefined : begun(t, c);
 }
 
 const wait = (ms: number, stop: AbortSignal): Promise<void> => new Promise((ok) => { const t = setTimeout(ok, ms); stop.addEventListener('abort', () => (clearTimeout(t), ok()), { once: true }); });

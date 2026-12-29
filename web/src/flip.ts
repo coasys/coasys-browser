@@ -66,8 +66,11 @@ export class Flip {
     this.el.append(this.page);
     this.page.tabIndex = -1;
     aim.go = (word, of) => { if (this.at) this.open(this.at.source, { word, of }); };
-    // The wheel is for the page, and two fingers make nothing bigger here.
-    this.el.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false });
+    // The wheel is for the page, also from the edge below it, and two fingers make nothing bigger here.
+    this.el.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || e.metaKey) e.preventDefault();
+      else if (!e.composedPath().includes(this.page)) this.page.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 16 : 1) });
+    }, { passive: false });
     addEventListener('keydown', this.key, true);
   }
   get turning(): boolean {
@@ -191,12 +194,12 @@ export class Flip {
     // A press on a button is the button's; every other key is one of the map, which is not there.
     if (e.key === 'Tab' || ((e.key === 'Enter' || e.key === ' ') && path.some((n) => n instanceof HTMLElement && /^(button|a|summary)$/i.test(n.tagName)))) return;
     if (e.key === 'Escape') {
-      if (path.some((n) => n instanceof Element && n.getAttribute('aria-expanded') === 'true' && !this.el.contains(n)) || this.host.escape()) return;
+      if (path.some((n) => n instanceof Element && n.getAttribute('aria-expanded') === 'true' && !this.el.contains(n))) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      return void this.close();
+      return void (this.host.escape() || this.close());
     }
-    if (path.some((n) => n instanceof Element && n.matches('.west, .call, .bar'))) return;
+    if (path.some((n) => n instanceof Element && n.matches('.west, .call, .bar, .askline'))) return;
     e.stopImmediatePropagation();
     const by = { ArrowDown: 60, ArrowUp: -60, PageDown: 0.9, ' ': e.shiftKey ? -0.9 : 0.9, PageUp: -0.9, End: Infinity, Home: -Infinity }[e.key];
     if (by === undefined) return;

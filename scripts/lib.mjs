@@ -60,7 +60,8 @@ export async function person(context, { url, token, query = '', shots, name = ''
   port();
   const page = await context.newPage();
   // The talk is shut at first, as for everybody (`check-look.mjs`). Most checks are about somebody who has it open.
-  if (!shut) await page.addInitScript(() => localStorage.getItem('dock') === null && localStorage.setItem('dock', 'talk'));
+  // It is pinned at the side then: over the line at the bottom, as it is at first, it is in `check-ask.mjs`.
+  if (!shut) await page.addInitScript(() => { if (localStorage.getItem('dock') === null) localStorage.setItem('dock', 'talk'), localStorage.setItem('ask-pin', 'yes'); });
   // Before a call one looks at oneself first (`check-around.mjs`). Most checks go in at once.
   if (!lobby) await page.addInitScript(() => localStorage.setItem('call-check', 'no'));
   // A call as a window, with all it has at hand. What everybody gets first is the strip (`check-hud.mjs`).
@@ -98,7 +99,7 @@ export async function person(context, { url, token, query = '', shots, name = ''
     },
     /** Type into the field that is open, and send it. */
     type: async (text) => { await page.keyboard.press('Control+A'); await page.keyboard.type(text); await page.keyboard.press('Enter'); await page.waitForTimeout(80); },
-    say: async (text) => { await page.locator('.side we-input input').fill(text); await page.keyboard.press('Enter'); },
+    say: async (text) => { await page.evaluate(() => window.browser.ask.target === 'chat' || window.browser.ask.choose('chat')); await page.locator('.askline textarea').fill(text); await page.keyboard.press('Enter'); },
     shot: async (n) => shots && page.screenshot({ path: `${shots}/${name}${n}.png` }),
   };
   if (token) await self.until(() => window.browser?.world.node.endsWith('/node|'), null, 20000);
@@ -107,8 +108,17 @@ export async function person(context, { url, token, query = '', shots, name = ''
 }
 /** Cards and circles of the level that lie under something the browser has fixed on the window, at rest. */
 export const covered = (page) => page.evaluate(() => {
-  const over = [...document.querySelectorAll('.rail, .dock, .west, .call, .tools, .horizon b, .saybar, .sift, .whohere')].filter((e) => { const s = getComputedStyle(e); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && e.getClientRects().length && e.childElementCount; }).map((e) => [e.className, e.getBoundingClientRect()]);
+  const over = [...document.querySelectorAll('.rail, .dock, .west, .call, .tools, .askline, .horizon b, .saybar, .sift, .whohere')].filter((e) => { const s = getComputedStyle(e); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && e.getClientRects().length && e.childElementCount; }).map((e) => [e.className, e.getBoundingClientRect()]);
   return [...document.querySelectorAll('.frame.near > .disc')].flatMap((d) => { const r = d.getBoundingClientRect(); return over.filter(([, o]) => r.x < o.right - 2 && r.right > o.x + 2 && r.y < o.bottom - 2 && r.bottom > o.y + 2).map(([c]) => `${d.parentElement.dataset.path.split('/').at(-1)} under ${c}`); });
+});
+
+/** What the browser has fixed on the window and lies on something else of it. Boxes that open for a moment are not asked about. */
+export const onEachOther = (page) => page.evaluate(() => {
+  const each = ['.bar', '.tools', '.zoomer', '.map-legend', '.map-tilt', '.hints', '.askline', '.dock', '.west', '.call', '.whohere', '.horizon b', '.sift :is(.line > button, .box)', '.hello', '.since', '.tools-note', '.map-place .switch', '.map-steps button', '.map-doors .way', '.emptyplace .card', '.emptyplace .edit', '.emptyplace .more', '.list-acts', '.maybe-round', '.preview'];
+  const all = each.flatMap((q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.childNodes.length).map((e) => { const r = e.getBoundingClientRect(); return { q, x: r.x, y: r.y, r: r.right, b: r.bottom }; })).filter((r) => r.r - r.x > 2 && r.b - r.y > 2);
+  const out = all.filter((r) => r.x < -1 || r.r > innerWidth + 1 || r.b > innerHeight + 1).map((r) => `${r.q} is out of the window`);
+  all.forEach((a, i) => { for (const b of all.slice(i + 1)) if (a.q !== b.q && a.x < b.r - 1 && b.x < a.r - 1 && a.y < b.b - 1 && b.y < a.b - 1) out.push(`${a.q} on ${b.q}: ${Math.round(Math.min(a.r, b.r) - Math.max(a.x, b.x))} x ${Math.round(Math.min(a.b, b.b) - Math.max(a.y, b.y))}`); });
+  return out;
 });
 
 /** The words of the names on circles and cards of the map that are cut in their middle, and the drawn names that another point is nearer to than their own. */

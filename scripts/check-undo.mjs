@@ -113,7 +113,7 @@ await phone.page.keyboard.press('Escape');
 await phone.settle(500);
 await phone.shot('5-undo');
 ok('and stands whole in the window, also beside long names', await phone.page.evaluate(() => [...document.querySelectorAll('.tools button')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), await phone.page.evaluate(() => [...document.querySelectorAll('.tools button')].map((b) => [b.innerText, Math.round(b.getBoundingClientRect().right)])));
-await phone.page.locator('.tools [data-tool=undo]').click();
+await phone.page.locator('.askline [data-do=undo]').click();
 ok('on a phone the arrow in the row takes it back', await poll(async () => (await node.value('soa://songs', 'soa://status')) === 'red', 6000), await node.value('soa://songs', 'soa://status'));
 ok('no mistakes on the pages', ![mira, yuki, phone].some((p) => p.errors.length), [mira.errors, yuki.errors, phone.errors]);
 await browser.close();

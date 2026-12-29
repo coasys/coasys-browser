@@ -130,7 +130,7 @@ async function cell(kind, n, ms) {
   const was = { [m.source]: await x(m), [t.source]: await x(t) };
   await both('move', spot, [coded, was], () => m.page.evaluate(([l, a, by]) => { const from = window.clock(); return { from, kind: window.browser.world.putThere(l, `${l}${a}`, ...by) ? 'REFUSAL' : 'RECEIPT' }; }, [m.at, coded, was[m.source].map((v) => -Math.sign(v || 1) * (0.05 + Math.random() * 0.1))]));
   const read = ([, text]) => [...document.querySelectorAll('.side [data-lines] [data-line], .side [data-lines]')].some((e) => e.innerText.includes(text));
-  await both('write a message', read, [`Said ${turn}`], async () => { await m.page.locator('.side we-input input').first().fill(`Said ${turn}`); const began = now(); await m.page.keyboard.press('Enter'); return { from: began }; });
+  await both('write a message', read, [`Said ${turn}`], async () => { await m.page.locator('.askline textarea').first().fill(`Said ${turn}`); const began = now(); await m.page.keyboard.press('Enter'); return { from: began }; });
   await space.mutate([{ op: 'update', class: cls, id, set: { title } }], { returns: { kind: 'none' } });
   for (const p of [m, t]) { if (p.errors.length) console.log(`     mistakes of the page: ${p.errors.slice(0, 3)}`); await p.page.context().close(); }
 }

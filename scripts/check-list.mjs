@@ -27,7 +27,7 @@ const tools = (p) => {
     arrow: async (a) => { await page.locator(`${now} .list-row[data-address="${a}"] button.arrow`).click(); await page.waitForTimeout(120); },
     head: async (label) => { await page.locator(`${now} .list-cols button`, { hasText: new RegExp(`^${label}`, 'i') }).first().click(); await page.waitForTimeout(120); },
     count: () => page.locator('.sift output').innerText(),
-    type: async (t) => { await page.keyboard.press('/'); await page.locator('.sift input').fill(t); await page.waitForTimeout(260); },
+    type: async (t) => { await page.keyboard.press('f'); await page.locator('.sift input').fill(t); await page.waitForTimeout(260); },
     pick: async (name, v) => { await page.locator(`.sift select[name="${name}"]`).selectOption(v); await page.waitForTimeout(200); },
     places: () => page.evaluate(() => JSON.stringify([...document.querySelectorAll('.frame.near')].map((f) => { const r = f.querySelector('.disc').getBoundingClientRect(); return [f.dataset.path.split('/').at(-1), r.x.toFixed(1), r.y.toFixed(1), r.width.toFixed(1)]; }).sort())),
     hold: (name, n) => page.evaluate((t) => window.browser.world.hold(t[0], t[1]), [name, crowd(name, n)]),

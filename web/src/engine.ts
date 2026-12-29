@@ -11,7 +11,7 @@ import { type PageSource, part, textOf, type Tree } from './tree';
 import init, { Engine } from './wasm/engine_wasm.js';
 
 export { page, part, textOf } from './tree';
-import { askPerson, briefly, type Choice, lastOf, type Question, say as sayIt, tellRun, Trust } from './trust';
+import { askPerson, briefly, type Choice, lastOf, type Question, say as sayIt, tellRun, together, Trust } from './trust';
 
 export type { PageSource, Tree } from './tree';
 
@@ -315,7 +315,7 @@ export async function sureAll(source: string, raws: Tree[], by: string): Promise
   const all = raws.map((r) => sayIt(r, (a) => open(source, a)));
   if (!all.length) return true;
   return (await asking({
-    ...all[0], sentence: all.map((a) => a.sentence).join(' '), parts: all.flatMap((a, i) => [...(i ? [{ text: ' ' }] : []), ...a.parts]), args: all.flatMap((a) => a.args),
+    ...all[0], ...together(all, raws, (a) => open(source, a)),
     view: '', label: '', raw: raws.length === 1 ? raws[0] : ['EMIT', null, false, raws.flatMap((r) => r[3])], own: false, by,
   })) === 'do';
 }

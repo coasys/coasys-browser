@@ -24,8 +24,10 @@ another one when the page is built. It has to allow the address this page is ser
 bar at once, and the page asks before it connects: whoever made the link chose the node.
 A node takes the token of its socket in the address only. So where a connection fails, the browser's own line about it in its console
 shows the token; the page itself writes it nowhere.
-The AI of the node is asked for only in a build with `VITE_CONNECT_AI=yes` (`web/src/node/byConnect.ts`), as the one on the web is (`netlify.toml`). Without it the sign-in page
-gets no right whose name has a space in it: an older one refused that.
+The page asks for the AI of the node too (`web/src/node/byConnect.ts`), for whoever connects and does not come to look only: the sign-in page takes that right since
+28 Dec 2026. A sign-in from before that has not got it, and is told to connect again. `VITE_CONNECT_AI=no` leaves it out, for an older sign-in page of one's own.
+What that is good for depends on the node. A guest of a host uses the models the host has, and can not set one up. The default model answers; where nobody has
+said which that is, the first for words does (`node/sessions.ts`).
 
 A source is called `<executor>/<uuid>`, and the executor itself `<executor>/node`, where the executor is its address: `127.0.0.1:12000`.
 These are names for this page. What is kept or sent to others has to go by the `ADDRESS` of the space.

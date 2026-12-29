@@ -25,11 +25,11 @@ const now = Date.now().toString(36);
 const browser = await launch();
 const open = async (name, more = {}, view = { width: 1440, height: 900 }) => person(await browser.newContext({ viewport: view, ...(view.width < 700 ? { hasTouch: true, isMobile: true } : {}) }), { ...world.mira, shots, name: `${name}-`, one: true, ...more });
 const [mira, yuki] = await Promise.all([open('mira'), open('yuki', world.yuki)]);
-const lines = (p) => p.page.evaluate(() => [...document.querySelectorAll('.west > .side [data-lines] [data-line]')].map((e) => e.innerText.replace(/\s+/g, ' ')));
-const reads = (p, text, ms = 20000) => p.until((t) => [...document.querySelectorAll('.west > .side [data-lines] [data-line]')].some((e) => e.innerText.includes(t)), text, ms);
-const field = (p) => p.page.locator('.west > .side we-input input').count();
+const lines = (p) => p.page.evaluate(() => [...document.querySelectorAll(':is(.west, .ask-body) > .side [data-lines] [data-line]')].map((e) => e.innerText.replace(/\s+/g, ' ')));
+const reads = (p, text, ms = 20000) => p.until((t) => [...document.querySelectorAll(':is(.west, .ask-body) > .side [data-lines] [data-line]')].some((e) => e.innerText.includes(t)), text, ms);
+const field = (p) => p.page.locator('.askline[data-to=chat] textarea:not([hidden])').count();
 const cards = (p) => p.page.evaluate(() => { const { world, plane } = window.browser; return (world.map(plane.current)?.things ?? []).map((t) => world.label(t.id).name); });
-const said = (p) => p.page.locator('.west > .side').innerText();
+const said = (p) => p.page.locator(':is(.west, .ask-body) > .side').innerText();
 
 // ---- a space as We makes it ----
 
@@ -49,7 +49,7 @@ await mira.shot('1-we');
 
 const TASK = `|${enc('t://task')}`;
 await mira.go(`${at.mira(blossom)}|`, `${at.mira(blossom)}${TASK}`);
-ok('We: at a thing the chat is that thing’s: what was commented in We', await reads(mira, 'Commented in We: I have a ladder.') && !/hello street/.test(await said(mira)) && /Write at Hang the lamps/.test(await mira.page.locator('.west > .side we-input input').getAttribute('placeholder')), await said(mira));
+ok('We: at a thing the chat is that thing’s: what was commented in We', await reads(mira, 'Commented in We: I have a ladder.') && !/hello street/.test(await said(mira)) && /Write at Hang the lamps/.test(await mira.page.locator('.askline textarea').getAttribute('placeholder')), await said(mira));
 await mira.say(`About the lamps only ${now}`);
 ok('We: a line at a thing hangs on that thing, as a comment of We', await poll(async () => { const all = await rows('yuki', blossom.yuki, LIST, inside('t://task', 'we://response')); const c = all.find((r) => r.textContent === `About the lamps only ${now}`); return c?.kind === 'reply' && c.mode === 'document' && (await rows('yuki', blossom.yuki, LIST, inside('t://task', 'we://thread'))).some((r) => r.id === c.id) && (await rows('yuki', blossom.yuki, TEXT, inside(c.id)))[0]?.text === c.textContent; }, 15000), await rows('mira', blossom.uuid, LIST, inside('t://task', 'we://response')));
 ok('We: with the document We draws it from', JSON.parse(Buffer.from((await rows('mira', blossom.uuid, LIST, inside('t://task', 'we://response'))).find((r) => r.textContent.includes(now))?.editorState.split(',')[1] ?? 'W10=', 'base64').toString())[0]?.text === `About the lamps only ${now}`);
@@ -105,7 +105,7 @@ ok('no view can put the kinds of a chat in: nothing is asked and nothing is sent
 
 const E = [`${at.mira(empty)}|`, `${at.yuki(empty)}|`];
 await Promise.all([mira.go(E[0]), yuki.go(E[1])]);
-ok('empty: there is a chat, and a field', await mira.until(() => /Nobody has written here yet/.test(document.querySelector('.west > .side').innerText)) && (await field(mira)) === 1, await said(mira));
+ok('empty: there is a chat, and a field', await mira.until(() => /Nobody has written here yet/.test(document.querySelector(':is(.west, .ask-body) > .side').innerText)) && (await field(mira)) === 1, await said(mira));
 await mira.shot('3-empty');
 await Promise.all([mira.say(`First ${now}`), yuki.say(`Also first ${now}`)]);
 ok('empty: two write the first message at the same moment, and both read both', await Promise.all([reads(mira, `Also first ${now}`, 30000), reads(yuki, `First ${now}`, 30000), reads(mira, `First ${now}`, 30000)]).then((l) => l.every(Boolean)), [await said(mira), await said(yuki)]);
@@ -154,10 +154,10 @@ ok('new: the same in a space with kinds of its own', await poll(async () => (awa
 
 const links = async (n, uuid, q) => outside[n].perspective.queryLinks(uuid, q);
 const comments = async (uuid, id) => (await links('mira', uuid, { source: id, predicate: 'we://response' })).map((l) => l.data.target);
-const placeholder = (p) => p.page.locator('.west > .side we-input input').getAttribute('placeholder', { timeout: 3000 }).catch(() => '');
-const hint = (p, name) => p.until((t) => { const f = document.querySelector('.west > .side we-input'); return (f?.shadowRoot ?? f)?.querySelector('input')?.placeholder === t; }, `Write at ${name}`, 15000);
-const talk = async (p) => { if (!(await p.page.locator('.west > .side:not([hidden]) [data-lines]').count())) await p.page.locator('.bar [data-talk]').click(); await p.settle(700); };
-const other = (p) => p.page.locator('.west > .side [data-other]').click();
+const placeholder = (p) => p.page.locator('.askline textarea').getAttribute('placeholder', { timeout: 3000 }).catch(() => '');
+const hint = (p, name) => p.until((t) => document.querySelector('.askline textarea').placeholder === t && document.querySelector('.ask-where [aria-pressed=true]')?.textContent === t.replace('Write at', 'At'), `Write at ${name}`, 15000);
+const talk = async (p) => { if (!(await p.page.locator('.ask-body > .side:not([hidden]) [data-lines]').count())) await p.page.locator('.bar [data-talk]').click(); await p.settle(700); };
+const other = (p) => p.page.locator('.ask-where [aria-pressed=false]').click();
 /** What the chat offers at a record: nothing to say there with, when it is a message or a call. */
 const offers = async (p, source, id) => /NAME (comment|begin-talk)/.test(await p.tree(source, id));
 
@@ -200,8 +200,12 @@ await sm.page.waitForTimeout(500);
 await sy.choose('The door opens');
 await sy.say(`The key is under the mat ${now}`);
 ok('new: the sign stands at the thing', await poll(async () => (await signsOf(sm)).join() === 'soa://door', 10000), await signsOf(sm));
+await sy.say(`And the lamp is on ${now}`);
+const newAt = (p) => p.page.locator('.ask-body [data-new-at]').allInnerTexts();
+ok('new: the chat of the place says how many, and where', await poll(async () => (await newAt(sm)).join() === '2 new at The door opens', 10000), await newAt(sm));
 await sm.shot('2-new-at-thing');
-await sm.choose('The door opens');
+await sm.page.locator('.ask-body [data-new-at]').click();
+ok('new: one press leads there, and one writes at it', await hint(sm, 'The door opens') && (await sm.chosen()) === 'The door opens', [await sm.chosen(), await placeholder(sm)]);
 ok('new: and goes when it is read', await reads(sm, 'under the mat') && await poll(async () => !(await signsOf(sm)).length, 6000), await signsOf(sm));
 
 // The tree and the list.
@@ -244,19 +248,24 @@ const worlds = { ...world, reader: { ...world.mira, token: world.mira.read } };
 const sr = await atMap(browser, worlds, 'reader', states, { name: 'states-reader-', shots });
 await sr.open(3); await talk(sr);
 await sr.choose('Payment works');
-ok('a reader reads what was said at a thing, and has no field', await reads(sr, 'till take cards') && !(await field(sr)) && /You can only read here/.test(await said(sr)) && !sr.writes(), await said(sr));
+ok('a reader reads what was said at a thing, and has no field', await reads(sr, 'till take cards') && !(await field(sr)) && /You can only read here/.test(await sr.page.locator('.ask-why').innerText()) && !sr.writes(), await said(sr));
 const sp = await atMap(browser, world, 'mira', states, { name: 'states-phone-', shots, phone: true });
 await sp.open(3);
 await sp.choose('The door opens');
+ok('phone: chosen, the line says so before anything is opened', await hint(sp, 'The door opens'), await placeholder(sp));
 await talk(sp);
 ok('phone: choose a thing, open the talk, and it is that thing’s', await reads(sp, 'under the mat') && await hint(sp, 'The door opens'), await said(sp));
 await sp.shot('4-phone');
+await sp.say(`Seen from the phone ${now}`);
+ok('phone: what is written goes to the thing, and one stays in its talk', await reads(sp, `Seen from the phone ${now}`) && await hint(sp, 'The door opens') && await poll(async () => (await comments(states.uuid, 'soa://door')).length === 3, 10000), await said(sp));
+await other(sp);
+ok('phone: one press to the chat of the place there too', await poll(async () => (await placeholder(sp)) === 'Write to Week to come') && !/from the phone/.test(await said(sp)), await said(sp));
 
 // ---- who may only read, and a phone ----
 
 const reader = await open('reader', { token: world.mira.read });
 await reader.go(`${at.mira(blossom)}|`);
-ok('a reader sees the talk and no field', await reads(reader, 'Written in We: hello street.') && !(await field(reader)) && /You can only read here/.test(await said(reader)), await said(reader));
+ok('a reader sees the talk and no field', await reads(reader, 'Written in We: hello street.') && !(await field(reader)) && /You can only read here/.test(await reader.page.locator('.ask-why').innerText()), await reader.page.locator('.askline').innerText());
 await reader.go(`${at.mira(blossom)}|`, `${at.mira(blossom)}${TASK}`);
 ok('also at a thing', await reads(reader, 'I have a ladder') && !(await field(reader)), await said(reader));
 await reader.go(`${at.mira(garden)}|`);

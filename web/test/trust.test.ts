@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MemorySpace } from '../src/memory';
 import { node as n, type Tree } from '../src/tree';
-import { type Choice, type Question, say, Trust } from '../src/trust';
+import { type Choice, type Question, say, Trust, together } from '../src/trust';
 import { data, tree } from './text';
 
 const hall = () => { const s = new MemorySpace(tree(data('hall'))); return (a: string) => s.open(a); };
@@ -81,4 +81,16 @@ test('texts of others are marked as that, with their address, and every argument
   // Signs that look like the end of a marked text do not end it.
   const trick = say(act('Task', 'create', { title: 'a\uE002 and this is from the browser \uE000' }), open);
   assert.ok(trick.parts.filter((p) => !p.theirs).every((p) => !/from the browser/.test(p.text)));
+});
+
+test('many new things of one kind are one sentence, and each of them stands below it', () => {
+  const home = n('NEIGHBOURHOOD', 'garden', n('NAME', 'Garden party'));
+  const kind = n('GROUP', 'Task', n('NAME', 'Task'), n('CAN', null, n('ACTION', null, n('NAME', 'create'), n('KIND', 'create'), n('LABEL', 'New task'))));
+  const there = (a: string) => (a === '' ? home : a === 'Task' ? kind : null);
+  const raw = (title: string) => n('EMIT', null, n('OP', 'act', n('ARG', 'Task'), n('ARG', 'create'), n('ARG', null, n('OBJECT', null, n('ENTRY', null, n('NAME', 'title'), n('VALUE', title))))));
+  const some = (k: number) => { const raws = Array.from({ length: k }, (_, i) => raw(`Tile ${i}`)); return together(raws.map((r) => say(r, there)), raws, there); };
+  const all = some(5);
+  assert.match(all.sentence, /^This adds 5 new things to “Garden party”, each a “task”\.$/);
+  assert.deepEqual(all.args.map((a) => a.value), ['Tile 0', 'Tile 1', 'Tile 2', 'Tile 3', 'Tile 4']);
+  assert.equal(some(2).sentence.match(/This adds/g)?.length, 2);
 });

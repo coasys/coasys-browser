@@ -21,7 +21,7 @@ const { ok, end } = counter();
 const w = await signInWorld({ [base]: 'Coasys Browser' });
 const web = new URL('../web/', import.meta.url).pathname;
 const dist = `${process.env.AD4M_WORLD}/dist`;
-const env = { ...process.env, VITE_CHECKS: '1', VITE_CONNECT: w.site, VITE_CONNECT_AI: 'yes' };
+const env = { ...process.env, VITE_CHECKS: '1', VITE_CONNECT: w.site };
 execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--bypass-lock', '--outDir', dist, '--logLevel', 'error'], { cwd: web, env, stdio: 'inherit' });
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--bypass-lock', '--outDir', dist], { cwd: web, env, stdio: 'ignore' });
 process.on('exit', () => server.kill());
@@ -73,6 +73,8 @@ try {
   const m = await visit(phone, 'phone-');
   await first(m, true);
   ok('on the phone that holds the key: signed in at a new host', await isIn(m, 30_000), await box(m));
+  const holds = await m.page.evaluate(() => window.node.caller.holds?.filter((h) => h.domain === 'artificial intelligence').flatMap((h) => h.can));
+  ok('the sign-in page lets the AI of the node through: the agent and the transcript may be used from the web', ['READ', 'CREATE', 'PROMPT', 'TRANSCRIBE'].every((c) => holds?.includes(c)), holds);
   await m.page.close();
   const computer = await w.computer(browser, phone);
   await listen(computer);

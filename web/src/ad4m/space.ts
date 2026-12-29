@@ -28,6 +28,7 @@ import { bundleDna, flowMore } from './dna';
 import { sameName } from './people';
 import { Around } from './around';
 import { talkAt } from '../talk';
+import { COUNTED } from '../unread';
 import { CHILD, EXTRACTED, Found, HEARD, NOTHING, ownKind, ONLY, QUIET, RECOGNISED, SKIPPED } from './found';
 import coasys from './coasys.json';
 import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, CHANNEL, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, MESSAGE, onlySaid, ROOT, SAY, type TalkForm, talkForm, talkOf, TYPED, unheard, HOLDS_TALK, RESPONDS, talkedAbout, threadOf } from './we';
@@ -1071,7 +1072,7 @@ export class Ad4mSpace implements PageSource {
     const inCall = [...new Set([...(this.around?.list() ?? []).filter((w) => w.call).map((w) => w.did), ...there])];
     if (inCall.length) tree[3].push(n('CALL', null, ...inCall.map((did) => n('MEMBER', did, ...(this.said(did)?.name ? [n('NAME', this.said(did)!.name!)] : [])))));
     if (this.members) tree[3].push(...this.members.list.map((d) => this.member(d)));
-    if (this.news) tree[3].push(n('NEWS', null, ...[...this.news].map(([at, { at: when, by }]) => n('PLACE', at, n('AT', when), n('BY', by)))));
+    if (this.news) tree[3].push(n('NEWS', null, ...[...this.news].map(([at, { at: when, by, all }]) => n('PLACE', at, n('AT', when), n('BY', by), ...all.map((w) => n('WHEN', w))))));
     return tree;
   }
   // ---- what it looks like from outside ----
@@ -1217,7 +1218,7 @@ export class Ad4mSpace implements PageSource {
   /** What a link of a new line is known by. */
   private talkFlags = new Set<string>();
   /** By place, the space's own address being empty: when somebody else wrote there last. Nothing until it was looked for. */
-  private news?: Map<string, { at: string; by: string }>;
+  private news?: Map<string, { at: string; by: string; all: string[] }>;
   private newsTimer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Lines come many at once: they are looked for together. */
   private askNews(): void {
@@ -1251,8 +1252,13 @@ export class Ad4mSpace implements PageSource {
       const of = id(r[tie.field.name!]);
       if (of && !this.hung.kinds.has(r.id) && !this.hung.calls.includes(of)) out.push([of === SELF ? '' : of, r]);
     }
-    const now = new Map<string, { at: string; by: string }>();
-    for (const [place, r] of out) { const at = String(r.createdAt ?? ''); if (at > (now.get(place)?.at ?? '')) now.set(place, { at, by: String(r.author) }); }
+    const now = new Map<string, { at: string; by: string; /** When each of the last ones was said, the newest first. */ all: string[] }>();
+    for (const [place, r] of out.filter(([, r]) => r.createdAt).sort((a, b) => (String(a[1].createdAt) < String(b[1].createdAt) ? 1 : -1))) {
+      const at = String(r.createdAt);
+      const had = now.get(place);
+      if (!had) now.set(place, { at, by: String(r.author), all: [at] });
+      else if (had.all.length <= COUNTED) had.all.push(at);
+    }
     // What was said at a thing that was deleted stays where it is: it is new to nobody.
     const things = [...now.keys()].filter(Boolean);
     const there = things.length && this.groups ? await this.reader.classesOf(uuid, things) : undefined;

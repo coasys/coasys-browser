@@ -10,8 +10,8 @@ the forms from it. It is a prototype. It runs in a web page, and as a desktop pr
 |---|---|
 | ![A plan as a map](docs/img/map.jpg) | ![The same plan as a tree](docs/img/tree.jpg) |
 | **A plan on the map.** Each state has a colour. A ring sums up what is below. Left: the tool bar. Right: the thing that is chosen. | **The same plan as a tree.** Same data, same place. The faces say who takes what. |
-| ![Five people in a call, on the map](docs/img/call.jpg) | ![What was said, beside the map](docs/img/talk.jpg) |
-| **A call.** Each person stands at the thing they look at. | **Chat and transcript.** What was said, by whom, beside the map. |
+| ![Five people in a call, on the map](docs/img/call.jpg) | ![What was said, over the line at the bottom](docs/img/talk.jpg) |
+| **A call.** Each person stands at the thing they look at. | **Chat and transcript.** One line at the bottom, to the people or to the agent. What was said comes up over it. |
 | ![An empty place with four sets to begin with](docs/img/empty.jpg) | |
 | **An empty place.** It asks what you want to work with. A set brings the kinds for that. | |
 

@@ -130,7 +130,7 @@ for (const [width, height] of [[1280, 720], [1440, 900]]) {
   await p.go('hall|', 'hall|Task');
   await page.locator('.bar [data-call]').click();
   await p.settle(700);
-  const is = () => page.evaluate(() => { const [c, w] = ['.call', '.west'].map((s) => document.querySelector(s)); const [a, b] = [c.getBoundingClientRect(), w.getBoundingClientRect()]; return { size: c.dataset.size, sheet: !w.hidden, over: !w.hidden && a.bottom > b.top + 1 && a.top < b.bottom - 1 }; });
+  const is = () => page.evaluate(() => { const [c, w] = ['.call', '.askline .ask-sheet'].map((s) => document.querySelector(s)); const [a, b] = [c.getBoundingClientRect(), w.getBoundingClientRect()]; return { size: c.dataset.size, sheet: !w.hidden, over: !w.hidden && a.bottom > b.top + 1 && a.top < b.bottom - 1 }; });
   for (const size of ['middle', 'large']) {
     await page.evaluate((s) => window.browser.calls.grow(s), size);
     await p.settle(500);
@@ -138,7 +138,7 @@ for (const [width, height] of [[1280, 720], [1440, 900]]) {
     await p.settle(700);
     const open = await is();
     ok(`phone: with the talk open the call (${size}) is its strip, and lies on nothing`, open.sheet && open.size === 'small' && !open.over, open);
-    await page.locator('.west .x').click();
+    await page.locator('.askline [data-do=close]').click();
     await p.settle(700);
     ok(`phone: and ${size} again when it is shut`, (await is()).size === size, await is());
   }

@@ -182,13 +182,18 @@ const west = (id: string): '' | Left => {
   if (asked.has('talk') && id !== world.root && side.offers(id)) return 'talk';
   return asked.has('outline') ? 'outline' : '';
 };
+/** The page of the node, at the part where this is set up. */
+const toSetup = (name: string): void => {
+  Sheet.wish = { source: split(world.node).source, name };
+  void plane.go([world.root, world.node]);
+};
 const preview = new Preview();
 const agentsOf = (source: string) => (carrier?.spaceOf(source) ? carrier.agents : undefined);
 helper.ready = async (source) => (await agentsOf(source)?.ready())?.open ?? false;
 helper.propose = async (source, text, stop) => { const [port, space] = [agentsOf(source), carrier?.spaceOf(source)]; return port && space ? sketch(port, space, text, treeOf, kindShapes(source), stop) : 'This place is on no node one is connected to'; };
 /** The agent of the node, for the space a level is in. */
 const agent = new AgentPanel(agentsOf, world.brings, preview, {
-  setup: (at) => { Sheet.wish = { source: split(world.node).source, name: at }; void plane.go([world.root, world.node]); },
+  setup: toSetup,
   show: (source, kind) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(kind)}`)),
   connect: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
 });
@@ -261,7 +266,7 @@ const called = new Calls(media, ears, () => {
   document.documentElement.toggleAttribute('data-strip', underCall() > 0);
   if (!plane.moving) plane.settle();
 }, (why) => (say(why), tell()), {
-  setup: () => void plane.go([world.root, world.node]),
+  setup: () => toSetup('ai'),
   read: () => void toTranscript(),
   has: (source) => Boolean(carrier?.sources().includes(source)),
   place: (source, way) => world.at(way.length ? `${source}|${coded(way.at(-1)!)}` : `${source}|`),

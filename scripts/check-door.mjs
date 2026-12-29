@@ -65,10 +65,10 @@ const token = () => p.page.evaluate(() => window.node?.rpc.token);
 const readToken = await token();
 await p.go();
 // The host has said a Coasys ID and the keys of it: then a press on my face leads to all that is known of me.
-await p.page.waitForFunction(() => /did:scid/.test(document.querySelector('dialog.me-page').textContent), null, { timeout: 8000 }).catch(() => {});
+await p.page.waitForFunction(() => /Your Coasys ID/.test(document.querySelector('dialog.me-page').textContent), null, { timeout: 8000 }).catch(() => {});
 await toMe(p.page);
 const mePageSays = await p.page.evaluate(() => { const d = document.querySelector('dialog.me-page'); return { open: d.open, text: d.innerText }; });
-ok('my face leads to the page of me, with the Coasys ID, a device and the key log', mePageSays.open && /did:scid/.test(mePageSays.text) && /This host|a device/.test(mePageSays.text) && /You created your ID/.test(mePageSays.text), mePageSays);
+ok('my face leads to the page of me, with the Coasys ID, a device and the key log', mePageSays.open && /Your Coasys ID\s+(\w{4} ){5}/.test(mePageSays.text) && /This host|A device/.test(mePageSays.text) && /You created your ID/.test(mePageSays.text), mePageSays);
 if (process.argv[2]) await p.page.screenshot({ path: `${process.argv[2]}/me.png` });
 await p.page.keyboard.press('Escape');
 await toSettings(p.page, 'connection');

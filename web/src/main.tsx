@@ -899,13 +899,13 @@ const step = (): void => {
 };
 /** The camera is at rest: what is pressed while it moves waits for that. */
 const rest = async (): Promise<void> => { while (plane.moving) await new Promise((r) => requestAnimationFrame(r)); };
-const visit = async (to: Was): Promise<void> => {
+const visit = async (to: Was, still = () => true): Promise<void> => {
   if (hands.chosen) hands.choosing();
   await rest();
   if (to.path.join('/') !== plane.currentPath.join('/')) await plane.go(to.path);
   await rest();
   // What was there may be gone since: then one is where the way there ended.
-  if (plane.currentPath.join('/') !== to.path.join('/')) return;
+  if (plane.currentPath.join('/') !== to.path.join('/') || !still()) return;
   if ((['data', 'list'].includes(to.mode) || (to.mode === 'view' && world.modes(plane.current).includes('view'))) && world.modeOf(plane.current) !== to.mode) mode(to.mode), await rest();
   if (to.mode !== 'list') await plane.look(to.eye);
   if (to.chosen && plane.where(to.chosen)) hands.choosing(to.chosen);
@@ -1105,14 +1105,22 @@ const follow = async (): Promise<void> => {
     following = false;
   }
 };
-/** After a reload: the level, as a map or a list, seen from where it was, with what was chosen. */
+/** After a reload: the level, as a map or a list, seen from where it was, with what was chosen. Once: the door tells of the same spaces more than once. */
+let restoring = false;
 const restore = async (): Promise<void> => {
   const was = before;
+  if (restoring) return;
   if (!was || was.path.length < 2 || shown !== world) return void (before = undefined);
-  if (!(await soon(() => before === was && world.has(was.path[1]!), 30_000))) return;
-  await visit({ ...was, chosen: undefined });
-  if (was.chosen && before === was) await choose(was.chosen, 20_000, () => before === was);
-  if (before === was) before = undefined;
+  restoring = true;
+  const still = () => before === was;
+  try {
+    if (!(await soon(() => still() && world.has(was.path[1]!), 30_000))) return;
+    await visit({ ...was, chosen: undefined }, still);
+    if (was.chosen && still()) await choose(was.chosen, 20_000, still);
+    if (still()) before = undefined;
+  } finally {
+    restoring = false;
+  }
 };
 addEventListener('hashchange', () => { if (takeLink(sessionStorage)) void follow(); });
 // A link that waits for a sign-in says so, where one signs in.

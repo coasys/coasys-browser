@@ -7,7 +7,7 @@
  */
 import { offered, type Went } from './can';
 import { SPOTS } from './spots';
-import { part, textOf, type Tree } from './tree';
+import { HEAD, part, textOf, type Tree } from './tree';
 
 /** So long a delete can be taken back, and is said. */
 export const DELETED = 10_000;
@@ -17,7 +17,7 @@ const MOST = 200;
 const [READ, UNSENT, ARRIVES] = [2500, 10_000, 10_000];
 
 export interface UndoHost {
-  open(source: string, address: string): Tree | null;
+  open(source: string, address: string, ask?: Tree): Tree | null;
   send(source: string, address: string, action: string, values: Record<string, unknown>): Tree;
   answerTo(source: string, receipt: Tree): Promise<Went | undefined>;
   /** What a thing is called, the names of its fields, and what a field is for. */
@@ -133,7 +133,8 @@ export class Undo {
     const root = this.host.open(source, '')?.[0];
     if (root !== 'NEIGHBOURHOOD' && root !== 'PERSPECTIVE') return undefined;
     const spots = address === SPOTS;
-    const t = this.host.open(source, address);
+    // What may be done there, and of a record what it says: no records of a group are asked for.
+    const t = this.host.open(source, address, address ? HEAD : undefined);
     const offer = t && offered(t).find((a) => a.name === action);
     if (!t || !offer || !KINDS.includes(offer.kind) || (offer.kind === 'place' && !spots) || (offer.kind === 'judge' && action !== 'keep')) return undefined;
     // What the place says of itself is no thing, and a secret is not to be read again. A call is not taken back by a key.

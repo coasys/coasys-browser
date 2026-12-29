@@ -277,7 +277,7 @@ if (part('refused')) for (const width of [1440, 390]) {
 if (part('page')) {
   const p = await open();
   const { page } = p;
-  const said = () => page.evaluate(() => document.querySelector('.frame.current .rect').innerText.replace(/\s+/g, ' '));
+  const said = () => page.evaluate(() => document.querySelector('.flipside .dna-side').innerText.replace(/\s+/g, ' '));
   await p.go('hall|');
   await page.evaluate(() => window.browser.plane.enter('hall|t-roof'));
   await p.settle(700);
@@ -286,10 +286,10 @@ if (part('page')) {
   ok('“What is this” of a thing is about the thing, and not about the whole space', /task/i.test(await said()) && !/what this space is about/i.test(await said()), (await said()).slice(0, 200));
   await p.go('notes|', 'notes|/?');
   await p.settle(700);
-  ok('that of the place is about the place', /what this space is about/i.test(await said()));
+  ok('that of the place is about the place', /what this place is/i.test(await said()), await said());
   await page.evaluate((v) => window.browser.install('notes', v, {}, true), 'VIEW\n  FORMAT 1\n  NAME "Notes as cards"\n  USES ( PREFIX we, ADDRESS builtin:we )\n  FOR Note\n  BODY\n    we:text ( TEXT "hi" )\n');
   await page.waitForTimeout(900);
-  ok('and what stands beside its map is as new as the map', /Notes as cards/.test(await page.locator('.frame.current .dna-side').innerText()), await page.locator('.frame.current .dna-side').innerText());
+  ok('and what stands beside its map is as new as the map', /Notes as cards/.test(await page.locator('.flipside .dna-side').innerText()), await page.locator('.flipside .dna-side').innerText());
   await page.context().close();
 }
 

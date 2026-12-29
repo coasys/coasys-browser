@@ -7,13 +7,11 @@
  * had drawn already (`still`). On the back the map is not to be seen and is not drawn either.
  */
 import './flip.css';
+import type { Aim } from './aside';
 import { aim } from './dna-page';
-import { split } from './levels';
 import { el } from './panel';
 import type { Content } from './plane';
 
-/** Where one is on the back: at a word of it (a kind, a view, or nothing for all of it), and which thing one came from. */
-export interface Aim { word: string; of?: string }
 export interface FlipHost {
   /** What turns with the map: each of them as large as the window. */
   front: HTMLElement[];
@@ -182,7 +180,8 @@ export class Flip {
     if (back) return (head ?? this.page).focus({ preventScroll: true });
     this.had = undefined;
     const to = had?.isConnected && had.checkVisibility({ visibilityProperty: true }) ? had : this.host.button();
-    to?.focus({ preventScroll: true });
+    // One of We's buttons has the keys in the button inside it.
+    (to?.shadowRoot?.querySelector('button') ?? to)?.focus({ preventScroll: true });
   }
 
   private key = (e: KeyboardEvent): void => {
@@ -205,12 +204,4 @@ export class Flip {
     const top = Math.abs(by) === Infinity ? (by > 0 ? this.page.scrollHeight : 0) : this.page.scrollTop + (Math.abs(by) < 1 ? by * this.page.clientHeight : by);
     this.page.scrollTo({ top, behavior: calm.matches ? 'auto' : 'smooth' });
   };
-}
-
-/** The level a word belongs to, and the word: such an address is one of the back, and none of the map. */
-export function asideOf(path: string[]): { path: string[]; source: string; aim: Aim } | undefined {
-  const last = path[path.length - 1];
-  const { source, address, word } = split(last ?? '');
-  if (word === undefined) return undefined;
-  return { path: path.filter((id) => split(id).word === undefined), source, aim: { word, ...(address ? { of: address } : {}) } };
 }

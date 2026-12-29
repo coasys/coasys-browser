@@ -72,7 +72,7 @@ ok('notes: and it opens the same form', (await page.locator('dialog.kind').count
 await page.locator('dialog.kind button', { hasText: 'Close' }).click();
 await shot(page, '06-notes-wide');
 await w.go('notes|', 'notes|/?Note');
-ok('a kind on its own page is still the sentences, not the map', (await page.locator('.frame.current .dna').count()) === 0 && /thought, before it is lost/.test(await textOf(page, '.frame.current')));
+ok('a kind is said beside the map, and is lit on it', /thought, before it is lost/.test(await textOf(page, '.flipside .dna-side')) && (await page.locator('.flipside [data-card="kind:Note"][aria-pressed=true]').count()) === 1, await textOf(page, '.flipside .dna-side'));
 ok('nothing went wrong on the page', w.errors.length === 0, w.errors);
 await page.close();
 await wide.close();

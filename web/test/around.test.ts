@@ -91,3 +91,17 @@ test('what somebody looks at goes along, and is another thing without being anot
   assert.deepEqual([now.hidden, now.on, now.call?.id], [true, undefined, 'c1']);
   a.a.stop(); b.a.stop();
 });
+
+test('who is on the other side of the space is said, and it is news when they turn', async () => {
+  const s = space();
+  const [a, b] = [s.one('did:a', 'x'), s.one('did:b', 'y')];
+  await a.a.be({ path: [] });
+  await b.a.be({ path: [] });
+  const told = b.told();
+  await a.a.be({ path: [], back: true });
+  assert.equal(b.a.list()[0]!.back, true);
+  assert.equal(b.told(), told + 1);
+  await a.a.be({ path: [] });
+  assert.equal(b.a.list()[0]!.back, undefined);
+  a.a.stop(); b.a.stop();
+});

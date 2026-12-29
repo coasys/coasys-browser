@@ -73,8 +73,21 @@ of the shapes, fields and flows; it has none for a space itself, and nobody who 
 A space can bring views (`dna.ts`, `views.ts`): records with a key and a version, the text as a file of the node's file language. A change is one
 more version, so an earlier one can be brought back, on the page that says what the place is. Mine come first (kept on this device), then the
 space's, then the browser's. A view from a space is never trusted; one that can not be read or drawn is left out, and the level says why.
-The page that says what a place is ("DNA" in the bar, "More kinds …" in the tool bar) shows the map of its kinds and, beside it, what is installed by what
-brought it (`dna-map.ts`, `dna-board.tsx`). What comes with WE and the browser is folded away as "Built in" (`builtin.ts`).
+The page that says what a place is shows the map of its kinds and, beside it, what is installed by what brought it (`dna-map.ts`, `dna-board.tsx`). What comes with WE and the browser is folded away as "Built in" (`builtin.ts`).
+
+## The other side of a space
+
+The DNA page is the back of the space (`flip.ts`, `aside.ts`). "DNA" in the bar turns the whole ground with the map about its upright axis, and the same button
+or Esc turns it back: the camera is not touched, so the map is as one left it, to the pixel. The page is no level of the map: the wheel only scrolls it. An address
+with a word of the DNA in it (`place|/?Task`) opens the back at that word. "More kinds …" in the tool bar and "Its kind" at a chosen thing lead there too.
+
+- **What stands still:** the bar, a call, the talk and who is here. The tools of the map are away until it is back.
+- **It turns a picture that stands still.** From the press to the end nothing is drawn on the map (`still` in `mapview.ts`), and the browser turns the layers it has
+  drawn already. What comes meanwhile is drawn when it is over. Who wants less motion gets a soft change.
+- **Back and forward** of the browser's own bar lead through the sides and the words on the back. "Copy link" on the back of a shared place makes a link to it
+  (`dna` beside `to` in `goto.ts`).
+- **The others** see a small "DNA" at the face of who is on the back (`back` in `ad4m/around.ts`). Who follows somebody turns with them. The pictures of a call go from
+  the map into the row of the call.
 
 ## Kinds in a space
 

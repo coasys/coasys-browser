@@ -1,5 +1,5 @@
 /* The other side of a space (`flip.ts`). It lies over the map and under all that stands still: the bar, a call, the talk, who is here. */
-.flipside { position: fixed; inset: 0; z-index: 22; overflow: hidden; color: var(--we-role-text); background:
+.flipside { --we-role-text-faint: color-mix(in oklab, var(--we-role-text) 76%, var(--we-role-ground)); --dim: var(--we-role-text-faint); position: fixed; inset: 0; z-index: 22; overflow: hidden; color: var(--we-role-text); background:
   repeating-linear-gradient(118deg, transparent 0 38px, color-mix(in oklab, var(--h, var(--we-role-text)) 7%, transparent) 38px 39px),
   linear-gradient(200deg, color-mix(in oklab, var(--h, var(--we-role-text)) 16%, var(--we-role-surface-sunken)), color-mix(in oklab, var(--h, var(--we-role-text)) 5%, var(--we-role-surface-sunken)) 60%); }
 /* `--foot`: what else has a line at the bottom of the window says how high it is. */
@@ -24,10 +24,11 @@
 
 /* Somebody is on the back: said at their face, wherever it is. */
 :is(.who[data-back], .call .stand[data-back]) { position: relative; }
-.call .stand[data-back]::before, .who[data-back]::after, figure[data-back] > .pic::before { content: 'DNA'; position: absolute; z-index: 2; left: 50%; bottom: -8px; translate: -50% 0; padding: 0 5px; border-radius: 7px; font: 700 11px/14px var(--we-type-body-family, var(--we-font-family)); letter-spacing: 0.02em; color: var(--we-role-on-accent); background: var(--we-role-accent); box-shadow: 0 0 0 1.5px var(--surface); pointer-events: none; }
-/* A picture cuts what is outside of it. */
+.call .stand[data-back]::before, .who[data-back]::after, figure[data-back] > .pic::before { content: 'DNA'; position: absolute; z-index: 2; left: 50%; bottom: -8px; translate: -50% 0; padding: 0 5px; border-radius: 7px; white-space: nowrap; font: 700 11px/14px var(--we-type-body-family, var(--we-font-family)); letter-spacing: 0.02em; color: var(--we-role-on-accent); background: var(--we-role-accent); box-shadow: 0 0 0 1.5px var(--surface); pointer-events: none; }
+/* The row of a call cuts what is outside of it, and so does a picture. */
+.call .stand[data-back]::before { bottom: 0; }
 figure[data-back] > .pic::before { left: auto; right: 6px; top: 6px; bottom: auto; translate: none; }
 figure[data-back]:is([data-near='dot'], [data-near='face']) > .pic { overflow: visible; }
 figure[data-back]:is([data-near='dot'], [data-near='face']) > .pic::before { left: 50%; right: auto; top: auto; bottom: -8px; translate: -50% 0; }
-/* Filled it has no rim: it takes the same room, or the bar would move. */
-.bar [data-dna='up'] { margin: 0 1px; }
+/* Filled, a button has no rim. It takes the same room, or the bar would move with the side that is up. */
+.bar :is([data-dna='up'], [data-mode][variant='soft']) { margin: 0 1px; }

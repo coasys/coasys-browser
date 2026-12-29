@@ -16,3 +16,11 @@ test('what else stands in the fragment stays for who reads it; a place that is n
   assert.deepEqual(readLink('#to=https://elsewhere.example&thing=a'), { rest: '' });
   assert.deepEqual(readLink('#to=neighbourhood://QmzSYwdnAbcdefgh123'), { rest: '' });
 });
+
+test('a link can lead to the other side of a place, at a word of it or at all of it', () => {
+  for (const dna of ['', 'Task', '~plants']) {
+    const link = { to: at.to, dna };
+    assert.deepEqual(readLink(new URL(linkFor('https://app.example.org/', link)).hash), { link, rest: '' });
+  }
+  assert.deepEqual(readLink(`#${new URLSearchParams({ ...at, dna: 'Task' })}`), { link: at, rest: '' });
+});

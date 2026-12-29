@@ -53,7 +53,8 @@ import { Unread } from './unread';
 import { SinceLine } from './sinceline';
 import { Plane, type World } from './plane';
 import { coverWindow, lists, MACHINES, mountDna, sheets } from './mount';
-import { type Aim, asideOf, Flip } from './flip';
+import { type Aim, asideOf } from './aside';
+import { Flip } from './flip';
 import { AI_BY_CONNECT, NO_AI } from './node/byConnect';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
@@ -1000,8 +1001,7 @@ const walk = async (by: number): Promise<void> => {
   tell();
 };
 const bar = mountView(top, 'bar', 'circle', '', '', {
-  // The name of the place one is behind turns it back, and moves nothing on it.
-  'zoom.go': (i: number) => void (flip.at && i === plane.currentPath.length - 1 ? flip.close() : plane.go(plane.currentPath.slice(0, i + 1))),
+  'zoom.go': (i: number) => void plane.go(plane.currentPath.slice(0, i + 1)),
   'zoom.back': () => void walk(-1),
   'zoom.forward': () => void walk(1),
   'zoom.call': () => void (called.button(callPlace())?.back ? backToCall() : called.press(callPlace(), callPlace()?.address ? wayIn() : [])),
@@ -1010,7 +1010,8 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.node': () => void (plane.current !== world.node ? plane.go([world.root, world.node]) : document.querySelector('.frame.current .sheet') && plane.out()),
   'zoom.about': () => (docked(plane.current) && !flip.at ? shut('about') : (void flip.close(), open('about'))),
   'zoom.talk': () => (west(plane.current) === 'talk' ? shut('talk') : open('talk')),
-  'zoom.outline': () => drop(west(plane.current) !== 'outline'),
+  // From the back the name of the place leads to the place.
+  'zoom.outline': () => void (flip.at ? flip.close() : drop(west(plane.current) !== 'outline')),
   'zoom.person': (did: string) => void showPerson(did),
   'zoom.me': () => mine.open(),
   'zoom.show': mode,

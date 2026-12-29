@@ -1,6 +1,9 @@
 /**
- * What Me may say. The real sentences come next: this file exists so the test can fail on them first.
+ * What Me may say, and nothing else. Names are not in the key log: a key whose name is not known is "a device",
+ * or "a sign-in" when the log marked it as one. Dates are not here: the host's log has none. No key, salt, proof
+ * or offer is copied out.
  */
+
 export interface MeDevice {
   name: string;
   detail?: string;
@@ -11,16 +14,23 @@ export interface MeLine {
   detail?: string;
 }
 
+/** What the layer was given. A field that is absent was not known. */
 export interface MeKnown {
   name?: string;
   about?: string;
+  /** A `data:image/…` picture, already small enough to draw. */
   picture?: string;
+  /** A `did:scid:…`. */
   id?: string;
+  /** The host answered, and it has no Coasys ID. */
   noId?: boolean;
+  /** Absent when the list was not answered. An empty list was answered and is empty. */
   devices?: MeDevice[];
+  /** The same, for the key log. */
   log?: MeLine[];
 }
 
+/** One device key, as the host lists it. `sign` is a key and is not a field here. */
 export interface DeviceRow {
   keyId: string;
   bot: boolean;
@@ -30,16 +40,86 @@ export interface DeviceRow {
   thisDevice: boolean;
 }
 
-export const PHONE: readonly string[] = [];
+/** What needs the master key. The phrase itself is never among these words. */
+export const PHONE = [
+  'Adding a device is on your phone.',
+  'Removing a device is on your phone.',
+  'Replacing the master key is on your phone.',
+  'The recovery phrase is only on paper. Using it is on your phone.',
+] as const;
 
-export function linesOf(_events: unknown[]): MeLine[] {
-  return [];
+const OPS = new Set(['incept', 'add', 'revoke', 'unlink', 'rotate']);
+const SCID = /^did:scid:\S+$/;
+
+interface Read {
+  op: string;
+  add: { id: string; signIn: boolean }[];
+  ends: string[];
 }
 
-export function deviceLines(_rows: DeviceRow[], _sessionKeyId: string | null | undefined): MeDevice[] {
-  return [];
+const ids = (value: unknown): string[] => {
+  const out: string[] = [];
+  const take = (one: unknown) => { if (typeof one === 'string' && one) out.push(one); };
+  if (Array.isArray(value)) for (const one of value) take(one);
+  else take(value);
+  return out;
+};
+
+/** The fields of one event that a sentence may use. Everything else on it is left unread. */
+function read(raw: unknown): Read | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const row = raw as Record<string, unknown>;
+  if (typeof row.op !== 'string' || !OPS.has(row.op)) return undefined;
+  const add: Read['add'] = [];
+  if (Array.isArray(row.add)) for (const item of row.add) {
+    if (!item || typeof item !== 'object') continue;
+    const { id, kind } = item as { id?: unknown; kind?: unknown };
+    if (typeof id !== 'string' || !id) continue;
+    add.push({ id, signIn: kind === 'sign-in' });
+  }
+  const ends = row.op === 'revoke' ? ids(row.revoke) : row.op === 'unlink' || row.op === 'rotate' ? ids(row.unlink) : [];
+  return { op: row.op, add, ends };
 }
 
-export function scidOf(_statusDid: string | null | undefined, _sessionScid: string | null | undefined): string | undefined {
+/**
+ * The key log in the words Coasys ID uses. A name is "a device", or "a sign-in" when that event, or an earlier
+ * one, marked the key as a sign-in. Several keys in one line stay "N devices".
+ */
+export function linesOf(events: unknown[]): MeLine[] {
+  const signIn = new Set<string>();
+  const out: MeLine[] = [];
+  for (const raw of events) {
+    const event = read(raw);
+    if (!event) continue;
+    for (const added of event.add) if (added.signIn) signIn.add(added.id);
+    const called = (id: string) => (signIn.has(id) ? 'a sign-in' : 'a device');
+    const all = (list: string[]) => (list.length === 1 ? called(list[0]) : `${list.length} devices`);
+    if (event.op === 'incept') out.push({ title: 'You created your ID' });
+    else if (event.op === 'add') { if (event.add.length) out.push({ title: `You added ${all(event.add.map((added) => added.id))}` }); }
+    else if (event.op === 'rotate') out.push({ title: 'You replaced your master key', detail: 'with your recovery phrase' });
+    else if (event.ends.length) out.push({ title: `You removed ${all(event.ends)}` });
+  }
+  return out;
+}
+
+/** One line per live key, in the order the host gave them. A key that has ended is not a device any more. */
+export function deviceLines(rows: readonly unknown[], sessionKeyId: string | null | undefined): MeDevice[] {
+  const out: MeDevice[] = [];
+  for (const raw of rows) {
+    if (!raw || typeof raw !== 'object') continue;
+    const row = raw as Partial<DeviceRow>;
+    if (typeof row.keyId !== 'string' || !row.keyId) continue;
+    if (row.revokedSeq != null || row.unlinkedSeq != null) continue;
+    const line: MeDevice = { name: row.thisDevice ? 'This host' : 'a device' };
+    if (typeof sessionKeyId === 'string' && row.keyId === sessionKeyId) line.detail = 'Signed this session in';
+    out.push(line);
+  }
+  return out;
+}
+
+/** The Coasys ID, when one of the two answers is a `did:scid`. The status wins when both are. A `did:key` is not one. */
+export function scidOf(statusDid: string | null | undefined, sessionScid: string | null | undefined): string | undefined {
+  if (typeof statusDid === 'string' && SCID.test(statusDid)) return statusDid;
+  if (typeof sessionScid === 'string' && SCID.test(sessionScid)) return sessionScid;
   return undefined;
 }

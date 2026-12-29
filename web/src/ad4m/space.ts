@@ -244,6 +244,15 @@ export class Ad4mSpace implements PageSource {
     }
     return this.looks ?? (this.begun || (this.looks === undefined && !name.startsWith(SCHEME)) ? uuid : sharedUrl);
   }
+  /** Over what it is shared, in words. Empty: the node did not say. */
+  private over?: string;
+  private askOver(): void {
+    this.ask('over', async () => {
+      // A node that may not say it leaves the line out: nothing is asked again.
+      this.over = await this.reader.over!(this.handle.uuid).catch(() => '');
+      if (this.over) this.log.push({ address: '' });
+    });
+  }
   /** `null`: its record does not say. */
   private looks?: string | null;
   /** It was only mine while this page was open. */
@@ -1058,6 +1067,8 @@ export class Ad4mSpace implements PageSource {
     const { uuid, sharedUrl, state } = this.handle;
     const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', this.name), n('ADDRESS', this.address), n('LOOK', this.look), n('ME', this.reader.me));
     if (state) tree[3].push(n('STATE', state));
+    if (sharedUrl && this.over) tree[3].push(n('OVER', this.over));
+    else if (sharedUrl && this.over === undefined && this.reader.over) this.askOver();
     // How it stands with the others, in one word for whoever draws it. Nothing when all is well, or not known.
     const how = sharedUrl || state !== 'PRIVATE' ? HOW[state ?? ''] : undefined;
     if (how) tree[3].push(n('SYNC', how));

@@ -242,6 +242,16 @@ export class Levels {
   takers: { said: ReadonlyMap<string, string>; person: (of: string) => boolean } = { said: new Map(), person: () => false };
   /** What a new space can begin with, beside an empty one: set by who can make such a thing. */
   beginnings: Beginning[] = [];
+  /** Over what a new shared place is shared, to be seen and changed where its name is asked. */
+  linking?: () => { el: HTMLElement; missing(): string | undefined };
+  private linked(ask: Ask): Ask {
+    const line = this.linking?.();
+    if (!line) return ask;
+    const extra = document.createElement('div');
+    extra.className = 'extras';
+    extra.append(...(ask.extra ? [ask.extra] : []), line.el);
+    return { ...ask, extra, send: (values) => line.missing() ?? ask.send(values) };
+  }
   press?: (path: string[]) => boolean;
   /** The data of a source changed: labels and children may be others. */
   onChange?: () => void;
@@ -2061,9 +2071,10 @@ export class Levels {
     const { source, address } = split(this.origin);
     return this.actionsOf(this.origin).filter((a) => a.kind === 'create').map((a) => {
       const side: LandSide = a.of === 'NEIGHBOURHOOD' ? 'out' : 'mine';
-      return { name: a.name, label: a.label, side, link: a.params.some((p) => p.name === 'url'), kits: a.params.some((p) => p.name === 'url') ? [] : this.beginnings.filter((b) => Boolean(b.share) === (side === 'out')).map((b) => ({ key: b.key, label: b.label, icon: b.icon, whatFor: b.whatFor, ask: (at?: LandSpot) => this.beginning(b, at) })), ask: (spot) => {
+      return { name: a.name, label: a.label, side, link: a.params.some((p) => p.name === 'url'), kits: a.params.some((p) => p.name === 'url') ? [] : this.beginnings.filter((b) => Boolean(b.share) === (side === 'out')).map((b) => ({ key: b.key, label: b.label, icon: b.icon, whatFor: b.whatFor, ask: (at?: LandSpot) => (b.share ? this.linked(this.beginning(b, at)) : this.beginning(b, at)) })), ask: (spot) => {
         const it = this.asking(`${this.root}/!make ${a.name}`, source, address, a, this.needed(a.params));
-        return { ...it, send: (values) => { const no = it.send(values); if (!no) { this.wanted = { side, spot, until: Date.now() + 120_000 }; if (side === 'out') this.waitFor(it.id); if (side === 'out' && !a.params.some((p) => p.name === 'url')) this.toShare(it.id, values.name); } return no; } };
+        const made: Ask = { ...it, send: (values) => { const no = it.send(values); if (!no) { this.wanted = { side, spot, until: Date.now() + 120_000 }; if (side === 'out') this.waitFor(it.id); if (side === 'out' && !a.params.some((p) => p.name === 'url')) this.toShare(it.id, values.name); } return no; } };
+        return side === 'out' && !a.params.some((p) => p.name === 'url') ? this.linked(made) : made;
       } };
     });
   }

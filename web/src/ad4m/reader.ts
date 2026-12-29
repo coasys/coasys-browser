@@ -7,6 +7,7 @@ import { Ad4mClient, LinkQuery, Literal } from '@coasys/ad4m';
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
 import { ENTRY } from './flows';
+import { overOf } from '../node/links';
 import { NOTE, readNote, textOfFile } from './kinds';
 import { patient } from './patient';
 import { known } from './we';
@@ -20,6 +21,8 @@ const READS = new Set([
   'agent.get', 'agent.byDid', 'agent.byDIDs', 'expression.get', 'perspective.all', 'perspective.shapes', 'perspective.modelQuery', 'perspective.subjectClassesOf',
   // What it says about itself: its flows (they are links) and where records are in them, whether a link is signed as it says.
   'perspective.queryLinks', 'perspective.flowStates',
+  // Over what a space is shared.
+  'language.meta',
 ]);
 /** How often each message went out, and every one that was stopped: for the check and the costs. */
 export const traffic = { sent: {} as Record<string, number>, stopped: [] as string[] };
@@ -99,6 +102,8 @@ export interface Reader {
   links(uuid: string, q: { source?: string; predicate?: string; target?: string }): Promise<LinkSeen[]>;
   /** What is there of the kinds of a space: how many statements, and how many of these the node could not check yet. Those it keeps to itself. */
   kinds(uuid: string): Promise<{ all: number; unchecked: number }>;
+  /** Over what a shared space is shared, in one sentence: from what the node says of its link language. */
+  over?(uuid: string): Promise<string>;
   /** What a shared space is called in its own data: nothing while that has not come, or when nobody wrote it. */
   spaceName(uuid: string, url: string): Promise<string | undefined>;
   /** What its record says its look is worked out from: the same for everybody in it. */
@@ -258,6 +263,12 @@ export async function connect(url: string, token: string, patient = false): Prom
         states: once(f.states, (s) => s.name).filter((s) => s.name !== ENTRY).map((s) => ({ name: s.name, hint: s.interpretationHint })),
         steps: once(f.transitions, (t) => JSON.stringify([t.actionName, t.fromState, t.toState])).filter((t) => t.fromState !== ENTRY).map((t) => ({ name: t.actionName, from: t.fromState, to: t.toState, needs: (f.states.find((s) => s.name === t.toState)?.consensusRule ?? f.consensusRule)?.n ?? 1 })),
       }));
+    },
+    async over(uuid) {
+      const address = (await proxy(uuid)).neighbourhood?.data.linkLanguage;
+      if (!address) return '';
+      const meta = await ad4m.languages.meta(address);
+      return overOf(meta, meta.templateSourceLanguageAddress ? await ad4m.languages.meta(meta.templateSourceLanguageAddress).catch(() => undefined) : undefined);
     },
     async spaceName(uuid, url) {
       const [urls, names] = await Promise.all([SPACE.url, SPACE.name].map((predicate) => ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate })) as unknown as Promise<Said[]>));

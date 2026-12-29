@@ -619,7 +619,8 @@ export class Home {
       const y = (it.side === 'mine' ? [under, over] : [over, under]).find(fits) ?? Math.max(top, Math.min(innerHeight - 8 - h, over));
       box.style.top = `${y}px`;
     };
-    const ask = (a: Ask): void => { box.replaceChildren(); this.host.ask(a, box, () => { box.remove(); this.look(); }); settle(); };
+    // What stands beside the name grows when it is opened: the box is put where it is whole again.
+    const ask = (a: Ask): void => { box.replaceChildren(); this.host.ask(a, box, () => { box.remove(); this.look(); }); settle(); if (a.extra) new ResizeObserver(() => box.isConnected && settle()).observe(a.extra); };
     if (!it.kits.length) return ask(it.ask());
     // First what it begins with: nothing, or the kinds of things of a kit. What several share is seldom begun with nothing.
     const shut = (): void => { box.remove(); removeEventListener('pointerdown', away, true); };
@@ -655,7 +656,9 @@ export class Home {
       const it = world.carried(id, 'share');
       if (!it) return this.ask({ head: `“${p.name}” can not be shared from here.`, say: ['This session may not do on your node what that takes: making a language for the place, and publishing it. Nothing was changed.'], options: [{ text: 'Put it back', run: back, back: true }] });
       const kept = world.carrier();
+      const line = world.linking?.();
       return this.ask({
+        extra: line?.el,
         head: `Share “${p.name}” with other people?`,
         say: [`Now only you can see it${kept && !kept.here ? `, and it is kept at ${kept.host}` : ', and it is only on your node'}. If you share it:`],
         list: ['everything in it goes to each person who joins, and stays on their nodes;', 'you can not take that back later;', 'it gets a link. Whoever has the link can join, so you choose who by whom you give it to.'],
@@ -664,7 +667,7 @@ export class Home {
           world.wantAt('out', spot);
           world.askAt(id, spot);
           this.sending = true;
-          const no = it.send({});
+          const no = line?.missing() ?? it.send({});
           if (no) this.sending = false, this.host.say(no), back();
           else this.plane.sync();
         } }, { text: 'No, keep it only mine', run: back, back: true }],
@@ -688,7 +691,7 @@ export class Home {
       options: [{ text: p.kind === 'private' ? 'Remove it' : 'Leave it', cls: 'danger', run: () => { const no = it.send({}); if (no) this.host.say(no); } }, { text: 'No', run: () => {}, back: true }],
     });
   }
-  private ask(q: { head: string; say: string[]; list?: string[]; note?: string; options: { text: string; why?: string; cls?: string; back?: boolean; run: () => void }[] }): void {
+  private ask(q: { head: string; say: string[]; list?: string[]; /** Something to see and to change before the answer. */ extra?: HTMLElement; note?: string; options: { text: string; why?: string; cls?: string; back?: boolean; run: () => void }[] }): void {
     const box = el('dialog', 'trust land-question');
     const head = el('h3', '', q.head);
     head.id = 'land-question';
@@ -706,7 +709,7 @@ export class Home {
     // Esc is a no.
     const no = answer(q.options.find((o) => o.back)!.run);
     box.addEventListener('cancel', (e) => { e.preventDefault(); no(); });
-    box.append(el('p', 'who', `${APP} asks`), head, ...q.say.map((t) => el('p', '', t)), ...(q.list ? [list] : []), ...(q.note ? [el('p', 'for', q.note)] : []), end);
+    box.append(el('p', 'who', `${APP} asks`), head, ...q.say.map((t) => el('p', '', t)), ...(q.list ? [list] : []), ...(q.extra ? [q.extra] : []), ...(q.note ? [el('p', 'for', q.note)] : []), end);
     document.body.append(box);
     box.showModal();
     box.querySelector<HTMLElement>('[data-back]')?.focus();

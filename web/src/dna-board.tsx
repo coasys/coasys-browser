@@ -196,6 +196,7 @@ export function DnaMap() {
         <p class="dna-kicker">What this space is about</p>
         <h1>{facts()?.title ?? ''}</h1>
         <Show when={facts()?.whatFor}><p class="dna-purpose">{facts()!.whatFor}</p></Show>
+        <Show when={facts()?.over}><p class="dna-quiet dna-over">{facts()!.over}</p></Show>
         <Show when={facts()?.guessed}><p class="dna-quiet">This place says nothing about itself. What stands here was read from what is in it.</p></Show>
       </header>
       <Show when={facts() && !may() && facts()!.shut}><p class="dna-shut" role="note"><we-icon name="lock-simple" size="xs" /> You can not change what can be here. {facts()!.shut!.replace(/[.]?$/, '.')}</p></Show>

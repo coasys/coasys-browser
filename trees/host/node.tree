@@ -107,7 +107,11 @@ VIEW
             we:input ( PROP ( NAME aria-label, VALUE "Email" ), PROP ( NAME value, VALUE <local/email> ), ON ( EVENT input, DO ( SET_LOCAL ( NAME email, VALUE <event/detail> ) ) ) )
             we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Password" )
             we:input ( PROP ( NAME aria-label, VALUE "Password" ), PROP ( NAME type, VALUE "password" ), PROP ( NAME value, VALUE <local/password> ), ON ( EVENT input, DO ( SET_LOCAL ( NAME password, VALUE <event/detail> ) ) ) )
-            we:switch ( PROP ( NAME label, VALUE "I accept the beta terms" ), PROP ( NAME checked, VALUE <local/accepted> ), ON ( EVENT change, DO ( TOGGLE_LOCAL ( NAME accepted ) ) ) )
+            we:Row
+              PROP ( NAME gap, VALUE "related" )
+              PROP ( NAME ay, VALUE "center" )
+              we:switch ( PROP ( NAME label, VALUE "I accept the beta terms" ), PROP ( NAME checked, VALUE <local/accepted> ), ON ( EVENT change, DO ( TOGGLE_LOCAL ( NAME accepted ) ) ) )
+              we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "I accept the beta terms" )
             we:button
               PROP ( NAME variant, VALUE "soft" )
               PROP ( NAME alignSelf, VALUE "start" )

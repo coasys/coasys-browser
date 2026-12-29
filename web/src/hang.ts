@@ -14,6 +14,25 @@ import { part, textOf, type Tree } from './tree';
 export type BarKind = Kind & { comes?: () => Promise<string>; /** It has a place in the bar, however full that is. */ stays?: boolean };
 /** What stands in a bar with `most` places: the first ones, and after them what has a place of its own. */
 export const shownOf = (kinds: BarKind[], most: number): BarKind[] => [...kinds.slice(0, most), ...kinds.slice(most).filter((k) => k.stays)];
+/** What the order of the bar goes by, for one kind. `own`: the browser brings it by itself, and no set of a person. */
+export interface Rank { key: string; count: number; own?: boolean; since?: string; stays?: boolean }
+/**
+ * The order of the kinds in a bar with `most` places. Those of which there are things come first, the most used first. Of the
+ * others: the sets a person brought in, the first one first, before what the browser brings by itself. The order in `had` is
+ * kept, so that nothing jumps: it is made anew only for a kind that is new, or when one of which there are things has no place
+ * while one without any has one. `still`: a hand is at the bar, and nothing moves; what is new comes at the end.
+ */
+export function barOrder(kinds: Rank[], had: string[] | undefined, most: number, still: boolean): string[] {
+  const rank = new Map(kinds.map((k) => [k.key, k]));
+  const last = '\uffff';
+  const anew = () => [...kinds].sort((a, b) => b.count - a.count || Number(Boolean(a.own)) - Number(Boolean(b.own)) || (a.since ?? last).localeCompare(b.since ?? last)).map((k) => k.key);
+  if (!had) return anew();
+  const kept = had.filter((k) => rank.has(k));
+  const added = kinds.map((k) => k.key).filter((k) => !had.includes(k));
+  if (still) return [...kept, ...added];
+  const matters = kept.slice(most).some((k) => rank.get(k)!.count && !rank.get(k)!.stays) && kept.slice(0, most).some((k) => !rank.get(k)!.count);
+  return added.length || matters ? anew() : kept;
+}
 /** So long a kind that was brought in is waited for. */
 const ARRIVES = 20_000;
 /** What a set that says `AT_ONCE` offers: its first kind. `here`: what the place calls the one of that sort it has already. */
@@ -33,7 +52,9 @@ export function atOnce(sets: { key: string; bundle?: Tree }[], here: { name: str
 const upper = capital;
 
 export class Hang {
-  /** The order of the kinds of a place, as it was when one came in: keys go by it, and it does not change under the hands. */
+  /** The bar as it stands: how many places it has, and whether a hand is at it. Said by the tools. */
+  seats: { most(): number; still(): boolean } = { most: () => Infinity, still: () => false };
+  /** The order of the kinds of a place, as it stands: keys go by it, and it does not change under the hands (`barOrder`). */
   private order = new Map<string, string[]>();
   /** What a space offers before it is there, and how it is brought in. Said by the page. */
   coming?: { kinds(source: string): Coming[]; take(source: string, set: string): Promise<string> };
@@ -80,7 +101,7 @@ export class Hang {
     }
     if (!offer) return undefined;
     const stays = new Set(this.coming?.kinds(this.source).map((c) => c.here ?? c.name));
-    const kinds: BarKind[] = this.sorted([...make, ...this.ahead().filter((k) => !make.some((m) => m.key === k.key))]);
+    const kinds: BarKind[] = this.sorted([...make, ...this.ahead().filter((k) => !make.some((m) => m.key === k.key))], stays);
     return { kinds: kinds.map((k) => ({ ...k, label: upper(k.label), ...(stays.has(k.key) ? { stays: true } : {}) })), say: kinds.length ? '' : offer.say || 'Nothing new can be made here', note: here?.note || offer.note };
   }
   /** The kinds that are offered before they are here, where one may bring kinds in. */
@@ -111,23 +132,25 @@ export class Hang {
     }
     return 'It is not ready here yet. Once more in a moment.';
   }
-  private sorted(make: Kind[]): Kind[] {
+  private sorted(make: Kind[], stays: Set<string>): Kind[] {
     const space = this.world.tree(`${this.source}|`);
     const counts = new Map<string, number>();
-    let known = true;
+    let known = !part(space ?? ['GROUP', null, false, []], 'PENDING');
     for (const g of space?.[3] ?? []) {
       if (g[0] !== 'GROUP') continue;
       const n = part(g, 'COUNT')?.[1];
       if (typeof n === 'number') counts.set(textOf(g, 'NAME') ?? '', n);
       else known = false;
     }
-    const key = `${this.source}|${make.map((k) => k.key).sort().join()}`;
-    let order = this.order.get(key);
-    if (!order) {
-      order = make.map((k, i) => [k.key, i] as const).sort((a, b) => (counts.get(b[0]) ?? 0) - (counts.get(a[0]) ?? 0) || a[1] - b[1]).map(([k]) => k);
-      if (known && !part(space ?? ['GROUP', null, false, []], 'PENDING')) this.order.set(key, order);
-    }
-    return [...make].sort((a, b) => order!.indexOf(a.key) - order!.indexOf(b.key));
+    const ranks = make.map((k): Rank => {
+      const i = this.inside(k.key);
+      return { key: k.key, count: counts.get(k.key) ?? 0, own: Boolean(i?.at && builtIn(i.at)), since: i?.since, stays: stays.has(k.key) };
+    });
+    const had = this.order.get(this.source);
+    // While it is not all known, an order that stands stays.
+    const order = barOrder(ranks, had, this.seats.most(), this.seats.still() || (!known && Boolean(had)));
+    if (known) this.order.set(this.source, order);
+    return [...make].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   }
   /** What is followed: by these the map puts one thing below another. */
   followed(): Set<string> {

@@ -154,6 +154,7 @@ the key and a computer that was linked (`signin-world.mjs`), and a node that is 
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-newid.mjs [pictures]       # a new identity
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-connect.mjs [pictures]     the whole way, with a second person
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-ways.mjs [pictures]        with an ID that was made on the site
+    node desktop/scripts/check-pin.mjs /path/to/ad4m-executor.zst                             the sum in desktop/executor.json, and no keeper pin
 
 `check-connect.mjs` needs a site that has the page `/invite`; without it everybody may join instead.
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { type Dna, type Flow, riverOf, signOf, wayOf, wide } from '../src/river/river';
+import { flowWords } from '../src/names';
 import { sets } from './river-sets';
 
 const flow = (states: string, steps: string): Flow => ({ name: 'F', of: 'K', states: states.split(' '), steps: steps.split(' ').filter(Boolean).map((s) => ({ name: s, from: s.split('>')[0]!, to: s.split('>')[1]!, needs: 1 })) });
@@ -14,13 +15,13 @@ const whole = (dna: Dna, w: number, what: string) => {
   assert.ok(x.every((v) => v > -2 && v < w + 2), `${what}: over the edge`);
   // Everything has its place: a kind or a flow that is nowhere would be a lie about the space.
   const words = new Set(d.words.map((t) => t.text));
-  for (const f of dna.flows) assert.ok(words.has(f.name), `${what}: ${f.name} is not there`);
+  for (const f of dna.flows) assert.ok(words.has(flowWords(f.name)), `${what}: ${f.name} is not there`);
   for (const k of dna.kinds) assert.ok(words.has(k.label), `${what}: ${k.label} is not there`);
   // Downwards, on a phone: every kind, flow and state has its words there too.
   const down = riverOf(dna, 358, true);
   sound(down, `${what}, downwards`);
   const said = down.words.map((t) => t.text).join(' ');
-  for (const f of dna.flows) assert.ok(said.includes(f.name), `${what}, downwards: ${f.name} is not there`);
+  for (const f of dna.flows) assert.ok(said.includes(flowWords(f.name)), `${what}, downwards: ${f.name} is not there`);
   for (const k of dna.kinds) assert.ok(said.includes(k.label), `${what}, downwards: ${k.label} is not there`);
   if (dna.kinds.length) sound(signOf(dna), `${what}, its sign`);
   return d;

@@ -11,7 +11,7 @@
 import { APP } from './brand';
 import { asAct, offered, type Offered, type Went } from './can';
 import { factsIn, ofBundle, treeIn, typeName, VIEWS } from './dna';
-import { clip, plainly, shown, titleOf, words } from './names';
+import { clip, flowWords, plainly, shown, titleOf, words } from './names';
 import { node as n, part, textOf, type Tree } from './tree';
 
 export interface Said {
@@ -121,17 +121,19 @@ export function say(action: Tree, open: Open): Said {
       }
       case 'rules': {
         if (!kindTree) break;
-        const names = (list: Tree[]) => list.map((x) => quoted(textOf(x, 'LABEL') ?? textOf(x, 'NAME') ?? '')).join(', ');
+        const names = (list: Tree[]) => list.map((x) => quoted(textOf(x, 'LABEL') ?? flowWords(textOf(x, 'NAME') ?? ''))).join(', ');
         if (kindTree[0] === 'BUNDLE') {
-          const [kinds, flows] = [ofBundle(kindTree, 'SHAPE'), ofBundle(kindTree, 'FLOW')];
-          const what = [kinds.length ? `${kinds.length === 1 ? 'a new kind of thing' : `${kinds.length} new kinds of things`}: ${names(kinds)}` : '', flows.length ? `how things move: ${names(flows)}` : ''].filter(Boolean).join(', and ');
-          return [`This adds to ${place}${all} ${what}. What is here stays as it is. A kind can not be taken away again.`, 'bring in a set of kinds'];
+          const [all_, flows] = [ofBundle(kindTree, 'SHAPE').filter((k) => !part(k, 'STAYS')), ofBundle(kindTree, 'FLOW')];
+          const [kinds, wider] = [all_.filter((k) => !part(k, 'ADDS')), all_.filter((k) => part(k, 'ADDS'))];
+          const what = [kinds.length ? `${kinds.length === 1 ? 'a new kind of thing' : `${kinds.length} new kinds of things`}: ${names(kinds)}` : '', flows.length ? `how things move: ${names(flows)}` : '', ...wider.map((k) => `that a ${quoted(textOf(k, 'LABEL') ?? textOf(k, 'NAME') ?? '')} can also be ${part(k, 'ADDS')![3].map((v) => quoted(String(v[1]))).join(', ')}`)].filter(Boolean).join(', and ');
+          return [`This adds to ${place}${all} ${what}. What is here stays as it is. ${kinds.length ? 'A kind' : 'This'} can not be taken away again.`, 'bring in a set of kinds'];
         }
         if (kindTree[0] === 'FLOW') {
           const [states, steps] = ['STATE', 'TRANSITION'].map((w) => kindTree[3].filter((c) => c[0] === w));
           const about = quoted(textOf(kindTree, 'LABEL') ?? textOf(kindTree, 'FOR') ?? '');
           // Only what is said about the flow: nothing of how a thing moves is another.
           const facts = factsIn(kindTree);
+          if (part(kindTree, 'MEND')) return [`This names the kind of ${quoted(textOf(kindTree, 'NAME') ?? '')} in ${place}${all} the way AD4M looks for it, so that other programs and agents are offered this flow for such a thing. Nothing that is here changes.`, 'mend a flow'];
           if (!states.length && !steps.length) return [`This says more about how a ${about} moves in ${place}${all}: ${[facts.says && quoted(facts.says), facts.gives && `what comes out is ${facts.gives.map((g) => quoted(g)).join(', ')}`, facts.many && { in: 'many become one', out: 'one becomes many', both: 'many go in and many come out' }[facts.many]].filter(Boolean).join(', ')}. Nothing moves in another way.`, 'say more about a flow'];
           return [`This changes how a ${about} moves in ${place}${all}: ${[states.length && `it can be ${names(states)}`, steps.length && `there ${steps.length > 1 ? 'are the steps' : 'is the step'} ${names(steps)}`].filter(Boolean).join(', and ')}. States and steps can not be taken away again.`, 'change how things move'];
         }
@@ -146,6 +148,7 @@ export function say(action: Tree, open: Open): Said {
       case 'delete': return [`This deletes ${thing} from ${place}.`, `delete a ${words(of).toLowerCase()}`];
       case 'put': case 'take': return [`This ${kind === 'put' ? 'adds' : 'takes'} ${given.map(([f, v]) => `${value(f, v)} ${kind === 'put' ? 'to' : 'from'} ${label(f)}`).join(', ')} of ${thing} in ${place}.`, `${kind === 'put' ? 'add to' : 'take from'} a list of a ${words(of).toLowerCase()}`];
       case 'step': {
+        if (offer && offer.to === undefined) return [`This says “${offer.label}” of ${thing} in ${place}.`, offer.label.toLowerCase()];
         const to = quoted(textOf(part(at!, 'CAN')![3].find((a) => textOf(a, 'NAME') === name)!, 'TO') ?? '');
         return offer!.needs > 1 ? [`This says for you that ${thing} in ${place} may go on to ${to}. ${offer!.needs} people have to say so, ${offer!.have} did.`, `agree that a ${words(of).toLowerCase()} goes on to ${to}`] : [`This takes ${thing} in ${place} on to ${to}.`, `take a ${words(of).toLowerCase()} on to ${to}`];
       }
@@ -174,7 +177,7 @@ function carried(t: Tree): { label: string; value: string }[] {
   const [name, why] = [(x: Tree) => textOf(x, 'LABEL') ?? textOf(x, 'NAME') ?? '', (x: Tree) => (textOf(x, 'WHAT_FOR') ? `: ${textOf(x, 'WHAT_FOR')}` : '')];
   const way = (f: Tree) => f[3].flatMap((c) => (c[0] === 'STATE' ? [{ label: 'state', value: `${name(c)}${why(c)}` }] : c[0] === 'TRANSITION' ? [{ label: `step ${name(c)}`, value: `from ${textOf(c, 'FROM') ?? '?'} to ${textOf(c, 'TO') ?? '?'}${Number(part(c, 'NEEDS')?.[1] ?? 1) > 1 ? `, ${String(part(c, 'NEEDS')![1])} people have to say so` : ''}` }] : []));
   if (t[0] === 'FLOW') return [...(textOf(t, 'WHAT_FOR') ? [{ label: 'what it is for', value: textOf(t, 'WHAT_FOR')! }] : []), ...way(t)];
-  return [...ofBundle(t, 'SHAPE').map((s) => ({ label: name(s), value: `${textOf(s, 'WHAT_FOR') ?? ''}${textOf(s, 'WHAT_FOR') ? '. ' : ''}With ${s[3].filter((c) => c[0] === 'PROPERTY' || c[0] === 'RELATION').map((c) => textOf(c, 'NAME')).join(', ')}` })), ...ofBundle(t, 'FLOW').flatMap((f) => [{ label: `how ${name(f)} goes`, value: textOf(f, 'WHAT_FOR') ?? name(f) }, ...way(f)])];
+  return [...ofBundle(t, 'SHAPE').filter((s) => !part(s, 'STAYS')).map((s) => ({ label: name(s), value: `${textOf(s, 'WHAT_FOR') ?? ''}${textOf(s, 'WHAT_FOR') ? '. ' : ''}With ${s[3].filter((c) => c[0] === 'PROPERTY' || c[0] === 'RELATION').map((c) => textOf(c, 'NAME')).join(', ')}` })), ...ofBundle(t, 'FLOW').flatMap((f) => [{ label: `how “${flowWords(name(f)).toLowerCase()}” goes`, value: textOf(f, 'WHAT_FOR') ?? name(f) }, ...way(f)])];
 }
 
 const KEEP = 'trusted-actions';

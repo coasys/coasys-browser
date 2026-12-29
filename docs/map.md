@@ -46,8 +46,9 @@ goal that names all it requires. Where a kind is linked to itself that is the tr
 it. What hangs on several stands at the first, and has a line to the others; a circle is opened. Only the tree is laid out (`place.ts`): a note
 beside a thing is a slip at it, and what hangs on nothing waits in a heap at the right edge, so none of them moves anything. A call is no thing here: it stands beside the tree ([calls.md](calls.md#calls-on-the-map)).
 
-How a thing stands is said by its flow, or by a field with a few words (`stand.ts`). A word that names a colour is drawn in it; besides red, yellow
-and green another colour is not counted. A field whose words name no colour is not painted red, yellow and green by the order of
+How a thing stands is said by its flow, or by a field with a few words (`stand.ts`). Where a flow follows such a field the colours stay, and beside the chosen thing
+stands where it is and what comes next ([more](kinds-and-views.md#a-flow-that-follows-a-field)). A word that names a colour is drawn in it; besides red, yellow
+and green another colour is not counted. A leaf is one more word that has a colour, with a sign beside it, for who does not tell it from another by the colour. A field whose words name no colour is not painted red, yellow and green by the order of
 the words: the dot stays neutral, and the word says which. What has others below it that say how they stand takes it from them, as a ring, and is asked itself only
 when all of these agree. One press beside the chosen thing says it (`strip.ts`; another part of the page puts something there with
 `map.strip.add({ key, make })`). As a tree (`treeplace.ts`) each thing is a box with its name in it. `scripts/check-affairs.mjs`, `check-read.mjs`.

@@ -23,7 +23,7 @@ export async function measureWay(browser, shots, { tries = 4, places: which, bes
   await page.waitForTimeout(1500);
   const cdp = await page.context().newCDPSession(page);
   let seen = [];
-  cdp.on('Page.screencastFrame', (f) => { seen.push({ size: f.data.length, data: f.data }); void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }); });
+  cdp.on('Page.screencastFrame', (f) => { seen.push({ size: f.data.length, data: f.data }); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
   const go = async (to, before = false) => {
     if (beside) await page.evaluate((old) => { const { plane, mySide } = window.browser; window.pace ??= plane.pace; plane.pace = old ? undefined : window.pace; if (old) mySide.sail = () => {}; else delete mySide.sail; }, before);
     const it = await page.evaluate((path) => new Promise((done) => {

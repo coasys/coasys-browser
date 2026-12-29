@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { KEY_WAIT, QUIET_MS, waitingForKey, type KeyWaitStatus } from '../src/keywait';
+import { mock, test } from 'node:test';
+import { Ad4mSpace } from '../src/ad4m/space';
+import { KEY_WAIT, POLL_MS, QUIET_MS, waitingForKey, type KeyWaitStatus } from '../src/keywait';
 
 const OPEN = 1_000_000;
 const after = OPEN + QUIET_MS;
@@ -33,7 +34,7 @@ test('a language that does not report held entries says nothing', () => {
   assert.equal(waitingForKey(undefined, OPEN, after), false);
 });
 
-test('a parked or queued diff whose last commit error names a key', () => {
+test('a parked or queued diff the room key refused', () => {
   const error = 'commit: no room key to encrypt with yet';
   const parked: KeyWaitStatus = { outbound: { queuedDiffs: 0, parkedDiffs: 1, lastCommitError: error } };
   const queued: KeyWaitStatus = { outbound: { queuedDiffs: 2, parkedDiffs: 0, lastCommitError: error } };
@@ -43,4 +44,51 @@ test('a parked or queued diff whose last commit error names a key', () => {
   assert.equal(waitingForKey({ outbound: { queuedDiffs: 0, parkedDiffs: 1, lastCommitError: 'the server refused the diff' } }, OPEN, after), false);
   assert.equal(waitingForKey({ outbound: { queuedDiffs: 0, parkedDiffs: 0, lastCommitError: error } }, OPEN, after), false);
   assert.equal(waitingForKey({ language: { report: { cursor: 0 } }, outbound: { queuedDiffs: 1, parkedDiffs: 0, lastCommitError: error } }, OPEN, after), true);
+});
+
+test('a sentence that merely contains the word does not say to wait', () => {
+  const stuck = (lastCommitError: string): KeyWaitStatus => ({ outbound: { queuedDiffs: 0, parkedDiffs: 1, lastCommitError } });
+  assert.equal(waitingForKey(stuck('primary key'), OPEN, after), false);
+  assert.equal(waitingForKey(stuck('invalid API key'), OPEN, after), false);
+  assert.equal(waitingForKey(stuck("server-link-language: cannot commit yet — this room's E2E key ring could not be acquired/decrypted. Retry once connectivity/auth recovers."), OPEN, after), false);
+});
+
+test('the refusal a commit throws when it has no room key', () => {
+  const stuck = (lastCommitError: string): KeyWaitStatus => ({ outbound: { queuedDiffs: 1, parkedDiffs: 0, lastCommitError } });
+  const held = 'server-link-language: cannot commit yet — this agent holds no room key it can open. The admin rotates one in, or a member holding one grants it when it is next online.';
+  assert.equal(waitingForKey(stuck('commit: no room key to encrypt with yet'), OPEN, after), true);
+  assert.equal(waitingForKey(stuck(held), OPEN, after), true);
+  assert.equal(waitingForKey(stuck(`Runtime error in language Qmabc: ${held}`), OPEN, after), true);
+});
+
+test('a report that says it waits for a key, while held entries still count', () => {
+  const status = (waiting: number, held: number): KeyWaitStatus => ({ language: { report: { cursor: 1, heldEntries: held, waitingForKey: waiting } }, outbound: { queuedDiffs: 0, parkedDiffs: 0 } });
+  assert.equal(waitingForKey(status(1, 0), OPEN, after), true);
+  assert.equal(waitingForKey(status(1, 0), OPEN, during), false);
+  assert.equal(waitingForKey(status(0, 0), OPEN, after), false);
+  assert.equal(waitingForKey(status(0, 2), OPEN, after), true);
+});
+
+/** How many times the open place asks after one answer. */
+async function asked(error: { code: number; message: string }): Promise<number> {
+  mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  try {
+    let calls = 0;
+    let reject: (e: unknown) => void = () => {};
+    const space = new Ad4mSpace({ onGap: () => () => {} } as never, { uuid: 'u', name: 'x', sharedUrl: 'neighbourhood://x' }, () => {}, { status: () => (calls++, new Promise((_, no) => { reject = no; })) } as never);
+    space.watchKey(true);
+    reject(error);
+    await Promise.resolve();
+    await Promise.resolve();
+    mock.timers.tick(POLL_MS);
+    space.dispose();
+    return calls;
+  } finally {
+    mock.timers.reset();
+  }
+}
+
+test('a 403 stops asking that place, and another answer does not', async () => {
+  assert.equal(await asked({ code: 403, message: 'forbidden' }), 1);
+  assert.equal(await asked({ code: 500, message: 'later' }), 2);
 });

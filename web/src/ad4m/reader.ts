@@ -85,7 +85,8 @@ const noFetch = ((what: unknown) => {
   return Promise.reject(new Error('Read only: no HTTP calls'));
 }) as typeof fetch;
 
-export interface Handle { uuid: string; name: string; sharedUrl?: string; state?: string }
+/** `author`: who shared it, as the neighbourhood's own signed expression says. */
+export interface Handle { uuid: string; name: string; sharedUrl?: string; state?: string; author?: string }
 export type Row = Record<string, unknown> & { id: string };
 export interface Rows { rows: Row[]; total?: number }
 /** `author` and `at`: who said it and when, where that is told. `gone`: it was taken away. */
@@ -283,22 +284,25 @@ export async function connect(url: string, token: string, patient = false): Prom
     },
     spaces(changed) {
       // The operator of a node is told of the spaces of its guests too. They are not his.
-      const tell = (list?: { uuid: string; name: string; sharedUrl?: string | null; state?: string | null; owners?: string[] | null }[]) => list && changed(list.filter((p) => !p.owners?.length || p.owners.includes(me)).map(({ uuid, name, sharedUrl, state }) => ({ uuid, name, sharedUrl: sharedUrl ?? undefined, state: state ?? undefined })));
+      const tell = (list?: { uuid: string; name: string; sharedUrl?: string | null; state?: string | null; owners?: string[] | null; neighbourhood?: { author?: string } | null }[]) => list && changed(list.filter((p) => !p.owners?.length || p.owners.includes(me)).map(({ uuid, name, sharedUrl, state, neighbourhood }) => ({ uuid, name, sharedUrl: sharedUrl ?? undefined, state: state ?? undefined, author: neighbourhood?.author })));
       const all = ad4m.perspective.all();
       all.subscribe((s) => tell(s.value));
       void all.then(tell, (e) => console.warn('perspectives', e));
     },
     async shapes(uuid) {
-      const [shapes, said] = await Promise.all([
+      const [shapes, said, came] = await Promise.all([
         proxy(uuid).then((p) => p.shapes()),
         // What a shape can not say itself We keeps beside it, on the same node. Without that a kind has the neutral icon.
         ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate: NOTE })).then((l) => l as unknown as Said[], () => []),
+        // When each kind came into the place: the bar goes by it.
+        ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate: 'ad4m://shape' })).then((l) => l as unknown as Said[], () => []),
       ]);
+      const since = new Map([...came].sort((x, y) => byTime(y, x)).map((l) => [l.data.source, new Date(l.timestamp).toISOString()]));
       // The latest of several counts.
       const notes = new Map([...said].sort((x, y) => String(x.timestamp ?? '').localeCompare(String(y.timestamp ?? ''))).map(({ data }) => [data.source, readNote(data.target)]));
       return shapes.map(({ name, shape }) => {
         const json = shape.toJSON() as { node_shape_uri?: string; target_class: string; interpretation_hint?: string; parent_shapes?: string[]; abstract?: boolean; properties: PropertyShape[] };
-        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties.map((p) => withBeside(p, notes.get(`${json.target_class}.${p.name}`)?.beside)), hint: json.interpretation_hint, ...notes.get(json.node_shape_uri ?? '') });
+        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties.map((p) => withBeside(p, notes.get(`${json.target_class}.${p.name}`)?.beside)), hint: json.interpretation_hint, since: since.get(json.target_class), ...notes.get(json.node_shape_uri ?? '') });
       });
     },
     async query(uuid, cls, query) {

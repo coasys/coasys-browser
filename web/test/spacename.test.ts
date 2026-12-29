@@ -110,3 +110,23 @@ test('the look is the first uuid of the record with its address, and sharing wri
     assert.equal(sent.filter((k) => k.predicate === 'we://uuid').length, wants);
   }
 });
+
+test('only who shared a place renames it, also when the action does not come from the field', async () => {
+  const x = new Executor({ shared: true, name: URL });
+  const space = x.space as unknown as { handle: object; callBy(name: string): Promise<unknown> };
+  const names = () => x.stated.filter((s) => s.predicate === 'we://name');
+  const offers = () => JSON.stringify(x.space.open('')).includes('["NAME","rename"');
+  for (const author of ['did:other', undefined]) {
+    x.space.now({ uuid: 'u', name: URL, sharedUrl: URL, author });
+    assert.ok(textOf(x.space.open('')!, 'NAME') !== undefined);
+    assert.ok(x.space.open('')![3].some((c) => c[0] === 'THEIRS'), String(author));
+    assert.equal(offers(), false);
+    await assert.rejects(space.callBy('Taken'), { message: 'Only who made this place can rename it.' });
+    assert.equal(names().length, 0);
+  }
+  x.space.now({ uuid: 'u', name: URL, sharedUrl: URL, author: 'did:me' });
+  assert.equal(x.space.open('')![3].some((c) => c[0] === 'THEIRS'), false);
+  await space.callBy('Mine');
+  assert.ok(names().length > 0);
+  x.space.dispose();
+});

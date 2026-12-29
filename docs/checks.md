@@ -44,6 +44,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     PORT=4179 node scripts/check-theme.mjs                        # any theme after any other, against a fresh page, and a space as a map
     node scripts/check-names.mjs                                  # no file outside the adapters names a call of the executor
     node scripts/check-me.mjs                                     # Me over the page, with nothing invented
+    node scripts/check-id-window.mjs                              # master-key acts open the identity page, or a code for the phone
     node scripts/check-one-watch.mjs                              # one events.watch on a line: only web/src/node/rpc.ts calls it
 
 `check-names.mjs` is not in CI, and four of its eight parts are red (29 Dec 2026): `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
@@ -116,6 +117,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-models.mjs                                  # two people at two nodes change one model; what AD4M does with what is there
     node scripts/check-stages.mjs                                               # the two flows of “State of affairs”, in the page, dark and light; with AD4M_WORLD (`MCP=1 … people-world.mjs`) two people at two nodes, one who writes only colours, and a bot over MCP; with MODEL_PORT, after world-suggest.mjs, what a call suggests
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
+    PORT=… AD4M_TOOLS=… AD4M_LINKS=… LINK_BUNDLE=… AD4M_WORLD=… node scripts/check-rename.mjs       # two people, each on their own host, and a link server, which the check starts: who joined has no field, who made the place renames it, and who joined sees the name
     node scripts/check-flip.mjs                                                 # the space turns over to its DNA and back to the same spot; with AD4M_WORLD also in a call, and a link
     ONLY=time node scripts/check-flip.mjs                                       # the frames of a turn with 2,000 things: alone, on a quiet machine
     node scripts/check-dna-size.mjs                                             # the page of a place can be read: 15 px, small print 13, in large windows and on a phone

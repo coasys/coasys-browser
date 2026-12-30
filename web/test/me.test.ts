@@ -324,3 +324,96 @@ test('what was given is drawn, and what was not is left out', () => {
   assert.equal(page.el.querySelector('img'), null);
   assert.equal(page.el.querySelector('h1')?.textContent, 'Me');
 });
+
+/** The words of one history row. */
+const pastTitle = (row: Element): string => row.querySelector('.sname')?.textContent ?? '';
+
+test('the key log is not its own section: History is closed, a line has its device icon, and a live add is not listed twice', () => {
+  const page = paint();
+  page.show({
+    id: 'did:scid:coasys:1:abc',
+    devices: [
+      { name: 'This host', kind: 'host' },
+      { name: 'A device', kind: 'device', detail: 'Signed this session in' },
+      { name: 'Your bot', kind: 'bot' },
+    ],
+    log: [
+      { title: 'You created your ID', kind: 'start' },
+      { title: 'You added a device', kind: 'add' },
+      { title: 'You added a device', kind: 'add', ended: true },
+      { title: 'You added a sign-in', kind: 'add', of: 'signIn', ended: true },
+      { title: 'You removed a device', kind: 'remove' },
+      { title: 'You removed a sign-in', kind: 'remove' },
+      { title: 'You replaced your master key', detail: 'with your recovery phrase', kind: 'words' },
+    ],
+  });
+  const heads = [...page.el.querySelectorAll('main h2')].map((h) => h.textContent);
+  assert.deepEqual(heads, ['Your devices', 'Keep it safe']);
+  assert.equal(page.el.querySelector('#me-log-title'), null);
+  const history = page.el.querySelector('details.me-history');
+  assert.equal(history?.querySelector('summary')?.textContent, 'History');
+  assert.equal(history?.hasAttribute('open'), false);
+  const rows = [...(history?.querySelectorAll('.me-past li') ?? [])];
+  const titles = rows.map(pastTitle);
+  assert.deepEqual(titles, [
+    'You replaced your master key',
+    'You removed a sign-in',
+    'You removed a device',
+    'You added a sign-in',
+    'You added a device',
+    'You created your ID',
+  ]);
+  const icon = (title: string): string | null => rows.find((row) => pastTitle(row) === title)?.querySelector('we-icon')?.getAttribute('name') ?? null;
+  const dim = (title: string): boolean => Boolean(rows.find((row) => pastTitle(row) === title)?.hasAttribute('data-dim'));
+  assert.equal(icon('You removed a device'), 'device-mobile');
+  assert.equal(icon('You added a device'), 'device-mobile');
+  assert.equal(icon('You removed a sign-in'), 'browser');
+  assert.equal(icon('You added a sign-in'), 'browser');
+  assert.equal(icon('You replaced your master key'), 'arrows-clockwise');
+  assert.equal(dim('You removed a device'), true);
+  assert.equal(dim('You removed a sign-in'), true);
+  assert.equal(dim('You added a device'), true);
+  assert.equal(dim('You added a sign-in'), true);
+  assert.equal(dim('You created your ID'), false);
+  assert.match(rows.find((row) => pastTitle(row) === 'You added a device')?.textContent ?? '', /does not count any more/);
+  assert.match(history?.textContent ?? '', /Everybody can check it, and nobody can change what is in it/);
+  assert.deepEqual([...page.el.querySelectorAll('.me-devs we-icon')].map((e) => e.getAttribute('name')), ['hard-drives', 'device-mobile', 'robot']);
+  // The live add is the device line. It is not also a history line.
+  assert.equal(titles.filter((title) => title === 'You added a device').length, 1);
+  assert.match(page.el.querySelector('.me-devs')?.textContent ?? '', /A device/);
+
+  history?.setAttribute('open', '');
+  page.show({
+    devices: [{ name: 'A device', kind: 'device' }, { name: 'A device', kind: 'device' }],
+    log: [{ title: 'You added 2 devices', kind: 'add' }, { title: 'You added a device', kind: 'add', ended: true }],
+  });
+  assert.equal(page.el.querySelector('.me-history')?.hasAttribute('open'), true);
+  assert.deepEqual([...(page.el.querySelectorAll('.me-past .sname') ?? [])].map((e) => e.textContent), ['You added a device']);
+
+  // Two keys, and only one device line: the event stays, which is the reason it is in both places.
+  page.show({
+    devices: [{ name: 'A device', kind: 'device' }],
+    log: [{ title: 'You added 2 devices', kind: 'add' }],
+  });
+  assert.equal(page.el.querySelector('.me-past .sname')?.textContent, 'You added 2 devices');
+  assert.match(page.el.querySelector('.me-devs')?.textContent ?? '', /A device/);
+
+  // A bot is "a device" in the log, so that add is the bot's line.
+  page.show({
+    devices: [{ name: 'Your bot', kind: 'bot' }],
+    log: [{ title: 'You added a device', kind: 'add' }, { title: 'You added a sign-in', kind: 'add', of: 'signIn' }],
+  });
+  assert.deepEqual([...(page.el.querySelectorAll('.me-past .sname') ?? [])].map((e) => e.textContent), ['You added a sign-in']);
+  assert.equal(page.el.querySelector('.me-past we-icon')?.getAttribute('name'), 'browser');
+
+  page.show({ devices: [], log: [{ title: 'You added a device', kind: 'add' }] });
+  assert.equal(page.el.querySelector('.me-past .sname')?.textContent, 'You added a device');
+  assert.equal(page.el.querySelector('.me-past li')?.hasAttribute('data-dim'), false);
+
+  const fresh = paint();
+  fresh.show({ devices: [], log: [] });
+  const empty = fresh.el.querySelector('details.me-history');
+  assert.equal(empty?.hasAttribute('open'), false);
+  assert.match(empty?.textContent ?? '', /The key log has no line/);
+  assert.equal(fresh.el.querySelector('#me-log-title'), null);
+});

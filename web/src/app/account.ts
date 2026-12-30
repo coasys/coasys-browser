@@ -2,21 +2,21 @@
  * Me, the host and this app. The page holds one of these and asks it.
  * The sheet, what is known of me, and who the host is, live here.
  */
-import { CHECKS } from './app/build';
-import { CONNECT } from './app/universe';
-import { watch } from './engine/engine';
-import { textOf } from './engine/tree';
-import type { Device, Opens } from './home/myside';
-import { hueOf } from './kinds/names';
-import { byHand, canHere, desktopStep, identityPage, keyUrl, thisHand, whenSeen, type Holder, type IdentityPage, type KeyAct } from './me/id';
-import { layer, layerOpen, type Layer } from './me/layer';
-import { mePage, PARTS, type KeyPlan, type MePage, type Part } from './me/page';
-import type { Change, MeKnown } from './me/words';
-import { homeOf, PAGES, Sheet, type Place } from './panels/sheet';
-import { coded, split } from './workspace/levels';
-import { MACHINES, sheets } from './workspace/mount';
-import { doorway } from './workspace/way';
-import type { Shown } from './workspace/world';
+import { CHECKS } from './build';
+import { CONNECT } from './universe';
+import { watch } from '../engine/engine';
+import { textOf } from '../engine/tree';
+import type { Device, Opens } from '../home/myside';
+import { hueOf } from '../kinds/names';
+import { byHand, canHere, desktopStep, identityPage, keyUrl, thisHand, whenSeen, type Holder, type IdentityPage, type KeyAct } from '../me/id';
+import { layer, layerOpen, type Layer } from '../me/layer';
+import { mePage, PARTS, type KeyPlan, type MePage, type Part } from '../me/page';
+import type { Change, MeKnown } from '../me/words';
+import { homeOf, PAGES, Sheet, type Place } from '../panels/sheet';
+import { coded, split } from '../workspace/levels';
+import { MACHINES, sheets } from '../workspace/mount';
+import { doorway } from '../workspace/way';
+import type { Shown } from '../workspace/world';
 
 /** The line to the host, as far as Me asks it anything. */
 interface Line { call(type: string, params?: Record<string, unknown>): Promise<unknown> }

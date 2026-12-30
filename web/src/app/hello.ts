@@ -2,7 +2,7 @@
  * The first line of a place, the one time it is read. The page holds one of these and asks it.
  * Who has been there, the line that is up, and the element, live here.
  */
-import { el } from './panels/panel';
+import { el } from '../panels/panel';
 
 const KNOWN = 'been-in';
 /** The line takes this much room above the things of the level, until it is read. */

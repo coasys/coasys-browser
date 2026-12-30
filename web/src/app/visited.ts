@@ -2,8 +2,8 @@
  * Where one has been, as a browser's back and forward. The page holds one of these and asks it.
  * The places, which one is current, and whether a walk through them is under way, live here.
  */
-import type { Aim } from './dna/aside';
-import type { Mode } from './workspace/world';
+import type { Aim } from '../dna/aside';
+import type { Mode } from '../workspace/world';
 
 /** Where somebody was: the place, as a map or a list, from where they looked at it, and what was chosen; or its other side, at a word. */
 export interface Was {

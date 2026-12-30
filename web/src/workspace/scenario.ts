@@ -10,6 +10,7 @@ export const START: Start[] = [
   { id: 'field-guide|', name: 'Field Guide', theme: 'moss', view: 'ported/field-guide', note: 'Field Guide' },
   { id: 'circle|Poll', name: 'Polls', view: 'polls', note: 'New, written as a tree' },
   { id: 'circle|Habit', name: 'Habits', view: 'habits', note: 'New, written as a tree' },
+  { id: 'components|Library', name: 'Components', view: 'components', note: 'What a view can be made of' },
   { id: 'notes|' }, { id: 'hall|' }, { id: 'shelf|' },
 ];
 /** Views say where their reader is. Nobody else is here to be told. */
@@ -23,7 +24,7 @@ export const HELD = ['notes', 'hall', 'shelf'];
 export const BEGINNINGS: { from: string; label: string; icon: string; share?: boolean; kinds?: string[] }[] = [{ from: 'coasys', label: 'Coasys', icon: 'circles-three', share: true, kinds: ['topics', 'action items', 'agenda items', 'questions', 'statements', 'chat', 'calls'] }, { from: 'notes', label: 'Notes', icon: 'note' }, { from: 'hall', label: 'Working group', icon: 'users-three', share: true }, { from: 'shelf', label: 'Library', icon: 'book-open' }];
 /** A node to look at while none is connected. */
 export const EXAMPLE = 'node';
-export const SOURCES = ['coasys', 'tool-library', 'field-guide', 'circle', ...HELD];
+export const SOURCES = ['coasys', 'tool-library', 'field-guide', 'circle', 'components', ...HELD];
 
 /** One record of every source changes, as if somebody else had written it. Every live view looks. */
 let turn = 0;

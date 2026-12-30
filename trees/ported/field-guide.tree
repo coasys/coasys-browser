@@ -1,4 +1,4 @@
-# Ported from coasys/we 0e712f95e by scripts/port.mts. See LEFT-OUT.md.
+# Translated once from the templates of coasys/we 0e712f95e. Edited by hand from here on.
 VIEW
   FORMAT 1
   NAME "Field Guide"

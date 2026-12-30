@@ -1,17 +1,13 @@
 /**
- * Resolved nodes to We's components. It keeps one small reactive cell per node and applies the
+ * Resolved nodes to components. It keeps one small reactive cell per node and applies the
  * engine's patches to those, so a change touches the one element it is about. No expression, no loop
- * and no We schema here.
+ * and no We schema here, and no component either: these come out of the registry (`components/registry.ts`).
  */
+import { type ElementPart, find, type Part, refusal, type SolidPart } from '../components/registry';
 import { telling } from './trust';
-import {
-  AvatarStack, Card, CountMark, Column, Combobox, DropdownMenu, EditableImage, Grid, ImageLightbox, Row, Search, Select, SignalControl,
-} from '@we/components/solid';
-import { BlockComposer, BlockRenderer } from '@we/block-solid';
 import { batch, createContext, createEffect, createMemo, createSignal, ErrorBoundary, For, type JSX, mergeProps, onCleanup, useContext, type Accessor, type Setter } from 'solid-js';
 import { Dynamic, insert } from 'solid-js/web';
 
-import { cleanBlocks } from './blocks';
 import { barred, nativeName, placed, safe } from './safe';
 import { solidEvent } from './solidEvent';
 
@@ -85,22 +81,8 @@ export class Drawn {
   }
 }
 
-/** What the addresses a view binds with USES stand for on this page. */
-const CATALOGS: Record<string, 'we' | 'html' | 'browser'> = { 'builtin:we': 'we', 'builtin:html': 'html', 'builtin:browser': 'browser' };
-
-const COMPONENTS: Record<string, (props: any) => JSX.Element> = {
-  AvatarStack, BlockComposer, BlockRenderer, Card, Column, Combobox, CountMark, DropdownMenu, EditableImage, Grid, ImageLightbox, Row, Search, Select, SignalControl,
-};
-/** What the page adds: the tree canvas, orbs, the stand-in for a part of a We module. */
-export function provide(name: string, component: (props: any) => JSX.Element): void {
-  COMPONENTS[name] = component;
-}
-
-/** Native elements a view may use: none that runs or loads a document. */
-const NATIVE = new Set(['button', 'div', 'span', 'p', 'a', 'ul', 'ol', 'li', 'section', 'header', 'footer', 'main', 'h1', 'h2', 'h3', 'h4', 'img', 'form', 'label', 'pre', 'code', 'strong', 'em']);
-
 /** `tells` says what a handler would do, in the browser's own words. */
-interface Ctx { drawn: Drawn; fire: Fire; source: string; tells?: (handler: number) => string[] }
+interface Ctx { drawn: Drawn; fire: Fire; source: string; view: string; /** It came with the browser. */ own: () => boolean; tells?: (handler: number) => string[] }
 const Context = createContext<Ctx>();
 
 /** What of an event the engine gets: plain data. */
@@ -129,8 +111,12 @@ function withHandlers(v: unknown, fire: Fire): unknown {
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, withHandlers(x, fire)]));
 }
 
-function Kids(props: { of: Cell }) {
-  return <For each={props.of.kids()}>{(id) => <NodeView id={id} />}</For>;
+/** The children of a node: all, only those for one slot, or those for none of these. */
+function Kids(props: { of: Cell; slot?: string; but?: readonly string[] }) {
+  const { drawn } = useContext(Context)!;
+  const at = (id: number) => drawn.cells.get(id)?.slot;
+  const kids = () => (props.slot ? props.of.kids().filter((id) => at(id) === props.slot) : props.but ? props.of.kids().filter((id) => !props.but!.includes(at(id) ?? '')) : props.of.kids());
+  return <For each={kids()}>{(id) => <NodeView id={id} />}</For>;
 }
 
 function NodeView(props: { id: number }) {
@@ -144,60 +130,66 @@ function NodeView(props: { id: number }) {
 
 function draw(cell: Cell, ctx: Ctx): JSX.Element {
   if (cell.type === '#') return <>{cell.text()}</>;
-  const [catalog, name] = found(cell.type);
-  const comp = catalog && catalog !== 'html' ? (COMPONENTS[name] as ((props: any) => JSX.Element) | undefined) : undefined;
-  // A We name with a small first letter is one of its elements: `we:button` is <we-button>.
-  const type = catalog === 'we' && !comp ? `we-${name}` : name;
-  const known = comp || (catalog === 'html' ? NATIVE.has(name) : catalog === 'we' && customElements.get(type));
-  if (!known) return <div class="missing" slot={cell.slot}>{`${cell.type}: not in this host`}</div>;
-  const drawn = comp ? solid(cell, comp, ctx) : element(cell, type, ctx);
+  const part = found(cell.type);
+  if (!part) return <div class="missing" slot={cell.slot}>{`${cell.type}: not in this host`}</div>;
+  if (part.trusted && !ctx.own()) return <div class="missing" slot={cell.slot}>{refusal(cell.type, part)}</div>;
+  if (part.kind === 'element') return element(cell, part, ctx);
+  const drawn = solid(cell, part, ctx);
   // A component draws its own root, so its place in a parent's slot is said by a wrapper.
-  return cell.slot && comp ? <div slot={cell.slot} style={{ display: 'contents' }}>{drawn}</div> : drawn;
+  return cell.slot ? <div slot={cell.slot} style={{ display: 'contents' }}>{drawn}</div> : drawn;
 }
 
-/** `<address>#<name>`, as the engine passes it through, to a catalog of this page. */
-function found(type: string): [string | undefined, string] {
+/** The part for `<address>#<name>`, as the engine passes it through. */
+function found(type: string): Part | undefined {
   const cut = type.lastIndexOf('#');
   // Without an address it is one of the engine's own: the root, a lane, a surface, a part.
-  if (cut < 0) return [type.includes(':') ? undefined : 'browser', type];
-  return [CATALOGS[type.slice(0, cut)], type.slice(cut + 1)];
+  if (cut < 0) return type.includes(':') ? undefined : find('builtin:browser', type);
+  return find(type.slice(0, cut), type.slice(cut + 1));
 }
 
-function solid(cell: Cell, comp: (props: any) => JSX.Element, ctx: Ctx): JSX.Element {
+/** What a view may say to a part: one from a space only what is described of it. */
+const allowed = (part: Part, ctx: Ctx, name: string): boolean => !part.takes || ctx.own() || part.takes(name);
+
+function solid(cell: Cell, part: SolidPart, ctx: Ctx): JSX.Element {
   const handlers = createMemo(() => {
     const out: Props = {};
     // The number is read when the event comes: it stays the same while the steps behind it change.
-    for (const event of Object.keys(cell.on())) out[solidEvent(event)] = (e: unknown) => ctx.fire(cell.on()[event], plainEvent(e));
+    for (const event of Object.keys(cell.on())) out[solidEvent(event, part.events)] = (e: unknown) => ctx.fire(cell.on()[event], plainEvent(e));
     return out;
   });
   // A value that did not change stays the same object, so what reads it does not run again.
-  const one = (k: string, v: unknown) => (k === 'editorState' ? cleanBlocks(v, comp === BlockRenderer) : safe(k, withHandlers(v, ctx.fire)));
+  const one = (k: string, v: unknown) => (part.reads?.[k] ? part.reads[k](v) : safe(k, withHandlers(v, ctx.fire)));
   let raw: Props = {};
   let made: Props = {};
   const values = createMemo(() => {
     const now = cell.props();
-    made = Object.fromEntries(Object.entries(now).map(([k, v]) => [k, k in raw && raw[k] === v ? made[k] : one(k, v)]));
+    made = Object.fromEntries(Object.entries(now).filter(([k]) => allowed(part, ctx, k)).map(([k, v]) => [k, k in made && raw[k] === v ? made[k] : one(k, v)]));
     raw = now;
     return made;
   });
-  return (
-    <Dynamic component={comp} {...mergeProps(values, handlers)}>
-      <Kids of={cell} />
-    </Dynamic>
-  );
+  // Some parts take what stands in one place of them as a property.
+  const slots = Object.defineProperties({}, Object.fromEntries((part.slots ?? []).map((slot) => [slot, { enumerable: true, get: () => <Kids of={cell} slot={slot} /> }])));
+  // Children only where there are some: a part may hand on all it is given, and an element takes none that way.
+  const any = createMemo(() => cell.kids().length > 0);
+  const inner = createMemo(() => (any() ? { get children() { return <Kids of={cell} but={part.slots} />; } } : {}));
+  return <Dynamic component={part.component} {...mergeProps(values, handlers, slots, inner)} />;
 }
 
 /** We's custom elements take properties, native elements take attributes. */
-function element(cell: Cell, type: string, ctx: Ctx): JSX.Element {
+function element(cell: Cell, part: ElementPart, ctx: Ctx): JSX.Element {
+  const type = part.tag;
   const el = document.createElement(type) as HTMLElement & Props;
   const custom = type.includes('-');
   if (cell.slot) el.slot = cell.slot;
+  part.made?.(el);
   let last: Props = {};
   createEffect(() => {
-    const now = cell.props();
+    const now = Object.fromEntries(Object.entries(cell.props()).filter(([k]) => allowed(part, ctx, k)));
     for (const k of Object.keys(last)) if (!(k in now)) set(el, custom, k, undefined);
     for (const [k, v] of Object.entries(now)) if (!(k in last) || last[k] !== v) set(el, custom, k, withHandlers(v, ctx.fire));
     last = now;
+    // After what the view says of its style: this is not for it to say.
+    if (part.holds && !ctx.own()) el.style.setProperty('contain', 'layout paint', 'important');
   });
   createEffect(() => {
     const names = Object.keys(cell.on());
@@ -233,20 +225,19 @@ function set(el: HTMLElement & Props, custom: boolean, key: string, asked: unkno
 
 /** The source the view around a component reads: for a component that reads trees itself. */
 export const useSource = (): string => useContext(Context)!.source;
+/** The name of the view a component stands in: for one that has one place, and is only there. */
+export const useView = (): string => useContext(Context)!.view;
 
-/** `broke` is told when a component could not be drawn, now or later. Then nothing of the view stays. */
-export function View(props: { drawn: Drawn; fire: Fire; source: string; tells?: Ctx['tells']; broke?: (why: string) => void }): JSX.Element {
+/**
+ * `broke` is told when a component could not be drawn, now or later. Then nothing of the view stays. `own`: the view came with the
+ * browser. Any other one gets no part that is only for these.
+ */
+export function View(props: { drawn: Drawn; fire: Fire; source: string; view: string; own: () => boolean; tells?: Ctx['tells']; broke?: (why: string) => void }): JSX.Element {
   return (
     <ErrorBoundary fallback={(e: unknown) => (props.broke?.(e instanceof Error ? e.message : String(e)), console.warn('a view', e), null)}>
-    <Context.Provider value={{ drawn: props.drawn, fire: props.fire, source: props.source, tells: props.tells }}>
+    <Context.Provider value={{ drawn: props.drawn, fire: props.fire, source: props.source, view: props.view, own: props.own, tells: props.tells }}>
       <NodeView id={0} />
     </Context.Provider>
     </ErrorBoundary>
   );
 }
-provide('root', (props: { children?: JSX.Element }) => <>{props.children}</>);
-provide('SURFACE', (props: { children?: JSX.Element; styles?: JSX.CSSProperties }) => (
-  <div style={{ width: '100%', height: '100%', ...props.styles }}>{props.children}</div>
-));
-provide('Lane', Column);
-provide('Part', (props: { part: string }) => <div class="missing">{`${props.part}: a part of a We module, not in the prototype`}</div>);

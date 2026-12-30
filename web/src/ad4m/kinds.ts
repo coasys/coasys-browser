@@ -6,10 +6,9 @@
  *
  * The two shapes come into a space with the first thing that needs them.
  */
-import { grown, MOST, type ShapeChange, type Version } from '../dna/dna';
+import { MOST, type ShapeChange, type Version } from '../dna/dna';
 import type { Beside } from '../dna/dna-edit';
 import { TITLES } from '../kinds/names';
-import type { Shape } from '../kinds/shapes';
 import type { Put, Spot } from '../map/spots';
 import type { Reader, Row } from './reader';
 
@@ -127,8 +126,6 @@ export function shapeJson(c: ShapeChange, space: string, had?: Json): Json {
   for (const f of fields) if (f.name === named) Object.assign(f, { identity: true });
   return { target_class: cls, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: [{ path: RDF_TYPE, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...fields], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] };
 }
-/** The kind as the page reads it before the space has told it back. */
-export const shapeNow = (c: ShapeChange, space: string): Shape => grown(c, classOf(c, space), (f) => `${classOf(c, space)}.${f}`);
 
 /** The note at a shape: ours beside whatever We says there. */
 export interface Note { /** The order of its properties. At a property: what stands beside it (`dna-edit.ts`). */ order?: string[]; beside?: Beside; icon?: string; label?: string; colour?: number; /** Of what a model finds, a kind with a low number is shown before the others. With 0 it is not looked for, till somebody switches it on. */ first?: number; /** What people read where the shape has other words for a model: by field, and for the kind itself under no name. */ say?: Record<string, string> }

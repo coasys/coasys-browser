@@ -1,7 +1,8 @@
 /**
  * A view at the place of a thing on the map. From far, a small sign that a view exists. Close enough to be inside the
- * thing, a button at the upper edge: the view, or back to the map, and where that view comes from. For the place one is in
- * there is none: that is the switch at the top (`viewswitch.ts`). The view itself is mounted when it is chosen. Mounting it on the way would be the engine's whole view, on a frame the turn still needs.
+ * thing, a button at the upper edge: the view, or back to the map, and where that view comes from. Once the view is
+ * open it fills the page. For the place one is in there is none of that button: that is the switch at the top
+ * (`viewswitch.ts`). The view itself is mounted when it is chosen. Mounting it on the way would be the engine's whole view, on a frame the turn still needs.
  * Which things, and at which size, is pure. The page mounts only what is in view and close enough, and only once the
  * camera has stopped, so a wheel through thousands of things does not mount a view on the way.
  * Mounting goes through the same mount the level uses. A view of a space is still asked about (`trust.ts`); nothing here trusts it.
@@ -174,8 +175,9 @@ export function marks(has: (id: string) => boolean, spots: Spot[], frame: Frame,
  * The signs and the live views on a map. Signs are drawn, not pieces of the page. A view is mounted only while it is
  * live and the camera is still, and the one that was live stays while one is still inside it.
  *
- * A view that is open stays open, whatever the camera, the window or the data do: somebody may be writing in it. It goes when Map is
- * pressed, when one goes to another place, or when it stops working.
+ * A view that is open stays open, whatever the camera, the window or the data do: somebody may be writing in it. One
+ * opened from a thing fills the page. It goes when Back is pressed, when one goes to another place, or when it stops
+ * working. The place one is in goes when Map is pressed at the top.
  */
 export class PlaceViews {
   private root = document.createElement('div');
@@ -310,6 +312,9 @@ export class PlaceViews {
     if (whole) of.live = of.live.filter((l) => open.has(l.id));
     const near = new Set(of.live.map((l) => l.id));
     for (const id of open) if (id !== opt.held && !near.has(id)) of.live.push({ id, rect: keptRect(this.stood.get(id) ?? placeOf(opt.frame), opt.frame) });
+    // A view opened from a thing fills the page: the free part under the bar, the same part the place one is in uses.
+    const page = placeOf({ ...opt.frame, left: (opt.frame.left ?? 0) + (opt.aside ?? 0) });
+    for (const item of of.live) if (this.chosen.has(item.id)) item.rect = page;
     // Nor does a switch stand on a view that is open.
     const over = of.live.filter((l) => open.has(l.id));
     of.live = of.live.filter((l) => open.has(l.id) || !over.some((o) => under(l.rect, o.rect)));
@@ -320,7 +325,7 @@ export class PlaceViews {
     this.lay(of.live, opt.moving, opt.held);
     const offer = opt.held && (this.knows(opt.held, true) || whole) ? (this.known.get(opt.held) ?? this.mounted.get(opt.held)?.offer) : undefined;
     // For the place one is in there is only a box when its view is open: what is chosen there is said by the switch at the top.
-    if (offer && (whole || this.chosen.has(offer.id))) this.box(offer, placeOf({ ...opt.frame, left: (opt.frame.left ?? 0) + (opt.aside ?? 0) }), this.chosen.has(offer.id) ? 'view' : 'map', !opt.moving, true);
+    if (offer && (whole || this.chosen.has(offer.id))) this.box(offer, page, this.chosen.has(offer.id) ? 'view' : 'map', !opt.moving, true);
     else if (opt.held) this.drop(opt.held);
     // The next handful waits. Not on the next picture: a chain of pictures was a turn that never got its frames.
     if (this.pending && !opt.moving) this.due ||= window.setTimeout(() => { this.due = 0; this.again(); }, REST);
@@ -411,6 +416,13 @@ export class PlaceViews {
       el.style.transform = `translate(${Math.round(rect.x)}px, ${Math.round(rect.y)}px)`;
       this.say(el, this.fill(offer, el.querySelector('.live')!));
     }
+    // The place one is in is closed from the switch at the top. A thing's own open view says Back.
+    const back = !held && shown === 'view';
+    map.textContent = back ? 'Back' : 'Map';
+    if (back) {
+      map.setAttribute('aria-label', 'Back');
+      el.setAttribute('aria-label', `Back from ${view.textContent}`);
+    } else map.removeAttribute('aria-label');
   }
   /** What the switch says is of the view that is in the box, and not of one that came since. */
   private say(el: HTMLElement, { name, source }: Offer): void {

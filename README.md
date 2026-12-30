@@ -19,12 +19,12 @@ All places and people in the pictures are made up (`scripts/pictures.mjs`).
 
 ## Try it
 
-You need Rust with the target `wasm32-unknown-unknown`, `wasm-bindgen` 0.2.127, Node, pnpm, and local clones of [coasys/we](https://github.com/coasys/we) and
-[coasys/ad4m](https://github.com/coasys/ad4m).
+You need Rust with the target `wasm32-unknown-unknown`, `wasm-bindgen` 0.2.127, Node, pnpm, and a local clone of [coasys/ad4m](https://github.com/coasys/ad4m).
+The parts from WE come from npm.
 
-    WE_REPO=/path/to/we AD4M_REPO=/path/to/ad4m ./start.sh      # http://127.0.0.1:4177
+    AD4M_REPO=/path/to/ad4m ./start.sh      # http://127.0.0.1:4177
 
-The first time this takes a while: it builds parts of WE. After that `./start.sh` is enough, and `./start.sh --build` after a change.
+The first time this builds the page. After that `./start.sh` is enough, and `./start.sh --build` after a change.
 
 - **Without a node:** open "Examples" on the home. These places are in the page and need no AD4M.
 - **With your node:** press "Continue with Coasys ID" at home. You make an ID or sign in on the page of Coasys Connect. The browser gets a session, and never your key. → [docs/node.md](docs/node.md)
@@ -103,11 +103,13 @@ and the lines are records again (`web/src/calls/transcript.ts`). → [docs/calls
 
 | From WE | Not from WE |
 |---|---|
-| Components, the block editor, icons, the code that applies themes: linked from `.we`, at one fixed commit (`scripts/setup.sh`) | Its stores. Data comes through the port only |
+| Components, the block editor, the graph view, the code that applies themes, the functions a view can call: packages from npm (`@coasys/we-*`), imported by one file each (`web/src/components/libraries/we.ts`, `web/src/appearance/we-theme.ts`, `web/src/engine/we-functions.ts`) | Its stores. Data comes through the port only |
 | The expression language: `crates/we-expr` is a copy in Rust, with one change (its `NOTICE.md`) | Its renderer, and its JSON templates at run time |
-| Three templates, turned into trees by a script (`trees/ported`, `scripts/port.mts`) | |
+| Three templates, translated into trees once (`trees/ported`) | |
 | The names of some kinds, for chat, calls and goals, so that both programs read the same records (`web/src/ad4m/we.ts`, `trees/bundles`) | The map, the home, the page around a place |
 | In the desktop program: how the executor is started, and the window for the ID (`desktop/electron/we`) | |
+
+Each piece, the file it comes in through, and why: [docs/we.md](docs/we.md).
 
 ## Work on it
 

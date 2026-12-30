@@ -25,12 +25,12 @@ What one sees and does in a place, and which file does it. File names without a 
 - `web/src/panels/viewswitch.ts`: the switch for how one looks at a level. `mapside.ts`: what the colours of a map say, and the tilt, at the left.
 - `web/src/panels/chrome.ts`: what the browser says around a level, the same everywhere: whose place it is, how things stand, what came.
 - `web/src/appearance/theme.ts`, `trees/themes/glow-dark.tree` and `glow-light.tree`: the look, Coasys Glow and its light side, as themes over We's
-  roles, written from coasys/we#880 by `scripts/port-themes.mts`. Dark unless somebody chose behind my face, or under
+  roles, written once from coasys/we#880 (`scripts/port-themes.mts`, by hand). Dark unless somebody chose behind my face, or under
   “This app”. No size or colour of a component is set by hand.
 - `web/src/workspace/ground.ts`: what is behind a level. It is the space's: its `COVER`, or light in its colour, a little dimmer with each level.
 - `web/src/workspace/levels.ts`: which level is where, what can be done there and which view it gets. Trees in, no DOM. `scenario.ts`: the test
   data and what is at the start. `mount.ts`: a view in a circle, and what the host lends it. `world.ts` puts the three together.
-- `trees/`: the views. `ported/` is made from We's templates by `scripts/port.sh` (`LEFT-OUT.md` says what is missing),
+- `trees/`: the views. `ported/` was translated once from We's templates ([what the examples lack](kinds-and-views.md)),
   `bar.tree`, `polls.tree`, `habits.tree`, `canvas.tree`, `record.tree` and `raw.tree` are written by hand.
 
 ## Use

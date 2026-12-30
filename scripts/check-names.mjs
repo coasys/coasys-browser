@@ -1,6 +1,7 @@
 /**
  * The browser's own code names no call of the executor, no shape and no interface: node scripts/check-names.mjs
  * Own code is `web/src` without its two adapters (`ad4m`, `node`), and `crates`. Views may say what they are FOR.
+ * And WE is imported through a few named files, each for one thing: the first part, and with `--we` the only one.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { counter } from './lib.mjs';
@@ -16,6 +17,18 @@ const trees = ['notes', 'hall', 'shelf'].map((n) => readFileSync(`${root}trees/d
 const words = [...new Set(trees.flatMap((t) => [...t.matchAll(/^    (?:SHAPE|FLOW)\n +NAME (\w+)/gm), ...t.matchAll(/^ +(?:STATE|TRANSITION) \( NAME "?([\w ]+)"?/gm)].map((m) => m[1])))];
 const spaces = trees.map((t) => /^\w+ (\w+)$/m.exec(t)[1]);
 const { ok, end } = counter();
+
+// ---- what comes from WE, and through which files ----
+/** By what each is for: parts, theming, the functions of an expression. Nothing else of the page imports WE. The identity window (`desktop/identity`) is a page of its own, built from WE's. */
+const DOORS = ['web/src/components/libraries/we.ts', 'web/src/appearance/we-theme.ts', 'web/src/engine/we-functions.ts'];
+/** The types of what has none, for the compiler alone. */
+const TYPES = 'web/src/env.d.ts';
+const page = ['web/src', 'desktop'].flatMap((d) => readdirSync(`${root}${d}`, { recursive: true }).map((f) => `${d}/${f}`)).filter((f) => /\.(m?[jt]sx?|css|html)$/.test(f) && !/\/(node_modules|dist[\w-]*|out|wasm)\/|^desktop\/(identity\/|vite\.identity|test\/)/.test(f) && f !== TYPES);
+const WE = /@we\/[\w./-]*/g;
+const loose = page.filter((f) => !DOORS.includes(f)).flatMap((f) => [...readFileSync(`${root}${f}`, 'utf8').matchAll(WE)].map((m) => `${f}: ${m[0]}`));
+ok(`WE is imported by ${DOORS.length} files of the page, and by no other`, loose.length === 0, loose);
+if (process.argv.includes('--we')) end();
+
 const found = (list, words) => list.flatMap((f) => { const text = readFileSync(`${root}${f}`, 'utf8'); return words.filter((w) => text.includes(`'${w}'`) || text.includes(`"${w}"`) || text.includes(`\`${w}\``)).map((w) => `${f}: ${w}`); });
 ok(`no call of the executor in ${own.length + views.length} files`, found([...own, ...views], methods).length === 0, found([...own, ...views], methods));
 ok('no shape', found([...own.filter((f) => !/tests|examples/.test(f)), ...views], shapes).length === 0, found([...own.filter((f) => !/tests|examples/.test(f)), ...views], shapes));

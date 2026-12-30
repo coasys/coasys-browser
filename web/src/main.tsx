@@ -1,23 +1,17 @@
 // First: after a log out, what starts with what is kept finds nothing.
 import './app/logout';
-import '@we/tokens/css';
-import '@we/tokens/css/fonts';
-import '@we/themes';
-import '@we/components/styles';
-import '@we/block-solid/styles';
-import '@we/primitives';
+import { injectDSInteropStyles } from './appearance/we-theme';
+import './components/libraries/we';
 import './workspace/plane.css';
 import './panels/agent.css';
 import './panels/ask.css';
-
-import { injectDSInteropStyles } from '@we-src/dsInterop';
 
 import mark from './mark.svg?raw';
 import { Ask, type Tab } from './panels/ask';
 import { addPort, engine, engineCosts, pokeAll, send, trust, hold, missingFunctions, mountView, open as openAt, refused, watch } from './engine/engine';
 import { packIcons } from './appearance/icons';
-import { TemplateGraph, TreeCanvas, treeCost } from './map/graph';
-import { DnaMap } from './dna/dna-board';
+import { treeCost } from './map/graph';
+import './components/libraries';
 import { handWorld } from './workspace/hand';
 import { coded, EXAMPLES, split } from './workspace/levels';
 import { CHECKS } from './app/build';
@@ -72,7 +66,6 @@ import { coverWindow, lists, MACHINES, mountDna, sheets } from './workspace/moun
 import { asideOf } from './dna/aside';
 import { Flip } from './dna/flip';
 import { AI_BY_CONNECT, ASK_AI, NO_AI } from './node/byConnect';
-import { provide } from './engine/renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
 import { offered } from './engine/can';
@@ -134,9 +127,6 @@ const num = (name: string, fallback: number) => (q.has(name) ? Number(q.get(name
 
 injectDSInteropStyles();
 packIcons();
-provide('TreeCanvas', TreeCanvas);
-provide('GraphView', TemplateGraph);
-provide('DnaMap', DnaMap);
 
 // `?cards=0`: things without the views for their kind, to measure what these cost.
 /** The program around this page, with a node of its own: then no example of one is shown. */

@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import grammar from '../../crates/ui-tree/src/vocab.rs?raw';
 import { type Fields, lint } from '../src/agent/lint';
 import type { Agents } from '../src/agent/port';
-import { bits, correction, type Here, instructions, message, now, proposals, said, wordsOf } from '../src/agent/words';
+import { bits, correction, type Here, instructions, message, now, proposals, said } from '../src/agent/words';
+import { wordsOf } from '../src/agent/form';
 import { gone, only, type Plan } from '../src/agent/pieces';
 import { draftIn } from '../src/agent/sketch';
 import { rightsFor, sessions, turnOf } from '../src/node/sessions';
@@ -75,7 +76,8 @@ test('the person sees what they wrote, and not what the page put before it', () 
   const here = { place: 'P', at: 'Plants', kinds: [], views: [] };
   const first = message('Add plants', here, []);
   assert.deepEqual(said(first), { text: 'Add plants', check: false });
-  assert.ok(first.includes('EACH') && first.length < 20_000, String(first.length));
+  // The parts of the libraries are nearly half of it.
+  assert.ok(first.includes('EACH') && first.length < 25_000, String(first.length));
   const turn = (who: 'person' | 'agent', text: string) => ({ id: '', who, text, state: 'done' as const });
   assert.ok(message('smaller', here, [turn('person', first), turn('agent', 'ok')]).length < 400);
   // The node lets the beginning of a long history go: before that it is said again.

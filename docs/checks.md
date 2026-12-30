@@ -24,7 +24,7 @@ for the tab, and can be looked into from outside (`window.browser`).
 
 ## Without a node
 
-What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts/units.mjs`, `scripts/copy-check.mjs` (the Coasys ID term list in the strings, with `--self` for its own words), the build, `check.mjs` and `check-harm.mjs`.
+What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts/units.mjs`, `scripts/identity-tests.mjs` (We's tests of the identity window: screens, the window, the theme, devices), `scripts/copy-check.mjs` (the Coasys ID term list in the strings, with `--self` for its own words), the desktop units (they run `scripts/check-identity-walls.mjs`: the identity window imports nothing of the page, and it builds no HTML from a string), the build, `check.mjs` and `check-harm.mjs`.
 
     (cd web && pnpm exec tsc --noEmit)
     cargo test; node scripts/units.mjs
@@ -157,7 +157,9 @@ the key and a computer that was linked (`signin-world.mjs`), and a node that is 
 ## The program
 
     desktop/pack.sh
-    (cd desktop && node --test test/*.test.js)
+    (cd desktop && node --test test/*.test.js)             # includes scripts/check-identity-walls.mjs
+    node scripts/check-identity-walls.mjs                 # the identity window imports nothing of the page, a tree or a view, and builds no HTML from a string
+    node scripts/identity-tests.mjs                       # We's tests of the identity window: screens, the window, the theme, devices
     TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check.mjs                 # needs a display; APP=….AppImage for the packed one
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-newid.mjs [pictures]       # a new identity
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-connect.mjs [pictures]     the whole way, with a second person

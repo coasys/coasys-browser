@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { describe, page, type Open } from '../src/describe';
-import { MemorySpace } from '../src/memory';
-import { node as n, part, textOf, type Tree } from '../src/tree';
+import { describe, page, type Open } from '../src/kinds/describe';
+import { MemorySpace } from '../src/workspace/memory';
+import { node as n, part, textOf, type Tree } from '../src/engine/tree';
 import { Executor } from './executor';
 import { data, engine, tree } from './text';
 

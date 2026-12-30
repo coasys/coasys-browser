@@ -3,21 +3,21 @@
  * and when, the earlier versions of each, and a form for a new kind of thing or for more fields. Every change is asked
  * about in the browser's own sentence before it is sent.
  */
-import { answerTo, open, send, sendTree, sure, treeAct, valuesAct } from './engine';
-import { keptByWe } from './builtin';
+import { answerTo, open, send, sendTree, sure, treeAct, valuesAct } from '../engine/engine';
+import { keptByWe } from '../kinds/builtin';
 import { draftsIn, keptIn, VIEWS, WE_KEEPS, type Version } from './dna';
 import { type Draft, flowForm, kindForm } from './dna-form';
-import { dressForm } from './dressing';
+import { dressForm } from '../appearance/dressing';
 import { factsOf, groupsOf, type KindSet, offerOf } from './dna-map';
-import { describe, type Page, type Piece, type Sentence } from './describe';
-import { offered } from './can';
+import { describe, type Page, type Piece, type Sentence } from '../kinds/describe';
+import { offered } from '../engine/can';
 import type { Living } from './modules';
-import { plainly, words } from './names';
-import { el } from './panel';
-import type { Preview } from './preview';
-import type { Tree } from './tree';
-import type { Views } from './views';
-import { checkText } from './preview';
+import { plainly, words } from '../kinds/names';
+import { el } from '../panels/panel';
+import type { Preview } from '../workspace/preview';
+import type { Tree } from '../engine/tree';
+import type { Views } from '../kinds/views';
+import { checkText } from '../workspace/preview';
 
 let told: (source: string, word: string, of?: string) => Page | undefined = () => undefined;
 let run: (source: string, what: string) => void = () => {};

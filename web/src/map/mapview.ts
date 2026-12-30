@@ -8,22 +8,22 @@
  * inside goes from its place in the whole to the one it has in there. Where it is goes by the camera alone, so there is no cut when one
  * arrives. In a thing with nothing on it the level that is in it comes, the same as from any other arrangement.
  */
-import { botMark, botWords } from './botof';
-import { words } from './names';
-import { icon } from './icon';
-import { split, type Door, type Drawing, type Levels } from './levels';
-import { tintOf } from './look';
+import { botMark, botWords } from '../kinds/botof';
+import { words } from '../kinds/names';
+import { icon } from '../appearance/icon';
+import { split, type Door, type Drawing, type Levels } from '../workspace/levels';
+import { tintOf } from '../appearance/look';
 import { BANDS, DONE, flowSaid, HELD, NONE, NOT, ROOM, WAY, YES } from './map';
-import type { Ground } from './mapcall';
-import { HUES, agreed, cssOf, ringOf, sumUp } from './stand';
+import type { Ground } from '../calls/mapcall';
+import { HUES, agreed, cssOf, ringOf, sumUp } from '../kinds/stand';
 import { lamp } from './lamp';
 import { Strip } from './strip';
-import { faceOf } from './takes';
+import { faceOf } from '../kinds/takes';
 import { MapWho, thingId } from './mapwho';
-import type { Solid } from './seats';
+import type { Solid } from '../calls/seats';
 import { offerAt, offersAt, PlaceViews, type Asks, type Mounted, type Offer } from './mapviews';
-import { el } from './panel';
-import type { Plane } from './plane';
+import { el } from '../panels/panel';
+import type { Plane } from '../workspace/plane';
 import { MapSide } from './mapside';
 import { Tilt } from './tilt'; // SEAM(map-m1)
 import { branch, elbow } from './byhand';

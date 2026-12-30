@@ -4,11 +4,11 @@
  */
 import { builtIn } from './builtin';
 import { capital } from './shapes';
-import { offered, type Offered } from './can';
-import type { Ask } from './hands';
-import { coded, type Kind, type Levels, split } from './levels';
-import { hangsOn } from './things';
-import { part, textOf, type Tree } from './tree';
+import { offered, type Offered } from '../engine/can';
+import type { Ask } from '../workspace/hands';
+import { coded, type Kind, type Levels, split } from '../workspace/levels';
+import { hangsOn } from '../panels/things';
+import { part, textOf, type Tree } from '../engine/tree';
 
 /** A kind that is offered before it is here: `comes` brings it in, and answers why not, or nothing. */
 export type BarKind = Kind & { comes?: () => Promise<string>; /** It has a place in the bar, however full that is. */ stays?: boolean };

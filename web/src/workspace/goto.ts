@@ -4,8 +4,8 @@
  * that it is still there after a sign-in. After a reload one stands where one was, with the same thing chosen.
  */
 import './goto.css';
-import { el } from './panel';
-import { PAGE } from './universe';
+import { el } from '../panels/panel';
+import { PAGE } from '../app/universe';
 
 /** `to`: the address of the place. `thing`: of the thing in it. `dna`: instead of one, the other side of the place, at this word of it. With neither it leads to the place. */
 export interface Link { to: string; thing?: string; dna?: string }

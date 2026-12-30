@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { letters, SPACE, standing } from '../src/tiles';
+import { letters, SPACE, standing } from '../src/calls/tiles';
 
 const wide = { width: 1180, height: 640 };
 const window_ = { width: 354, height: 590 };

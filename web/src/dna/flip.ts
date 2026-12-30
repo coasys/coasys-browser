@@ -9,8 +9,8 @@
 import './flip.css';
 import type { Aim } from './aside';
 import { aim } from './dna-page';
-import { el } from './panel';
-import type { Content } from './plane';
+import { el } from '../panels/panel';
+import type { Content } from '../workspace/plane';
 
 export interface FlipHost {
   /** What turns with the map: each of them as large as the window. */

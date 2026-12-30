@@ -5,7 +5,7 @@
  *
  * It draws the line and the edge of the sheet. What is in the sheet is the talk (`side.ts`) and the agent (`agent/panel.ts`).
  */
-import { icon } from './icon';
+import { icon } from '../appearance/icon';
 import { el } from './panel';
 
 export type To = 'chat' | 'agent';

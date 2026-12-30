@@ -5,17 +5,17 @@
 import './models.css';
 import { createMemo, createSignal, For, type JSX, onCleanup, Show } from 'solid-js';
 
-import { keptByWe } from './builtin';
-import { describe, type Description, type Field } from './describe';
+import { keptByWe } from '../kinds/builtin';
+import { describe, type Description, type Field } from '../kinds/describe';
 import { typeName } from './dna';
 import { back, camel, countOf, type Draft, type Fresh, meansOf, moved, none, nowOf, put, treesOf, valueOf } from './dna-draft';
 import type { Aspects, Word } from './dna-edit';
 import { type DnaFacts, type DnaKind, labelsOf, orderIn, whoOf } from './dna-map';
 import { change, sets } from './dna-page';
-import { open } from './engine';
-import { iconName } from './icon';
-import { AT, TINTS, tintOf } from './look';
-import { marksOf } from './stand';
+import { open } from '../engine/engine';
+import { iconName } from '../appearance/icon';
+import { AT, TINTS, tintOf } from '../appearance/look';
+import { marksOf } from '../kinds/stand';
 
 /** Its properties in the order somebody gave them. Where nobody did AD4M has them by the alphabet: then as the set has them, and what a thing is called by first. */
 export function inOrder(d: Description | undefined, cls: string): Field[] {

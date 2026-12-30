@@ -5,7 +5,7 @@
  *
  * What there is comes from the page (`main.tsx`), and here is only how it stands there.
  */
-import { icon } from './icon';
+import { icon } from '../appearance/icon';
 import { el } from './panel';
 
 export interface Way {

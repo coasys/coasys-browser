@@ -15,9 +15,9 @@
  * The executor checks a write against the shape and the caller's capability. It knows no rule about
  * whose record it is, and neither does this.
  */
-import { ordered } from './dna-edit';
+import { ordered } from '../dna/dna-edit';
 import { keyOf, ME, type Reads } from './stages';
-import type { Tree } from './tree';
+import type { Tree } from '../engine/tree';
 
 /** A field of a shape, as SHACL says it. `interpretation_hint` is the sentence that says what it is for. */
 export interface PropertyShape {

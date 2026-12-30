@@ -2,10 +2,10 @@
  * What somebody is about to change in the models of a perspective, before it is taken in. Nothing of it is in the perspective: it stands here, by
  * perspective, until it is taken in or thrown away, also while one looks elsewhere. No DOM.
  */
-import type { Field } from './describe';
+import type { Field } from '../kinds/describe';
 import type { Aspects, Edits, Word } from './dna-edit';
 import { editTrees } from './dna-edit';
-import { node as n, type Tree } from './tree';
+import { node as n, type Tree } from '../engine/tree';
 
 /** A property that is not there yet. `of`: the model a relation leads to; `make`: that model is new too, and is called so. */
 export interface Fresh { id: number; label: string; type: string; is?: string; of?: string; make?: string; many: boolean; needed: boolean; words: Word[] }

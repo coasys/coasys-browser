@@ -3,13 +3,13 @@
  * that one lights up, and it is asked whether it goes below: moving alone never changes what a thing belongs to. With a mouse one takes it
  * and goes; with a finger one presses for a moment first, for a finger that goes at once moves the map.
  */
-import type { Ask, Hands } from './hands';
-import { icon } from './icon';
+import type { Ask, Hands } from '../workspace/hands';
+import { icon } from '../appearance/icon';
 import { type Held, type MapView } from './mapview';
-import { el } from './panel';
-import { split } from './levels';
-import type { Plane } from './plane';
-import type { Shown } from './world';
+import { el } from '../panels/panel';
+import { split } from '../workspace/levels';
+import type { Plane } from '../workspace/plane';
+import type { Shown } from '../workspace/world';
 
 /** So far a press may go and still be one, and so long a finger rests before it takes something. */
 const [SLIP, REST] = [5, 380];

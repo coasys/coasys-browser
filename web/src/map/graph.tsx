@@ -10,9 +10,9 @@ import { GraphView, type GraphHostBindings } from '@we/graph-solid';
 import { spanningForest } from '@we/schema-shared';
 import { createMemo, createSignal, onCleanup, Show } from 'solid-js';
 
-import { engine, open, textOf, type Tree, watch } from './engine';
-import { titleOf } from './names';
-import { useSource } from './renderer';
+import { engine, open, textOf, type Tree, watch } from '../engine/engine';
+import { titleOf } from '../kinds/names';
+import { useSource } from '../engine/renderer';
 
 export interface GraphRecord { id: string; title: string; kind: string; owner: string; createdAt: string }
 export interface GraphLink { id: string; source: string; target: string; createdAt: string }

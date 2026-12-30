@@ -4,13 +4,13 @@
  */
 import { ofBundle } from './dna';
 import { bareOf, type DnaFacts, type KindSet } from './dna-map';
-import type { Ask } from './hands';
-import { icon } from './icon';
-import type { Kind } from './levels';
-import { tintOf } from './look';
-import { TITLES } from './names';
-import { el } from './panel';
-import { part, textOf } from './tree';
+import type { Ask } from '../workspace/hands';
+import { icon } from '../appearance/icon';
+import type { Kind } from '../workspace/levels';
+import { tintOf } from '../appearance/look';
+import { TITLES } from '../kinds/names';
+import { el } from '../panels/panel';
+import { part, textOf } from '../engine/tree';
 
 /** The sets whose tree says `AT_HAND` stand in the empty place itself, in that order. The others are one press away. */
 export const atHand = (sets: KindSet[]): KindSet[] => {

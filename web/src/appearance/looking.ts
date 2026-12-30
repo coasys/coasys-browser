@@ -4,12 +4,12 @@
  * not offered to. The same form stands where a new shared place gets its name (`lookLine`) and, for one that is there,
  * over its page (`lookForm`). Pictures are made small here, before anything is sent.
  */
-import type { Change } from './ad4m/dress';
-import { GROUNDS, isGround } from './grounds';
+import type { Change } from '../ad4m/dress';
+import { GROUNDS, isGround } from '../workspace/grounds';
 import './looking.css';
 import { icon } from './icon';
 import { AT, TINTS, tintOf } from './look';
-import { el } from './panel';
+import { el } from '../panels/panel';
 
 /** The icons offered for a place. */
 const SIGNS = ['plant', 'tree', 'flag', 'house', 'users-three', 'heart', 'star', 'sun', 'drop', 'hammer', 'wrench', 'package', 'coins', 'shopping-cart', 'truck', 'map-pin', 'book-open', 'music-note', 'lightbulb', 'calendar-blank', 'campfire', 'boat', 'bicycle', 'cooking-pot'];

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { solidEvent } from '../src/solidEvent';
+import { solidEvent } from '../src/engine/solidEvent';
 
 test('a tree event reaches Solid under the name Solid listens for', () => {
   assert.equal(solidEvent('click'), 'onClick');

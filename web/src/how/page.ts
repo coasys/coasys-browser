@@ -2,9 +2,9 @@
  * How a perspective is shared, as a page that slides up over it (`me/layer.ts`): how it stands now, over what, who is reached, what is
  * sealed, and folded below that what a developer wants to know. It asks nobody but `HowAsks`, and only while it is open.
  */
-import { botMark, countWords } from '../botof';
+import { botMark, countWords } from '../kinds/botof';
 import { el, layer, press } from '../me/layer';
-import { tintOf } from '../look';
+import { tintOf } from '../appearance/look';
 import { hide } from './hide';
 import type { Face } from './ring';
 import { kindOf, type Over, signOf } from './signs';

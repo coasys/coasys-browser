@@ -4,16 +4,16 @@
  * wrong back a few times, draws a view beside the level, and shows each thing that would come: the person takes all of it, or some.
  * What one writes to it stands in the line at the bottom of the place (`ask.ts`).
  */
-import { open } from '../engine';
-import { keptIn, VIEWS } from '../dna';
-import { mayKinds } from '../dna-page';
-import { el } from '../panel';
-import type { Preview } from '../preview';
-import { icon } from '../icon';
-import { tintOf } from '../look';
-import { titleOf } from '../names';
-import { textOf, type Tree } from '../tree';
-import type { Views } from '../views';
+import { open } from '../engine/engine';
+import { keptIn, VIEWS } from '../dna/dna';
+import { mayKinds } from '../dna/dna-page';
+import { el } from '../panels/panel';
+import type { Preview } from '../workspace/preview';
+import { icon } from '../appearance/icon';
+import { tintOf } from '../appearance/look';
+import { titleOf } from '../kinds/names';
+import { textOf, type Tree } from '../engine/tree';
+import type { Views } from '../kinds/views';
 import type { Agents, Talk, Turn } from './port';
 import { gone, type Hangs, keyOf, only, type Piece, type Plan } from './pieces';
 import { before, type Done, kindsAt, plan, setsFor, use } from './use';

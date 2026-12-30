@@ -3,11 +3,11 @@
  * have it: a parent that names its children gets one more and the old one loses it, or the child names another parent. Where the kinds have
  * nothing for these two it is a record of the kind for connections, with the words that kind has for "is a part of". No kind is known here.
  */
-import { offered } from './can';
-import type { Connects } from './describe';
-import { coded, type Levels, split } from './levels';
-import { tieOf } from './suggest';
-import { textOf } from './tree';
+import { offered } from '../engine/can';
+import type { Connects } from '../kinds/describe';
+import { coded, type Levels, split } from '../workspace/levels';
+import { tieOf } from '../calls/suggest';
+import { textOf } from '../engine/tree';
 
 export interface Act { address: string; action: string; values: Record<string, unknown> }
 type World = Pick<Levels, 'allOf' | 'about' | 'tree'>;

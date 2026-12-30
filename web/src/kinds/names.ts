@@ -1,5 +1,5 @@
 /** What a node of a data tree is called and which colour it has. By its fields and kind, not by where it came from. */
-import { part, textOf, type Tree } from './tree';
+import { part, textOf, type Tree } from '../engine/tree';
 
 export const TITLES = ['NAME', 'title', 'name', 'commonName', 'question', 'statement', 'text', 'answer', 'status', 'altText', 'label', 'body', 'content'];
 

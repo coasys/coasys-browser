@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { offered } from '../src/can';
-import { titleOf, whoIs } from '../src/names';
-import { part, textOf, type Tree } from '../src/tree';
+import { offered } from '../src/engine/can';
+import { titleOf, whoIs } from '../src/kinds/names';
+import { part, textOf, type Tree } from '../src/engine/tree';
 import { profileFrom, sameName } from '../src/ad4m/people';
 import { act, Executor, has, settle } from './executor';
 

@@ -7,14 +7,14 @@
 import './callnodes.css';
 import type { Calls } from './call';
 import { linesOf, NEW_FOR, spotsFor, stand } from './callspots';
-import { icon } from './icon';
-import { coded, split } from './levels';
-import type { MapView } from './mapview';
-import { plainly } from './names';
-import { el } from './panel';
-import type { Plane } from './plane';
-import { peopleIn } from './side';
-import type { Shown } from './world';
+import { icon } from '../appearance/icon';
+import { coded, split } from '../workspace/levels';
+import type { MapView } from '../map/mapview';
+import { plainly } from '../kinds/names';
+import { el } from '../panels/panel';
+import type { Plane } from '../workspace/plane';
+import { peopleIn } from '../panels/side';
+import type { Shown } from '../workspace/world';
 
 export interface Person { name: string; picture?: string; hue: number }
 export interface NodesHost {

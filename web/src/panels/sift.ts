@@ -3,10 +3,10 @@
  * state and of what a kind has as choices or as yes and no. It always says how many of how many are left. On the canvas what
  * does not fit fades and stays where it is; in the list it is left out. Nothing of it is kept: who comes back sees everything.
  */
-import { icon } from './icon';
-import { EXAMPLES, type Levels, split } from './levels';
+import { icon } from '../appearance/icon';
+import { EXAMPLES, type Levels, split } from '../workspace/levels';
 import { el } from './panel';
-import type { Plane } from './plane';
+import type { Plane } from '../workspace/plane';
 import { type Board, facetsOf, fits, isOn, NONE, type Sift } from './things';
 
 export class Strip {

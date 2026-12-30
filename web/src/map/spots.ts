@@ -7,7 +7,7 @@
  *
  * The action takes many at once, as what hangs on a thing goes along with it. Without `x` these are let go.
  */
-import { node as n, part, textOf, type Tree } from './tree';
+import { node as n, part, textOf, type Tree } from '../engine/tree';
 
 export const SPOTS = 'spots:';
 export type Way = 'round' | 'tree';

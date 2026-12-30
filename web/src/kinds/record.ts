@@ -1,7 +1,7 @@
 /** A node as the view for any record is given it: its fields as text, what its groups hold, and the forms of its `CAN`. */
-import { guarded, offered, shut, went } from './can';
+import { guarded, offered, shut, went } from '../engine/can';
 import { ABOUT, clip, plainly, shown, titleOf, waiting, words } from './names';
-import { part, textOf, type Tree } from './tree';
+import { part, textOf, type Tree } from '../engine/tree';
 
 /** A thing as the fragment for its kind is given it: its fields by name as text, its state, its next steps. */
 export function thingOf(t: Tree | null, address: string, open: (address: string) => Tree | null): object {

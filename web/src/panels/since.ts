@@ -5,7 +5,7 @@
  * Clocks differ. A statement has the time of the clock of who made it, so it is held against the last one of the same person that was
  * there when one left, and not against this device's clock. Of somebody who had said nothing lately: against the latest of anybody.
  */
-import { part, textOf, type Tree } from './tree';
+import { part, textOf, type Tree } from '../engine/tree';
 
 /** The address a source answers with what was said from a time on: the time comes after it. */
 export const SINCE = 'since:';

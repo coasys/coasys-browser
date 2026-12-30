@@ -3,7 +3,7 @@
  * the node knows, each with what it says of itself, what that means, and a field for each thing it asks for. What is
  * chosen is kept for the next place (`node/links.ts`).
  */
-import { asked, chosen, type Choice, inOrder, keep, type Known, MEANS, missing, SERVER, type Template, titleOf, valuesFor, wayOf } from './node/links';
+import { asked, chosen, type Choice, inOrder, keep, type Known, MEANS, missing, SERVER, type Template, titleOf, valuesFor, wayOf } from '../node/links';
 import { el } from './panel';
 
 /** How long after the last key a server is asked whether it answers. */

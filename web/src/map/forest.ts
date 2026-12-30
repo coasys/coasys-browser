@@ -11,7 +11,7 @@
  * is counted in pixels of a tree that is as big as it wants to be, and brought into the level at the end.
  */
 import { DEEPER, type Field, type Pin, type Spot, spotOf } from './arrange';
-import type { Link } from './plane';
+import type { Link } from '../workspace/plane';
 
 export interface Leaf { id: string; by?: string }
 export interface Grove { links: Link[]; /** The way of the line to each that hangs on another, corner by corner. */ ways: Map<string, Spot[]>; /** It grows to the right. */ right: boolean }

@@ -5,8 +5,8 @@
  * No word of any kind is known here. The only words read are those for colours: a field that says “red” is drawn red.
  */
 import type { Description, Field } from './describe';
-import { TINTS, type Tint } from './look';
-import { BANDS, NONE } from './map';
+import { TINTS, type Tint } from '../appearance/look';
+import { BANDS, NONE } from '../map/map';
 
 /** Beside the six of the places one more, that only a word has: a leaf, where one stops dividing. It is no green, for that says that something is there already. */
 export type Hue = Tint | 'leaf';

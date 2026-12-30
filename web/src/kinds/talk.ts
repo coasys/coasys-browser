@@ -8,8 +8,8 @@
  *
  * Nothing here knows a level, a kind of node or a shape.
  */
-import { type Offered, offered, type Param } from './can';
-import { part, type Tree } from './tree';
+import { type Offered, offered, type Param } from '../engine/can';
+import { part, type Tree } from '../engine/tree';
 
 /** `may`: this person can write one. */
 export interface Line { action: Offered; text: Param; may: boolean }

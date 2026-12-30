@@ -2,7 +2,7 @@
  * This node as a host for other people: how it stands now, in numbers and in sentences, where it can be reached, and the
  * link somebody is invited with. Each takes several calls of the executor; `own.ts` says how that is. Money is only read.
  */
-import { CONNECT } from '../universe';
+import { CONNECT } from '../app/universe';
 import type { Own } from './own';
 import type { RpcError } from './rpc';
 import { buildHostPicture } from './hostPicture';

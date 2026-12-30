@@ -9,12 +9,12 @@
  *
  * What one says is written in the line at the bottom of the place (`ask.ts`): here is only what was said, over that line or at the side.
  */
-import { botMark, botName } from './botof';
-import type { Held, Live } from './call';
-import { answerTo, engine, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
-import { coded } from './levels';
-import { clip, plainly, titleOf, whoIs } from './names';
-import { beginsAt, type Line, nameOf, type Talk, talkAt } from './talk';
+import { botMark, botName } from '../kinds/botof';
+import type { Held, Live } from '../calls/call';
+import { answerTo, engine, mountView, open, page, part, send, textOf, type Tree, watch } from '../engine/engine';
+import { coded } from '../workspace/levels';
+import { clip, plainly, titleOf, whoIs } from '../kinds/names';
+import { beginsAt, type Line, nameOf, type Talk, talkAt } from '../kinds/talk';
 
 /** So many of the last lines are read at first, and so many more with each step back. */
 const LINES = 50;

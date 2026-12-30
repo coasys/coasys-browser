@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fitting } from '../src/mapside';
-import { offersAt } from '../src/mapviews';
-import { MOST, seat, stands, type Way } from '../src/viewswitch';
+import { fitting } from '../src/map/mapside';
+import { offersAt } from '../src/map/mapviews';
+import { MOST, seat, stands, type Way } from '../src/panels/viewswitch';
 
 const way = (key: string): Way => ({ key, label: key, icon: 'cube', on: false, go: () => {} });
 const some = (n: number): Way[] => Array.from({ length: n }, (_, i) => way(`w${i}`));

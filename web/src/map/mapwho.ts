@@ -2,13 +2,13 @@
  * Faces on the map, at the thing each person looks at, and back and forward on a phone.
  * Who is where comes from `around:` through the port (`near`): a change moves the faces and does not draw the map again.
  */
-import { botName, botSign, botWords } from './botof';
-import { near, open, textOf } from './engine';
-import { coded, type Levels, split } from './levels';
-import { hueOf } from './names';
-import { el } from './panel';
-import type { Plane } from './plane';
-import { icon } from './icon';
+import { botName, botSign, botWords } from '../kinds/botof';
+import { near, open, textOf } from '../engine/engine';
+import { coded, type Levels, split } from '../workspace/levels';
+import { hueOf } from '../kinds/names';
+import { el } from '../panels/panel';
+import type { Plane } from '../workspace/plane';
+import { icon } from '../appearance/icon';
 import { EASE, FACE, fan, gathered, glide, lookedAt, peopleIn, type Person } from './who';
 
 const AROUND = 'around:';

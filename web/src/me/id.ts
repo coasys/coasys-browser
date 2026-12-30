@@ -4,7 +4,7 @@
  */
 
 import { UNIVERSES } from '../../../desktop/electron/universes.js';
-import { UNIVERSE } from '../universe';
+import { UNIVERSE } from '../app/universe';
 
 export const KEY_ACTS = ['add-device', 'add-bot', 'remove', 'replace', 'phrase'] as const;
 export type KeyAct = (typeof KEY_ACTS)[number];

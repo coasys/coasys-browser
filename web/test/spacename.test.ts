@@ -4,7 +4,7 @@ import { Literal } from '@coasys/ad4m';
 import { makeSpace, sayName } from '../src/ad4m/dna';
 import { lookIn, nameIn } from '../src/ad4m/reader';
 import type { Rpc } from '../src/node/rpc';
-import { textOf } from '../src/tree';
+import { textOf } from '../src/engine/tree';
 import { Executor, LOOK, settle } from './executor';
 
 const URL = 'neighbourhood://test';

@@ -3,13 +3,13 @@
  * things stand), the line at the top (what came, what Tidy up would do), the hints, and what is mine. None
  * of it knows a certain place, and no view can draw over it.
  */
-import { SHOWN } from './arrange';
-import { countWords } from './botof';
-import { EXAMPLES, type Levels, split } from './levels';
-import { tintOf } from './look';
+import { SHOWN } from '../map/arrange';
+import { countWords } from '../kinds/botof';
+import { EXAMPLES, type Levels, split } from '../workspace/levels';
+import { tintOf } from '../appearance/look';
 import { el } from './panel';
-import type { Plane } from './plane';
-import { textOf } from './tree';
+import type { Plane } from '../workspace/plane';
+import { textOf } from '../engine/tree';
 
 const svg = (d: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const ICONS = {

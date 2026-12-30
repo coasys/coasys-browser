@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { beginsAt, talkAt } from '../src/talk';
+import { beginsAt, talkAt } from '../src/kinds/talk';
 import { known } from '../src/ad4m/we';
-import { Offers, type Shape } from '../src/shapes';
-import { node as n, type Tree } from '../src/tree';
+import { Offers, type Shape } from '../src/kinds/shapes';
+import { node as n, type Tree } from '../src/engine/tree';
 import { act, Executor, has, LOOK, settle } from './executor';
 
 const MESSAGE = 'https://coasys.org/sdna/talk#MessageShape';

@@ -2,10 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { SHACLFlow } from '@coasys/ad4m';
 import { bundleDna } from '../src/ad4m/dna';
-import { ofBundle } from '../src/dna';
+import { ofBundle } from '../src/dna/dna';
 import { readNote } from '../src/ad4m/kinds';
 import type { Dna, Flow, Kind } from '../src/river/river';
-import { part, textOf, type Tree } from '../src/tree';
+import { part, textOf, type Tree } from '../src/engine/tree';
 import { tree } from './text';
 
 const read = (path: string) => readFileSync(`${process.cwd()}/${path}`, 'utf8');

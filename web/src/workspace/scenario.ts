@@ -1,5 +1,5 @@
 /** The test scenario: spaces in memory that are always beside whatever is connected, and what is put at the start. */
-import { engine, pokeAll } from './engine';
+import { engine, pokeAll } from '../engine/engine';
 import type { Start } from './levels';
 
 /** Level 0: what is beside each other at the start. Its links say where, and how big. */

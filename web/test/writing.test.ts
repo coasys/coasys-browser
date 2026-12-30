@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asAct, confirmFor, outcome } from '../src/can';
-import { node as n, textOf, type Tree } from '../src/tree';
+import { asAct, confirmFor, outcome } from '../src/engine/can';
+import { node as n, textOf, type Tree } from '../src/engine/tree';
 import { act, Executor, LOOK, settle, SHAPES } from './executor';
 
 const answers = (x: Executor, since: number): Tree[] => x.space.changes(since)[1].map((c) => c[1]).filter((t): t is Tree => t?.[0] === 'LAST');

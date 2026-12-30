@@ -5,17 +5,17 @@
  * still the list (`things.ts`), on a board of its own: nothing here opens or hides on the canvas. Press a row and the canvas
  * goes to that thing, press it twice and one is in it. It drops down from the bar, and a pin makes it a column.
  */
-import { LINE, MESSAGE } from './ad4m/we';
-import { leadsToPerson } from './ad4m/words';
-import { ofTheChat } from './builtin';
-import { icon } from './icon';
-import { EXAMPLES, type Drawing, type Levels, split } from './levels';
-import { tintOf } from './look';
-import { titleOf } from './names';
+import { LINE, MESSAGE } from '../ad4m/we';
+import { leadsToPerson } from '../ad4m/words';
+import { ofTheChat } from '../kinds/builtin';
+import { icon } from '../appearance/icon';
+import { EXAMPLES, type Drawing, type Levels, split } from '../workspace/levels';
+import { tintOf } from '../appearance/look';
+import { titleOf } from '../kinds/names';
 import { el } from './panel';
-import type { Plane } from './plane';
+import type { Plane } from '../workspace/plane';
 import { type Board, fits, isOn, type Line, NONE, type Section } from './things';
-import type { Tree } from './tree';
+import type { Tree } from '../engine/tree';
 
 const HIGH = 32;
 

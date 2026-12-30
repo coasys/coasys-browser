@@ -3,13 +3,13 @@
  * kind that is for that (`CONNECTS` in its description). Nothing here draws; `ties.ts` does. What may be done is asked of
  * the CAN each time, and sent like any other action.
  */
-import { offered, refusalText } from './can';
+import { offered, refusalText } from '../engine/can';
 import type { Lines } from './below';
-import type { Connects } from './describe';
-import type { Drawing, Levels, Named, Port } from './levels';
-import { split } from './levels';
-import { clip, titleOf } from './names';
-import { page, part, textOf, type Tree } from './tree';
+import type { Connects } from '../kinds/describe';
+import type { Drawing, Levels, Named, Port } from '../workspace/levels';
+import { split } from '../workspace/levels';
+import { clip, titleOf } from '../kinds/names';
+import { page, part, textOf, type Tree } from '../engine/tree';
 
 export interface Tie {
   key: string;

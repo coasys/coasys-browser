@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { UNIVERSES } from '../../desktop/electron/universes.js';
 import { headersFile, redirectsFile } from '../../scripts/netlify-toml.mjs';
-import { CONNECT, PAGE, UNIVERSE } from '../src/universe';
+import { CONNECT, PAGE, UNIVERSE } from '../src/app/universe';
 
 test('a build without a universe is the development one, with its own sign-in site', () => {
   assert.equal(UNIVERSE, 'development');

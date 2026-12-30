@@ -4,13 +4,13 @@
  */
 import type { Held } from './call';
 import { faceOf, meanwhile, nameOfCall, type Person } from './callnodes';
-import { icon } from './icon';
-import { coded, split } from './levels';
-import { clip, plainly } from './names';
-import { el } from './panel';
-import { longOf, type Side } from './side';
-import { part } from './tree';
-import type { Shown } from './world';
+import { icon } from '../appearance/icon';
+import { coded, split } from '../workspace/levels';
+import { clip, plainly } from '../kinds/names';
+import { el } from '../panels/panel';
+import { longOf, type Side } from '../panels/side';
+import { part } from '../engine/tree';
+import type { Shown } from '../workspace/world';
 
 export interface PageHost {
   world: Shown; side: Side;

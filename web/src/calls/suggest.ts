@@ -4,12 +4,12 @@
  *
  * No kind is named here. What hangs on what is said by the kinds, as the map reads it.
  */
-import { saidOf, wordsOf } from './ad4m/found';
-import type { Lines } from './below';
-import type { Description } from './describe';
-import { coded, type Drawing, split } from './levels';
-import { titleOf } from './names';
-import { part, textOf, type Tree } from './tree';
+import { saidOf, wordsOf } from '../ad4m/found';
+import type { Lines } from '../map/below';
+import type { Description } from '../kinds/describe';
+import { coded, type Drawing, split } from '../workspace/levels';
+import { titleOf } from '../kinds/names';
+import { part, textOf, type Tree } from '../engine/tree';
 
 /** So many are shown at once. The others wait. */
 export const MOST = 3;

@@ -16,7 +16,7 @@
  * What of this AD4M has no word for is one link of ours at the flow (`FLOW_READS`). Nothing here knows a kind by its name.
  */
 import type { Flow, Run } from './shapes';
-import { part, textOf, type Tree } from './tree';
+import { part, textOf, type Tree } from '../engine/tree';
 
 export interface Below { field: string; least: number; /** What a part can be, and what none of them may be. One at another value takes no part. */ is: string[]; not: string[]; /** What a thing is instead when its parts are not like that. */ else?: string; /** And what it can be when it has none. */ alone?: string }
 export interface Stage { at: string[]; with?: string; said?: boolean; /** Only a person says it: a model does not even suggest it. */ person?: boolean; below?: Below }

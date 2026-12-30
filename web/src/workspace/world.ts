@@ -1,22 +1,22 @@
 /** What the plane shows: the levels, over the engine's sources, with the test scenario at the start and views mounted in them. */
-import { addPort, addView, answerTo, engine, pokeAll, open, send, start, trust, watch, watchKey } from './engine';
-import { Connections } from './connect';
-import { clip, plainly, titleOf } from './names';
+import { addPort, addView, answerTo, engine, pokeAll, open, send, start, trust, watch, watchKey } from '../engine/engine';
+import { Connections } from '../map/connect';
+import { clip, plainly, titleOf } from '../kinds/names';
 import { Levels } from './levels';
 import { MACHINES, mount, mountCard, sheets } from './mount';
-import type { Page } from './describe';
+import type { Page } from '../kinds/describe';
 import type { Content, World } from './plane';
 import { MemorySpace } from './memory';
 import { disturb, EXAMPLE, HELD, SOURCES, START } from './scenario';
-import { part, textOf, type Tree } from './tree';
-import { file, names } from './trees';
+import { part, textOf, type Tree } from '../engine/tree';
+import { file, names } from '../engine/trees';
 import { coded, split } from './levels';
-import { type Way as Below, wayBelow } from './below';
-import { offered } from './can';
-import { branch } from './byhand';
-import { SPOTS } from './spots';
-import { type Step, Undo } from './undo';
-import { Views } from './views';
+import { type Way as Below, wayBelow } from '../map/below';
+import { offered } from '../engine/can';
+import { branch } from '../map/byhand';
+import { SPOTS } from '../map/spots';
+import { type Step, Undo } from '../panels/undo';
+import { Views } from '../kinds/views';
 
 export type { Mode } from './levels';
 

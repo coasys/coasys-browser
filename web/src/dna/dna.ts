@@ -24,9 +24,9 @@
  *
  * All are `GUARD`ed: no view can ask for them (`guard.rs`), only the browser's own hands, and the person is asked each time.
  */
-import type { Flow, PropertyShape, Shape } from './shapes';
-import { type Reads, readsIn } from './stages';
-import { node as n, part, textOf, type Tree } from './tree';
+import type { Flow, PropertyShape, Shape } from '../kinds/shapes';
+import { type Reads, readsIn } from '../kinds/stages';
+import { node as n, part, textOf, type Tree } from '../engine/tree';
 
 export const VIEWS = 'views:';
 /** A view is a page of text and not a program: more than this is refused, here and when it is read. */

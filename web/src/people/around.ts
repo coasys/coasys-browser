@@ -5,10 +5,10 @@
  * nothing is drawn for somebody who is not heard. It lies over the plane and changes nothing in it.
  */
 import './around.css';
-import { near, open, part, tell, textOf, type Tree } from './engine';
-import { coded, type Levels, split } from './levels';
-import { hueOf, plainly } from './names';
-import type { Plane } from './plane';
+import { near, open, part, tell, textOf, type Tree } from '../engine/engine';
+import { coded, type Levels, split } from '../workspace/levels';
+import { hueOf, plainly } from '../kinds/names';
+import type { Plane } from '../workspace/plane';
 
 export const AROUND = 'around:';
 /** A page nobody looks at says after this long that I am not there. A call keeps me. */

@@ -4,11 +4,11 @@
  * dimmer. It changes together with the camera, so that one sees oneself going in.
  */
 import { EXAMPLES, type Levels, split } from './levels';
-import { AT, tintOf } from './look';
+import { AT, tintOf } from '../appearance/look';
 import { isGround } from './grounds';
-import './looking.css';
-import { hueOf } from './names';
-import { part, textOf } from './tree';
+import '../appearance/looking.css';
+import { hueOf } from '../kinds/names';
+import { part, textOf } from '../engine/tree';
 
 /** All but the frames, where the views are: each of these has a colour of its own. */
 const AROUND = 'body > :not(#app, script), #app > :not(.stage), .stage > :not(.plane), .plane > :not(.frame)';

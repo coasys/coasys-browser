@@ -5,20 +5,20 @@
  *
  * The land lies behind the plane and goes with its camera. On the way into a place it gives way to the ground of that place.
  */
-import { appLink } from './goto';
-import { botSign, botWords, countWords } from './botof';
-import { dressForm, mayLook } from './dressing';
-import { APP, BEGIN } from './brand';
-import type { Ask } from './hands';
+import { appLink } from '../workspace/goto';
+import { botSign, botWords, countWords } from '../kinds/botof';
+import { dressForm, mayLook } from '../appearance/dressing';
+import { APP, BEGIN } from '../app/brand';
+import type { Ask } from '../workspace/hands';
 import { type Box, boxOf, fixed, held, meOn, type Shore, sizeAt, type Spot, xy } from './land';
-import { icon as icon2 } from './icon';
-import type { Flows } from './how/flow';
-import { flow, openRing, stand } from './how/ring';
-import { EXAMPLES, type Levels, type Seen, split } from './levels';
-import { tintOf } from './look';
-import { el } from './panel';
-import type { Plane } from './plane';
-import type { Way } from './way';
+import { icon as icon2 } from '../appearance/icon';
+import type { Flows } from '../how/flow';
+import { flow, openRing, stand } from '../how/ring';
+import { EXAMPLES, type Levels, type Seen, split } from '../workspace/levels';
+import { tintOf } from '../appearance/look';
+import { el } from '../panels/panel';
+import type { Plane } from '../workspace/plane';
+import type { Way } from '../workspace/way';
 
 const icon = (d: string): string => `<svg viewBox="0 0 18 18" aria-hidden="true">${d}</svg>`;
 export const SIGNS = {

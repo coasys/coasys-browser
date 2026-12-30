@@ -2,17 +2,17 @@
  * Proposals of the agent, put to use by the person: each is read and checked here first, then one question says all that would
  * change, and only then it is sent, as the person's own actions. One undo takes back all of an answer that can be taken back.
  */
-import { asAct, guarded, offered, outcome } from '../can';
-import { describe, type Description } from '../describe';
-import { flowChange, type Kept, keptIn, ofBundle, shapeChange, VIEWS } from '../dna';
-import { factsOf, type KindSet, offerOf } from '../dna-map';
-import { change, sets } from '../dna-page';
-import { answerTo, open, portOf, send, sureAll, treeAct, valuesAct } from '../engine';
-import { titleOf } from '../names';
-import { checkText, treeOf } from '../preview';
-import type { Flow, PropertyShape, Shape } from '../shapes';
-import { node as n, part, textOf, type Tree } from '../tree';
-import type { Checked } from '../views';
+import { asAct, guarded, offered, outcome } from '../engine/can';
+import { describe, type Description } from '../kinds/describe';
+import { flowChange, type Kept, keptIn, ofBundle, shapeChange, VIEWS } from '../dna/dna';
+import { factsOf, type KindSet, offerOf } from '../dna/dna-map';
+import { change, sets } from '../dna/dna-page';
+import { answerTo, open, portOf, send, sureAll, treeAct, valuesAct } from '../engine/engine';
+import { titleOf } from '../kinds/names';
+import { checkText, treeOf } from '../workspace/preview';
+import type { Flow, PropertyShape, Shape } from '../kinds/shapes';
+import { node as n, part, textOf, type Tree } from '../engine/tree';
+import type { Checked } from '../kinds/views';
 import { type Fields, lint } from './lint';
 import { type Act, type Hangs, MOST, type Plan } from './pieces';
 import type { Proposal } from './words';

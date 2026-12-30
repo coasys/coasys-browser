@@ -13,20 +13,20 @@
  * and `tiles.ts` draws who is there.
  */
 import './call.css';
-import { offered, type Offered } from './can';
+import { offered, type Offered } from '../engine/can';
 import { chosen, Devices, type Send } from './devices';
 import { type Around, CallWindow, type Size } from './callwin';
-import type { Went } from './can';
-import { answerTo, engine, near, open, page, part, send, textOf, type Tree, watch } from './engine';
+import type { Went } from '../engine/can';
+import { answerTo, engine, near, open, page, part, send, textOf, type Tree, watch } from '../engine/engine';
 import { Connection, noWay } from './ice';
-import { coded } from './levels';
-import { whoIs } from './names';
+import { coded } from '../workspace/levels';
+import { whoIs } from '../kinds/names';
 import { presentIn } from './present';
-import type { Place } from './side';
+import type { Place } from '../panels/side';
 import { Lobby, looksFirst } from './lobby';
-import { beginsAt, talkAt } from './talk';
+import { beginsAt, talkAt } from '../kinds/talk';
 import { type Ears, Transcript } from './transcript';
-import { node } from './tree';
+import { node } from '../engine/tree';
 import { after, type Going, together, wayWords } from './ways';
 
 /** What somebody says of their own sound and picture. */

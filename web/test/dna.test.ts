@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asAct, outcome } from '../src/can';
-import { draftsIn, keptIn, MOST, shapeChange, VIEWS } from '../src/dna';
+import { asAct, outcome } from '../src/engine/can';
+import { draftsIn, keptIn, MOST, shapeChange, VIEWS } from '../src/dna/dna';
 import { readNote } from '../src/ad4m/kinds';
-import { MemorySpace } from '../src/memory';
-import { SELF } from '../src/shapes';
-import { say } from '../src/trust';
-import { node as n, part, textOf, type Tree } from '../src/tree';
-import { check, type Reads, Views } from '../src/views';
+import { MemorySpace } from '../src/workspace/memory';
+import { SELF } from '../src/kinds/shapes';
+import { say } from '../src/engine/trust';
+import { node as n, part, textOf, type Tree } from '../src/engine/tree';
+import { check, type Reads, Views } from '../src/kinds/views';
 import { act, Executor, has, LOOK, settle } from './executor';
 
 const place = (...may: string[]) => new MemorySpace(n('PERSPECTIVE', 'p', n('NAME', 'P'), n('DNA', null, n('MAY', null, ...may.map((m) => n('VALUE', m))), n('SHAPE', null, n('NAME', 'Note'), n('PROPERTY', null, n('NAME', 'text'), n('TYPE', 'string')))), n('GROUP', null, n('OF', 'Note'), n('RECORD', 'n1', n('text', 'x')))));

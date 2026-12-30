@@ -4,9 +4,9 @@
  * is in `call.ts`. Three sizes: `small` is only the row, under the bar of the browser; `middle` a window; `large` the whole stage.
  */
 import './callwin.css';
-import { mountView } from './engine';
+import { mountView } from '../engine/engine';
 import type { Connection } from './ice';
-import { provide } from './renderer';
+import { provide } from '../engine/renderer';
 import { Tiles } from './tiles';
 
 export type Size = 'small' | 'middle' | 'large';

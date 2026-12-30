@@ -4,7 +4,7 @@
  * beside those of the host. How a relay is tried is that host's own way (`node/relay.ts`).
  */
 import './ice.css';
-import { overRelay, relayUrls, relayWords } from './node/relay';
+import { overRelay, relayUrls, relayWords } from '../node/relay';
 
 /** As it was typed. `address`: one or several, with a space between them. */
 export interface Own { address: string; name: string; password: string }

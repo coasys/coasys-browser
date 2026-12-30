@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { later, readSwitch, Transcript } from '../src/transcript';
+import { later, readSwitch, Transcript } from '../src/calls/transcript';
 
 test('the latest word about the transcript counts, for everybody the same one', () => {
   const a = { on: true, by: 'did:a', n: 5 };

@@ -6,9 +6,9 @@ import { createComponent, render } from 'solid-js/web';
 
 import { asAct, confirmFor, outcome, type Went } from './can';
 import { Drawn, type Patch, View } from './renderer';
-import { words } from './names';
+import { words } from '../kinds/names';
 import { type PageSource, part, textOf, type Tree } from './tree';
-import init, { Engine } from './wasm/engine_wasm.js';
+import init, { Engine } from '../wasm/engine_wasm.js';
 
 export { page, part, textOf } from './tree';
 import { askPerson, briefly, type Choice, lastOf, type Question, say as sayIt, tellRun, together, Trust } from './trust';

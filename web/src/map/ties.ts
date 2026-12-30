@@ -4,8 +4,8 @@
  * then the other card, to make one. They lie under the cards, and their words where no card is.
  */
 import type { Connections, Tie, Way } from './connect';
-import { el } from './panel';
-import type { Link, Plane } from './plane';
+import { el } from '../panels/panel';
+import type { Link, Plane } from '../workspace/plane';
 
 const SVG = 'http://www.w3.org/2000/svg';
 interface Box { x: number; y: number; w: number; h: number }

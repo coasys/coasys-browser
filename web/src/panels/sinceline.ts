@@ -2,12 +2,12 @@
  * The line that says what is new in a place since one was last in it (`since.ts`): each number goes through its things one by one, the
  * map flying there. They shine until each was looked at, or the line is put away. When one was there is kept on this device.
  */
-import { BANDS } from './map';
-import { coded, type Levels, split } from './levels';
+import { BANDS } from '../map/map';
+import { coded, type Levels, split } from '../workspace/levels';
 import { el } from './panel';
 import type { Sift } from './things';
 import { AWAY, arrive, joined, type Kept, keptOf, type Part, readingOf, SETTLE, SINCE, sinceWhen, SKEW, type Reading, tally, type Thing } from './since';
-import { HEAD, part, textOf, type Tree } from './tree';
+import { HEAD, part, textOf, type Tree } from '../engine/tree';
 
 export interface SinceHost {
   world: Levels;

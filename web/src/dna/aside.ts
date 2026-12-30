@@ -1,5 +1,5 @@
 /** A place on the other side of a space (`flip.ts`), in words. */
-import { split } from './levels';
+import { split } from '../workspace/levels';
 
 /** Where one is on the back: at a word of it (a kind, a view, or nothing for all of it), and which thing one came from. */
 export interface Aim { word: string; of?: string }

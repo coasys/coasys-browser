@@ -52,9 +52,9 @@ the first part of `scripts/check-names.mjs` looks for that.
 3. The space answers at once with what it has. If that is nothing yet, `PENDING` is in the answer (`web/src/ad4m/space.ts`).
 4. It turns the question into a model query (`web/src/ad4m/ask.ts`) and sends it (`web/src/ad4m/reader.ts`).
 5. The rows come back. Each one becomes a `RECORD` tree (`toTree` in `space.ts`).
-6. The space says "look again" (`pokeAll` in `web/src/engine.ts`). The engine asks what changed, and opens that question again.
+6. The space says "look again" (`pokeAll` in `web/src/engine/engine.ts`). The engine asks what changed, and opens that question again.
 7. It compares the new result with the one on the screen, and gives out patches (`diff` in `session.rs`).
-8. The renderer changes those elements and no others (`web/src/renderer.tsx`).
+8. The renderer changes those elements and no others (`web/src/engine/renderer.tsx`).
 
 **When somebody else writes.** The executor tells the page of each new link. The space collects them, for 60 ms after a quiet time and else for 200 ms, and finds out which questions they touch. It asks AD4M again for the records they
 name, and for no others (`lookAgain` in `space.ts`). Then it goes on at step 6.
@@ -63,7 +63,7 @@ name, and for no others (`lookAgain` in `space.ts`). Then it goes on at step 6.
 
 1. The renderer tells the engine which handler was pressed. The engine makes an action, a tree (`session.rs`).
 2. The engine refuses what no view may do (`crates/engine/src/guard.rs`).
-3. If the view did not come with the browser, the browser asks the person (`web/src/trust.ts`).
+3. If the view did not come with the browser, the browser asks the person (`web/src/engine/trust.ts`).
 4. The space looks whether the action is in its `CAN`: the list of what this session may do here, now (`act` in `space.ts`).
 5. It sends `perspective.mutate` over the line of the node (`web/src/node/rpc.ts`) and answers at once with a **ticket**. That means "sent", not "saved".
 6. The executor answers. The space writes `LAST ( TICKET 1, OK )`, or why not. Only then the view goes on.
@@ -89,15 +89,15 @@ People can put a view into a space, for everybody there. So a view can be from a
 - **It has no way out.** It can ask the port of its own place, and nothing else.
 - **Some things no view may do**, not even one of ours: money, keys, rights, deleting a space, installing something. The engine refuses them (`guard.rs`).
 - **For the rest the person is asked**, in the words of the browser and not of the view (`trust.ts`).
-- **On the screen it stays in its frame.** Elements, addresses and styles are looked at one by one (`web/src/safe.ts`). The content policy of the page lets in no code from elsewhere (`web/index.html`).
+- **On the screen it stays in its frame.** Elements, addresses and styles are looked at one by one (`web/src/engine/safe.ts`). The content policy of the page lets in no code from elsewhere (`web/index.html`).
 
 What is left: a view can show a picture from any address, and the server of that picture sees that somebody looks. → [docs/kinds-and-views.md](docs/kinds-and-views.md)
 
 ### Calls
 
-A call is a record in the space, written like any other (`web/src/call.ts`). Who is in it now is not a record: each page says that with signals of the link language (`web/src/ad4m/around.ts`). Sound and picture are not trees and do not go through the port.
+A call is a record in the space, written like any other (`web/src/calls/call.ts`). Who is in it now is not a record: each page says that with signals of the link language (`web/src/ad4m/around.ts`). Sound and picture are not trees and do not go through the port.
 They go from person to person, or through the node when everybody is at it. The session for that is the one of the AD4M client (`web/src/ad4m/media.ts`). For the transcript each node writes down its own person,
-and the lines are records again (`web/src/transcript.ts`). → [docs/calls.md](docs/calls.md)
+and the lines are records again (`web/src/calls/transcript.ts`). → [docs/calls.md](docs/calls.md)
 
 ### What comes from WE, and what does not
 

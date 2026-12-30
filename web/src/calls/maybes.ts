@@ -7,17 +7,17 @@
  */
 import './maybes.css';
 import type { Calls } from './call';
-import { type Ghost, ghosts } from './ghosts';
-import { icon } from './icon';
-import type { Shown } from './world';
-import { coded, split } from './levels';
-import { clip } from './names';
-import type { MapView } from './mapview';
-import { el } from './panel';
-import type { Plane } from './plane';
+import { type Ghost, ghosts } from '../map/ghosts';
+import { icon } from '../appearance/icon';
+import type { Shown } from '../workspace/world';
+import { coded, split } from '../workspace/levels';
+import { clip } from '../kinds/names';
+import type { MapView } from '../map/mapview';
+import { el } from '../panels/panel';
+import type { Plane } from '../workspace/plane';
 import { type Box, boxAt, clearAt, freeAt, leastAt, type Seat, seatFor, type Solid, standAt, untangle } from './seats';
 import { asked, MOST, type Suggest, type Suggestion } from './suggest';
-import { part } from './tree';
+import { part } from '../engine/tree';
 
 export interface Host {
   world: Shown; plane: Plane; map: MapView; calls: Calls; suggest: Suggest; stage: HTMLElement;

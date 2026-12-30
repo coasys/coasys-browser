@@ -35,7 +35,7 @@ This page calls the first of them from Me, and the others only where their own s
 
 "Log out" stands at the end of the left column of Me (on a phone at the end), and in This app. "Use another Coasys ID" stands beside it in Me. One question comes first: it says that your perspectives stay on your host, that what this browser keeps of them is removed, and, in a call, that you leave it.
 
-Then the call is left, the session is ended at the host, every tab of this browser is logged out, and the page is loaded anew. All that is kept in the browser goes, but for what belongs to the browser itself: light or dark and the theme, how one likes to read, the camera and microphone, and how panels and the call window lie (`web/src/logout.ts`).
+Then the call is left, the session is ended at the host, every tab of this browser is logged out, and the page is loaded anew. All that is kept in the browser goes, but for what belongs to the browser itself: light or dark and the theme, how one likes to read, the camera and microphone, and how panels and the call window lie (`web/src/app/logout.ts`).
 
 After either, one is on the first page of who is not signed in. "Use another Coasys ID" then opens the box over it, with "Continue with Coasys ID" at the same host. It sends
 `chooseId: true` to the sign-in page, which asks which ID once it can do that (identity-services#31); an older page does not read it. The page of coasys.id signs in with the ID the browser already holds: to take another one, remove the old one from the browser at `/me` of that site first.

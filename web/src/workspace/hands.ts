@@ -4,7 +4,7 @@
  * offered comes from the world, which has it from the `CAN` of the node; this file knows only the kinds
  * of value there are.
  */
-import type { Param } from './can';
+import type { Param } from '../engine/can';
 import type { Plane } from './plane';
 
 /** Values asked for in one circle, one after the other, and where they go. */

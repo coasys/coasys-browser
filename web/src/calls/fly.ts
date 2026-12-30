@@ -1,5 +1,5 @@
 /** What a model finds comes out of the picture of who said it, and goes to where it stands. Only something new, and only on the canvas of the call one is in. */
-import { part, type Tree } from './tree';
+import { part, type Tree } from '../engine/tree';
 
 export class Fly {
   private seen?: Set<string>;

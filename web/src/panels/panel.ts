@@ -2,10 +2,10 @@
  * Beside a place, on the right: its own fields, each written where it stands, and who keeps the rules. Made from what
  * the place says it is. The same rows are the page of the node: `rows` draws them wherever they are needed.
  */
-import { SHOWN } from './arrange';
-import type { About, Levels } from './levels';
-import type { Plane } from './plane';
-import type { Trust } from './trust';
+import { SHOWN } from '../map/arrange';
+import type { About, Levels } from '../workspace/levels';
+import type { Plane } from '../workspace/plane';
+import type { Trust } from '../engine/trust';
 
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);

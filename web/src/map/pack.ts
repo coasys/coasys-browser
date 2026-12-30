@@ -1,5 +1,5 @@
 /** Places for circles inside a circle. Where a child is belongs to the link, so this makes links. */
-import type { Link } from './plane';
+import type { Link } from '../workspace/plane';
 
 /** Circles side by side: up to three rows that fit a wide screen. */
 export function ring(ids: string[]): Link[] {

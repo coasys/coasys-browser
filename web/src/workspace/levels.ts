@@ -6,32 +6,32 @@
  *
  * No DOM and no engine here: a source is asked through `Port`, and the views are known by what they are for.
  */
-import { type Offered, offered, type Param, refusalText, type Went } from './can';
-import { ofTheChat } from './builtin';
-import { type Connects, CORE, describe, type Description, type Flow, type Inside, type Now, type Page, page as pageOf, putsBelow } from './describe';
+import { type Offered, offered, type Param, refusalText, type Went } from '../engine/can';
+import { ofTheChat } from '../kinds/builtin';
+import { type Connects, CORE, describe, type Description, type Flow, type Inside, type Now, type Page, page as pageOf, putsBelow } from '../kinds/describe';
 import type { Ask, Picks, Rim } from './hands';
-import { botName, countWords } from './botof';
-import { ABOUT, clip, hueOf, plainly, shown, TITLES, titleOf, waiting, whoIs, words } from './names';
-import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, type Pin, pinOf, type Placed, readArrange, roomOf, SMALLEST, type Spot, spotOf, stepOf, tidied, WIDE, widthOf } from './arrange';
-import { forest } from './forest';
-import { hanging, type Row, standing } from './hanging';
-import { iconName, NEUTRAL } from './icon';
-import { branch, byHand, type Hand, landing } from './byhand';
-import { placed } from './place';
-import { spotOf as readSpot, SPOTS } from './spots';
-import { bandOf, chart, type Chart, NONE as NO_WAY, WAY, type Way, wayOf, YES } from './map';
-import { type Member, type Taker, takerOf, type WhoField, whoField, writtenFor } from './takes';
-import { agreed, choiceOf, cssOf, FLOWS, type Mark, marksOf, ringOf, sumUp } from './stand';
-import { carryPlace, gliding, lineFade, movePlace, placeTree, stepPlace } from './treeplace';
-import { SAYS, tiedTo } from './shapes';
-import { type Below, byPerson, lacks } from './stages';
-import type { Over } from './how/signs';
-import { boxOf, fit, type Fitted, free as freeSpot, type Side as LandSide, settle, type Shore, shoreOf, sideOf as landSide, type Spot as LandSpot, spotAt, type Stay, step as stepSpot } from './land';
+import { botName, countWords } from '../kinds/botof';
+import { ABOUT, clip, hueOf, plainly, shown, TITLES, titleOf, waiting, whoIs, words } from '../kinds/names';
+import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, type Pin, pinOf, type Placed, readArrange, roomOf, SMALLEST, type Spot, spotOf, stepOf, tidied, WIDE, widthOf } from '../map/arrange';
+import { forest } from '../map/forest';
+import { hanging, type Row, standing } from '../kinds/hanging';
+import { iconName, NEUTRAL } from '../appearance/icon';
+import { branch, byHand, type Hand, landing } from '../map/byhand';
+import { placed } from '../map/place';
+import { spotOf as readSpot, SPOTS } from '../map/spots';
+import { bandOf, chart, type Chart, NONE as NO_WAY, WAY, type Way, wayOf, YES } from '../map/map';
+import { type Member, type Taker, takerOf, type WhoField, whoField, writtenFor } from '../kinds/takes';
+import { agreed, choiceOf, cssOf, FLOWS, type Mark, marksOf, ringOf, sumUp } from '../kinds/stand';
+import { carryPlace, gliding, lineFade, movePlace, placeTree, stepPlace } from '../map/treeplace';
+import { SAYS, tiedTo } from '../kinds/shapes';
+import { type Below, byPerson, lacks } from '../kinds/stages';
+import type { Over } from '../how/signs';
+import { boxOf, fit, type Fitted, free as freeSpot, type Side as LandSide, settle, type Shore, shoreOf, sideOf as landSide, type Spot as LandSpot, spotAt, type Stay, step as stepSpot } from '../home/land';
 import type { Back, Label, Link } from './plane';
-import type { Place } from './side';
-import { nameField, Board, ByTime, type Column, Fixed, Group, hangsOn, type Lens, type Rel, type Section, type Sift, isOn, fits as fitsSift, treeRel, WHOLE } from './things';
-import { HEAD, node, page, part, textOf, type Tree } from './tree';
-import { DRAFT_NAME } from './me/public';
+import type { Place } from '../panels/side';
+import { nameField, Board, ByTime, type Column, Fixed, Group, hangsOn, type Lens, type Rel, type Section, type Sift, isOn, fits as fitsSift, treeRel, WHOLE } from '../panels/things';
+import { HEAD, node, page, part, textOf, type Tree } from '../engine/tree';
+import { DRAFT_NAME } from '../me/public';
 
 /** `data` is the canvas, `list` the same things as rows. */
 export type Mode = 'view' | 'data' | 'list' | 'raw';

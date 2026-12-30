@@ -3,8 +3,8 @@
  * wide as they are, so that it takes nothing more from the map. Where the window is lower its words go first, and then all of it but
  * one button. That button opens it wide beside the column, with everything it has to say, for as long as somebody wants to read it.
  */
-import { icon } from './icon';
-import { el } from './panel';
+import { icon } from '../appearance/icon';
+import { el } from '../panels/panel';
 
 export type How = 'words' | 'dots' | 'fold';
 /** How much of it stands there: the first that has room. `high` is what each would take. */

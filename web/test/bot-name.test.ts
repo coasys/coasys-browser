@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { textOf } from '../src/tree';
+import { textOf } from '../src/engine/tree';
 import { Executor } from './executor';
 
 const profile = (name: string) => ({ name, about: '', bot: false });

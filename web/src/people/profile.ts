@@ -2,8 +2,8 @@
  * The one card for a face: picture, name, bio and links. A bot is said only when the tree carries who it is a bot of,
  * which the space writes from the host's link verdict. What is not there is left out. A raw key is never the heading.
  */
-import { botMark, botName } from './botof';
-import { textOf, type Tree } from './tree';
+import { botMark, botName } from '../kinds/botof';
+import { textOf, type Tree } from '../engine/tree';
 
 export interface Who { name?: string; about?: string; picture?: string; /** The person's name, when this face is a bot of them. */ ofName?: string; links?: string[] }
 export interface Shown { title: string; about?: string; picture?: string; ofName?: string; links: string[]; /** Never a key. */ key: false }

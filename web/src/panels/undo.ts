@@ -5,9 +5,9 @@
  * Before a step is taken back it is looked whether what it left is still there. When somebody has changed that since, it stays, and that
  * is said. No kind is known here: a step is one of the few things a `CAN` offers (make, edit, put, take, delete, a step, a place, a yes).
  */
-import { offered, type Went } from './can';
-import { SPOTS } from './spots';
-import { HEAD, part, textOf, type Tree } from './tree';
+import { offered, type Went } from '../engine/can';
+import { SPOTS } from '../map/spots';
+import { HEAD, part, textOf, type Tree } from '../engine/tree';
 
 /** So long a delete can be taken back, and is said. */
 export const DELETED = 10_000;

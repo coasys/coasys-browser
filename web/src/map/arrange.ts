@@ -22,8 +22,8 @@
 import { treeLayout } from '@we/graph-layouts';
 import type { GraphEdge, GraphNode, Layout } from '@we/graph-protocol';
 
-import type { Link } from './plane';
-import { part, textOf, type Tree } from './tree';
+import type { Link } from '../workspace/plane';
+import { part, textOf, type Tree } from '../engine/tree';
 
 export const MODES = ['grow', 'tree', 'circles', 'free', 'map'] as const;
 /** Those one can choose. `circles` is the old word for grow. */

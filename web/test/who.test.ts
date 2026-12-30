@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MemorySpace } from '../src/memory';
-import { node as n, type Tree } from '../src/tree';
-import { cutWords, ease, FACE, fan, gathered, glide, lookedAt, MOST, peopleIn, roomFor } from '../src/who';
+import { MemorySpace } from '../src/workspace/memory';
+import { node as n, type Tree } from '../src/engine/tree';
+import { cutWords, ease, FACE, fan, gathered, glide, lookedAt, MOST, peopleIn, roomFor } from '../src/map/who';
 
 const who = (did: string, path: string[], point?: string, call = false): Tree => n('WHO', did, n('PATH', null, ...path.map((a) => n('VALUE', a))), ...(point ? [n('POINT', point, n('X', 0.2), n('Y', 0.4))] : []), ...(call ? [n('CALL', 'c')] : []));
 const tree = (...rows: Tree[]): Tree => n('GROUP', null, ...rows);

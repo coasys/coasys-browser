@@ -8,14 +8,14 @@
  * Where we stand on the land is worked out in `land.ts`. Where a press on us leads is said by the page (`MyHost.open`).
  */
 import './myside.css';
-import { BEGIN, ID_SIGN } from './brand';
+import { BEGIN, ID_SIGN } from '../app/brand';
 import { type Home, sigil } from './home';
-import { icon } from './icon';
+import { icon } from '../appearance/icon';
 import { boxOf, meOn } from './land';
-import { type Levels, split } from './levels';
-import { tintOf } from './look';
-import { el } from './panel';
-import type { Plane } from './plane';
+import { type Levels, split } from '../workspace/levels';
+import { tintOf } from '../appearance/look';
+import { el } from '../panels/panel';
+import type { Plane } from '../workspace/plane';
 
 /** Who I am, as far as it is known. */
 export interface Who { name: string; hue: number; picture?: string }

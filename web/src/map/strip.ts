@@ -2,8 +2,8 @@
  * What stands beside the thing one has chosen on the map: how it stands, to be said with one press, and room for what else is done with a
  * thing most often. Four things at most: all the others are in the panel at the side. A part that has nothing to say is not there.
  */
-import type { Sayings, Staged } from './levels';
-import { el } from './panel';
+import type { Sayings, Staged } from '../workspace/levels';
+import { el } from '../panels/panel';
 
 /** So many parts, with how it stands. */
 export const MOST = 4;

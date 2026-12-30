@@ -3,10 +3,10 @@
  * (`groupsOf`), and what nobody brought is made here. All of it is read from what the perspective says; nothing here knows one by name.
  */
 import { type DnaFacts, type DnaGroup, type DnaKind, groupsOf, type KindSet } from './dna-map';
-import type { Dna, Real } from './river/river';
+import type { Dna, Real } from '../river/river';
 import { type Bringing, factsIn } from './dna';
-import { flowWords } from './names';
-import { node as n, textOf, type Tree } from './tree';
+import { flowWords } from '../kinds/names';
+import { node as n, textOf, type Tree } from '../engine/tree';
 
 /** What is really there in each flow, by its name and the state (`living` in `dna-page.ts`). */
 export type Living = Map<string, Record<string, { n: number; some: Real[] }>>;

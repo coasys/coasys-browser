@@ -7,17 +7,17 @@
  * A field or a list that is new at the host is here by itself. A kind of thing that no page is for stands under “More”. Nothing
  * stands here that can not be used: what is done elsewhere says where.
  */
-import { BEGIN } from './brand';
-import type { Inside } from './describe';
-import { display } from './display';
-import { Connection } from './ice';
-import type { Ask } from './hands';
-import { icon, iconName } from './icon';
-import { type About, type Levels, split } from './levels';
+import { BEGIN } from '../app/brand';
+import type { Inside } from '../kinds/describe';
+import { display } from '../appearance/display';
+import { Connection } from '../calls/ice';
+import type { Ask } from '../workspace/hands';
+import { icon, iconName } from '../appearance/icon';
+import { type About, type Levels, split } from '../workspace/levels';
 import { Lines } from './lines';
-import { clip, titleOf, waiting } from './names';
+import { clip, titleOf, waiting } from '../kinds/names';
 import { el } from './panel';
-import { part, textOf, type Tree } from './tree';
+import { part, textOf, type Tree } from '../engine/tree';
 
 export interface SheetHost {
   open(source: string, address: string): Tree | null;

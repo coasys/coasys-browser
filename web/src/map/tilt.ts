@@ -4,9 +4,9 @@
  * It stays tipped on the way into a thing that is a map too, and only a page lies flat. What the height means is chosen
  * from the data.
  */
-import type { Drawing, Levels } from './levels';
-import { coded, split } from './levels';
-import { part, textOf, type Tree } from './tree';
+import type { Drawing, Levels } from '../workspace/levels';
+import { coded, split } from '../workspace/levels';
+import { part, textOf, type Tree } from '../engine/tree';
 import { ease } from './treeplace';
 
 /** How far the ground tips, at the whole. The dummy uses 56 degrees. */

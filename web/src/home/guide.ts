@@ -5,11 +5,11 @@
  */
 import './guide.css';
 
-import { offered } from './can';
-import { coded, type Levels } from './levels';
-import { el, rows } from './panel';
-import type { SheetHost } from './sheet';
-import { part, textOf, type Tree } from './tree';
+import { offered } from '../engine/can';
+import { coded, type Levels } from '../workspace/levels';
+import { el, rows } from '../panels/panel';
+import type { SheetHost } from '../panels/sheet';
+import { part, textOf, type Tree } from '../engine/tree';
 
 const KEEP = 'guide';
 

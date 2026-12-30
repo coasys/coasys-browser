@@ -13,17 +13,17 @@
  *       FLOW ( NAME Delivery, FOR Task, GIVES Task, MANY out, SAYS "…", STATE ( NAME open ), TRANSITION ( NAME start, FROM open, TO doing, NEEDS 2 ) )
  *     GROUP ( OF Task, RECORD … )
  */
-import { arranged } from './arrange';
-import { bringCan, bringing, factsIn, flowCan, flowChange, flowing, grown, keptIn, meansOf, nextVersion, NOT_YOURS, notABundle, ofBundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan } from './dna';
-import { inRun, keyOf, ME, standingIn } from './stages';
-import { edited, type Edits, editsIn, type Made, whyNot } from './dna-edit';
-import { Log } from './log';
-import { titleOf, TITLES } from './names';
+import { arranged } from '../map/arrange';
+import { bringCan, bringing, factsIn, flowCan, flowChange, flowing, grown, keptIn, meansOf, nextVersion, NOT_YOURS, notABundle, ofBundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan } from '../dna/dna';
+import { inRun, keyOf, ME, standingIn } from '../kinds/stages';
+import { edited, type Edits, editsIn, type Made, whyNot } from '../dna/dna-edit';
+import { Log } from '../engine/log';
+import { titleOf, TITLES } from '../kinds/names';
 /** The field a thing is called by (`ad4m/kinds.ts` says the same of a space on AD4M). */
 const nameField = (texts: string[]): string | undefined => TITLES.filter((t) => t !== 'status').find((t) => texts.includes(t)) ?? texts[0];
-import { type Flow, groupOf, insideOf, kindOf, Offers, type PropertyShape, readInto, type Run, runTree, SELF, type Shape, valuesFor } from './shapes';
-import { latest, putOf, type Spot, SPOTS, spotsCan, spotTree } from './spots';
-import { type Change, node as n, type PageSource, part, textOf, type Tree } from './tree';
+import { type Flow, groupOf, insideOf, kindOf, Offers, type PropertyShape, readInto, type Run, runTree, SELF, type Shape, valuesFor } from '../kinds/shapes';
+import { latest, putOf, type Spot, SPOTS, spotsCan, spotTree } from '../map/spots';
+import { type Change, node as n, type PageSource, part, textOf, type Tree } from '../engine/tree';
 
 interface Held { of: string; tree: Tree; runs: Run[] }
 const all = (t: Tree | undefined, w: string): Tree[] => t?.[3].filter((c) => c[0] === w) ?? [];

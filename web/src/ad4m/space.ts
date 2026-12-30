@@ -11,43 +11,43 @@
  * else: what a view writes otherwise was made one of these before (`asAct`). It sends only what the CAN of that address holds at that moment, over the line it was given for writing. The executor answers
  * later: that is a `LAST` at the address, with the `TICKET` of the receipt.
  */
-import { keptByWe } from '../builtin';
-import { bringCan, bringing, type More, flowCan, flowChange, keptIn, meansOf, nextVersion, notABundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan, WE_KEEPS } from '../dna';
-import { Log } from '../log';
-import { type Change, type PageSource, part, textOf, type Tree } from '../tree';
+import { keptByWe } from '../kinds/builtin';
+import { bringCan, bringing, type More, flowCan, flowChange, keptIn, meansOf, nextVersion, notABundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan, WE_KEEPS } from '../dna/dna';
+import { Log } from '../engine/log';
+import { type Change, type PageSource, part, textOf, type Tree } from '../engine/tree';
 import { before, both, type Query, queryOf } from './ask';
 import { UNREAD } from '../node/caller';
 import { refused, type Signed, type Writer } from '../node/source';
-import { latest, putOf, SPOTS, spotsCan, spotTree } from '../spots';
+import { latest, putOf, SPOTS, spotsCan, spotTree } from '../map/spots';
 import { Literal } from '@coasys/ad4m';
-import { readDescription } from '../describe';
-import { choiceOf } from '../stand';
-import { aspectsOf, type Beside, besideOf, type Edit, type Edits, editsIn, type Made, ofNote, ofShape as inShape, reshaped, whyNot, type Word } from '../dna-edit';
-import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindLabel, kindOf, Offers, type PropertyShape, readInto, type Run, runTree, SELF, type Shape, type Tie, tiedTo, valuesFor } from '../shapes';
+import { readDescription } from '../kinds/describe';
+import { choiceOf } from '../kinds/stand';
+import { aspectsOf, type Beside, besideOf, type Edit, type Edits, editsIn, type Made, ofNote, ofShape as inShape, reshaped, whyNot, type Word } from '../dna/dna-edit';
+import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindLabel, kindOf, Offers, type PropertyShape, readInto, type Run, runTree, SELF, type Shape, type Tie, tiedTo, valuesFor } from '../kinds/shapes';
 import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, SPOT, SPOT_FIELD, SPOT_SHAPE, spotOps, spotsOf, NOTE, noteOf, noteTarget, shapeJson, TUNED, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
 import { bundleDna, className, sayOf as sayIn, flowMore, READY, readyDna } from './dna';
-import { byPerson, inRun, keyOf as stepKey, ME, standingIn, wayTo } from '../stages';
+import { byPerson, inRun, keyOf as stepKey, ME, standingIn, wayTo } from '../kinds/stages';
 import { type Change as Redress, type Dress, DRESSED, dressOf, recordOf, targets } from './dress';
 import { sameName } from './people';
 import { DRAFT_NAME, SAYS as PUBLIC } from '../me/public';
 import { Around } from './around';
-import { talkAt } from '../talk';
-import { COUNTED } from '../unread';
+import { talkAt } from '../kinds/talk';
+import { COUNTED } from '../panels/unread';
 import { CHILD, EXTRACTED, Found, HEARD, NOTHING, ownKind, ONLY, QUIET, RECOGNISED, SKIPPED } from './found';
 import coasys from './coasys.json';
 import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, CHANNEL, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, MESSAGE, onlySaid, ROOT, SAY, type TalkForm, talkForm, talkOf, TYPED, unheard, HOLDS_TALK, RESPONDS, talkedAbout, threadOf } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
 import { type Deed, type Hand, LATE, Sent } from './sent';
 import { sinceTree } from './since';
-import { SINCE } from '../since';
-import { clip, titleOf } from '../names';
-import { PLACE, placeName } from '../place-name';
+import { SINCE } from '../panels/since';
+import { clip, titleOf } from '../kinds/names';
+import { PLACE, placeName } from '../kinds/place-name';
 import { BOOKS, connectsOf, FLOW_GIVES, FLOW_MANY, FLOW_READS, FLOW_SAYS, FLOW_TAKES, givesTarget, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
-import { appLink } from '../goto';
-import { authorOf } from '../botof';
+import { appLink } from '../workspace/goto';
+import { authorOf } from '../kinds/botof';
 import { type Handle, type LinkSeen, NAMELESS, type Reader, type Row, SCHEME, SPACE } from './reader';
-import { KEY_WAIT, POLL_MS, QUIET_MS, stopAsking, waitingForKey, type KeyWaitStatus } from '../keywait';
+import { KEY_WAIT, POLL_MS, QUIET_MS, stopAsking, waitingForKey, type KeyWaitStatus } from '../app/keywait';
 
 /** The most records one question is answered with. */
 export const WHOLE = 1000;

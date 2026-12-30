@@ -1,5 +1,5 @@
-import type { Standing } from './levels';
-import { el } from './panel';
+import type { Standing } from '../workspace/levels';
+import { el } from '../panels/panel';
 
 /** How a thing stands, as a point of its colour, or as a ring of those below it. */
 export function lamp({ parts, worked }: Standing): HTMLElement {

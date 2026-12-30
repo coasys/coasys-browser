@@ -15,7 +15,7 @@ A node is an AD4M executor: the program that keeps the spaces. This page is abou
 
 "Continue with Coasys ID", the green button that hangs on the round on the line of the home. A press on either opens the page of the Coasys ID in a window at once
 (where no window may open, this page itself goes there and comes back). The page asks nothing before that: which host it is, the page of the ID asks. In the examples the round stands in the
-corner, and the line of the agent and "This app" have the same button (`BEGIN` in `web/src/brand.ts`, `doorway.begin`, `scripts/check-begin.mjs`).
+corner, and the line of the agent and "This app" have the same button (`BEGIN` in `web/src/app/brand.ts`, `doorway.begin`, `scripts/check-begin.mjs`).
 It may read and write. "Only look", in the box that stays open meanwhile, may read. The session is kept for the tab (`sessionStorage`, `web/src/ad4m/kept.ts`)
 as soon as the sign-in page gave it, so a reload stays connected, and a node that is slow or away is waited for: the home then says which node it goes to, never to connect one. A new tab gets it from an open one, by a `BroadcastChannel`. "Log out"
 forgets it in every tab and ends it at the node. Nothing of it is in `localStorage`: it goes with the
@@ -60,7 +60,7 @@ keeps the page's own code honest, and binds nobody else.
 
 A person reads "host" for a node, and "device" for a computer or a phone. There is no settings page. A place is renamed from its own page. What the node and the program around this page say of themselves stands in three places, one press each from my side: **Me**, **My host** and **This app**. Each is a layer that slides up over the perspective (`web/src/me/layer.ts`), with a first page and pages one deep. The camera does not move for it.
 
-`web/src/sheet.ts` draws My host, This app and the pages behind Me from the node's description and its `CAN`. `PAGES` there says what stands where. A kind of thing that no page holds stands under "More", so what is new at a node is here by itself. `asHost` in `web/src/node/description.ts` puts the words of the description into a person's. `scripts/check-sheet.mjs` adds three settings to a description and looks for them, and holds the three places against `scripts/old-settings.json`: all that the one page had, written down the day before it went.
+`web/src/panels/sheet.ts` draws My host, This app and the pages behind Me from the node's description and its `CAN`. `PAGES` there says what stands where. A kind of thing that no page holds stands under "More", so what is new at a node is here by itself. `asHost` in `web/src/node/description.ts` puts the words of the description into a person's. `scripts/check-sheet.mjs` adds three settings to a description and looks for them, and holds the three places against `scripts/old-settings.json`: all that the one page had, written down the day before it went.
 
 What takes several calls (the profile, the AI on this computer, trying a model, an app that asks) is in `web/src/node/own.ts`, named under `by` in the description. For who reads the trees it is like the rest.
 

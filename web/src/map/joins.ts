@@ -6,12 +6,12 @@
  * `connect.ts` knows what may be connected, `mapview.ts` draws it.
  */
 import type { Connections, Tie, Way } from './connect';
-import type { Hands } from './hands';
+import type { Hands } from '../workspace/hands';
 import type { MapView } from './mapview';
-import { clip } from './names';
-import { el } from './panel';
-import type { Plane } from './plane';
-import type { Shown } from './world';
+import { clip } from '../kinds/names';
+import { el } from '../panels/panel';
+import type { Plane } from '../workspace/plane';
+import type { Shown } from '../workspace/world';
 
 const NS = 'http://www.w3.org/2000/svg';
 /** So near to a thing is on it. */

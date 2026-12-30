@@ -2,14 +2,14 @@
  * The forms for a kind and for how its things move. They make a `SHAPE` or a `FLOW` and nothing else: it is sent when the
  * question of the browser is answered with yes, and what is refused is said in the form, with what was typed still in it.
  */
-import { open } from './engine';
+import { open } from '../engine/engine';
 import { flowChange, TYPES, typeName } from './dna';
-import { describe, type Description, type Flow } from './describe';
-import { icon } from './icon';
-import { AT, TINTS, tintOf } from './look';
-import { words } from './names';
-import { el } from './panel';
-import { node as n, part, textOf, type Tree } from './tree';
+import { describe, type Description, type Flow } from '../kinds/describe';
+import { icon } from '../appearance/icon';
+import { AT, TINTS, tintOf } from '../appearance/look';
+import { words } from '../kinds/names';
+import { el } from '../panels/panel';
+import { node as n, part, textOf, type Tree } from '../engine/tree';
 
 type Send = (source: string, address: string, action: string, what: Tree) => Promise<string>;
 /** What somebody wants to add: a form can begin with it. */

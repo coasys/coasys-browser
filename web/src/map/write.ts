@@ -3,9 +3,9 @@
  * it and goes one deeper, Esc keeps what stands in the box and ends. What was just written may not be there yet when the next one is kept below it: then that one waits
  * for it. Which kind goes below which is said by the kinds themselves (`hang.ts`); nothing here knows one.
  */
-import type { Ask } from './hands';
-import type { BarKind, Hang } from './hang';
-import { tintOf } from './look';
+import type { Ask } from '../workspace/hands';
+import type { BarKind, Hang } from '../kinds/hang';
+import { tintOf } from '../appearance/look';
 
 /** What a new thing hangs on: a thing that is there, or is on its way. */
 export interface Up {

@@ -1,8 +1,8 @@
 import './ice-dom.ts';
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { Connection, keepServers, noWay, ownServers, serverOf, withOwn } from '../src/ice';
-import { homeOf, PAGES, Sheet, type SheetHost } from '../src/sheet';
+import { Connection, keepServers, noWay, ownServers, serverOf, withOwn } from '../src/calls/ice';
+import { homeOf, PAGES, Sheet, type SheetHost } from '../src/panels/sheet';
 
 let kept: Record<string, string> = {};
 Object.assign(globalThis, { localStorage: { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => void (kept[k] = v), removeItem: (k: string) => void delete kept[k] } });

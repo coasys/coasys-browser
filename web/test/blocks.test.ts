@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cleanBlocks } from '../src/blocks';
+import { cleanBlocks } from '../src/engine/blocks';
 
 Object.assign(globalThis, { location: new URL('http://127.0.0.1:4177/') });
 const one = (block: object, say = true) => (cleanBlocks([block], say) as Record<string, unknown>[])[0];

@@ -6,7 +6,7 @@
  */
 import { ofBundle } from './dna';
 import type { KindSet } from './dna-map';
-import { part, textOf, type Tree } from './tree';
+import { part, textOf, type Tree } from '../engine/tree';
 
 const CALL = 'https://coasys.org/sdna/talk#CallShape';
 const MESSAGE = 'https://coasys.org/sdna/talk#MessageShape';

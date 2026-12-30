@@ -3,11 +3,11 @@
  * Nothing here knows a kind by a name of its own: a kind is built in only by its address
  * (`builtIn`). What is drawn from it is in `modules.ts` and `river/`.
  */
-import { builtIn, ofTheChat } from './builtin';
-import { offered } from './can';
-import { describe, type Flow, type Open } from './describe';
+import { builtIn, ofTheChat } from '../kinds/builtin';
+import { offered } from '../engine/can';
+import { describe, type Flow, type Open } from '../kinds/describe';
 import { bringing, type Bringing, keptIn, meansOf, ofBundle, VIEWS } from './dna';
-import { HEAD, part, textOf, type Tree } from './tree';
+import { HEAD, part, textOf, type Tree } from '../engine/tree';
 
 export interface DnaKind {
   name: string;

@@ -3,7 +3,7 @@
  * `vite.config.ts` writes `VITE_UNIVERSE`; without it (a unit test, a check) the build is `development`.
  * `VITE_CONNECT` and `VITE_PAGE` stay open to override the sign-in site and the page's own address (a page of one's own, netlify.toml).
  */
-import { UNIVERSES, type UniverseName } from '../../desktop/electron/universes.js';
+import { UNIVERSES, type UniverseName } from '../../../desktop/electron/universes.js';
 
 /** Vite fills `import.meta.env` on the page. A check that loads this file has none, and still runs. */
 const env = (import.meta as ImportMeta & { env?: { VITE_UNIVERSE?: string; VITE_CONNECT?: string; VITE_PAGE?: string } }).env;

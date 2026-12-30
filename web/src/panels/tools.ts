@@ -4,15 +4,15 @@
  * in order by itself. With the keys it is written at once, under what is chosen. On a phone the same stands in a row at the bottom.
  * `write.ts` is the writing, `hang.ts` what can hang on what.
  */
-import type { Hands } from './hands';
-import { type BarKind, type Hang, shownOf } from './hang';
-import { icon } from './icon';
-import { tintOf } from './look';
-import type { MapView } from './mapview';
-import type { Plane } from './plane';
+import type { Hands } from '../workspace/hands';
+import { type BarKind, type Hang, shownOf } from '../kinds/hang';
+import { icon } from '../appearance/icon';
+import { tintOf } from '../appearance/look';
+import type { MapView } from '../map/mapview';
+import type { Plane } from '../workspace/plane';
 import type { Step } from './undo';
-import type { Shown } from './world';
-import { Writer, type Written } from './write';
+import type { Shown } from '../workspace/world';
+import { Writer, type Written } from '../map/write';
 
 export interface ToolsHost {
   world: Shown;

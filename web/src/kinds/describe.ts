@@ -4,10 +4,10 @@
  * them it reads. What is not said is missing, and said to be missing. Values are not in it (they come from
  * `open`), and what may be done now is not either (that is the `CAN`).
  */
-import { type Arrange, readArrange } from './arrange';
+import { type Arrange, readArrange } from '../map/arrange';
 import { ABOUT, shown, words } from './names';
 import { readsOf, type Reads } from './stages';
-import { node, part, textOf, type Tree } from './tree';
+import { node, part, textOf, type Tree } from '../engine/tree';
 
 export interface Field {
   name: string;

@@ -3,7 +3,7 @@
  * and at which of its places (`NEWS`); here is kept how far one has read each. What was there before this device saw the space for the
  * first time is not new.
  */
-import { part, textOf, type Tree } from './tree';
+import { part, textOf, type Tree } from '../engine/tree';
 
 const KEEP = 'talk-read';
 /** So many places are remembered, the last ones that were read. */

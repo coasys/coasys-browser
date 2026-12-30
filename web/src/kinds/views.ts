@@ -6,8 +6,8 @@
  *
  * Mine are kept on this device, by the kind they are for and the address of the space. No DOM here.
  */
-import { keptIn, type Kept, MOST, type Version, VIEWS } from './dna';
-import { textOf, type Tree } from './tree';
+import { keptIn, type Kept, MOST, type Version, VIEWS } from '../dna/dna';
+import { textOf, type Tree } from '../engine/tree';
 
 /** What the engine does with a text: gives it as a tree, takes it as a view under a name, and says for what it is. */
 export interface Reads {

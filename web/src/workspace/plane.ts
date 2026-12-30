@@ -14,11 +14,11 @@
  * - A frame is a label, a preview (content drawn, session paused) or live. Mounting happens only while
  *   the camera is still.
  */
-import { botMark } from './botof';
-import type { Grip } from './tilt';
-import { type Field, fieldOf, WORDS_FROM } from './arrange';
-import { icon } from './icon';
-import { tintOf } from './look';
+import { botMark } from '../kinds/botof';
+import type { Grip } from '../map/tilt';
+import { type Field, fieldOf, WORDS_FROM } from '../map/arrange';
+import { icon } from '../appearance/icon';
+import { tintOf } from '../appearance/look';
 
 export interface Link {
   child: string;

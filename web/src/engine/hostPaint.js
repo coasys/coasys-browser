@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import init, { Engine } from './wasm/engine_wasm.js';
-import { openHostPort } from './node/hostAct.ts';
+import init, { Engine } from '../wasm/engine_wasm.js';
+import { openHostPort } from '../node/hostAct.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const events = ['click', 'change', 'input', 'mouseenter', 'mouseleave'];
@@ -18,7 +18,7 @@ const views = new Set();
 
 async function ready() {
   if (engine) return engine;
-  const bytes = readFileSync(join(here, 'wasm/engine_wasm_bg.wasm'));
+  const bytes = readFileSync(join(here, '../wasm/engine_wasm_bg.wasm'));
   await init({ module_or_path: bytes });
   engine = new Engine(() => null);
   return engine;

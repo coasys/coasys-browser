@@ -13,9 +13,9 @@
  *
  *   SHAPE ( NAME Task, CHANGE ( NAME due, TO ( LABEL "ready by", NEEDED true ), WAS ( LABEL "due", NEEDED false ) ), ORDER ( TO ( VALUE title, VALUE due ), WAS ( … ) ), GONE cost )
  */
-import { words } from './names';
-import type { PropertyShape, Shape } from './shapes';
-import { node as n, part, textOf, type Tree } from './tree';
+import { words } from '../kinds/names';
+import type { PropertyShape, Shape } from '../kinds/shapes';
+import { node as n, part, textOf, type Tree } from '../engine/tree';
 
 /** One of the words a choice has. `value` is what stands in a thing and stays; `label` is what one reads. */
 export interface Word { value: string; label: string; hue?: number }

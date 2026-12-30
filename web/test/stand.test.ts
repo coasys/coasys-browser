@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Description, Field } from '../src/describe';
-import { NONE } from '../src/map';
-import { agreed, choiceOf, FLOWS, marksOf, ringOf, sumUp } from '../src/stand';
+import type { Description, Field } from '../src/kinds/describe';
+import { NONE } from '../src/map/map';
+import { agreed, choiceOf, FLOWS, marksOf, ringOf, sumUp } from '../src/kinds/stand';
 
 const field = (name: string, options: string[], more: Partial<Field> = {}): Field => ({ name, label: name, type: 'string', whatFor: '', of: '', required: false, many: false, secret: false, restart: false, fixed: false, section: '', options: options.map((o) => ({ value: o.split(' ')[0]!, label: o })), ...more });
 const kind = (fields: Field[], flows: Description['flows'] = []): Description => ({ fields, flows }) as unknown as Description;

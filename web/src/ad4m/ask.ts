@@ -3,9 +3,9 @@
  * otherwise than the port means it, or not at all, is not sent: it is named in `left`, and whoever asked
  * does it over what comes.
  */
-import { part, type Tree } from '../tree';
-import { isMany, isReference, typeOf } from '../shapes';
-import type { PropertyShape, Shape } from '../shapes';
+import { part, type Tree } from '../engine/tree';
+import { isMany, isReference, typeOf } from '../kinds/shapes';
+import type { PropertyShape, Shape } from '../kinds/shapes';
 
 type Json = null | string | number | boolean | Json[] | { [k: string]: Json };
 type Where = Record<string, unknown>;

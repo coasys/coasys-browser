@@ -1,7 +1,7 @@
 /** Kinds that carry no mark of their own: what is of one is known by the field it can not be without, as the kinds of We's conversations. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { textOf } from '../src/tree';
+import { textOf } from '../src/engine/tree';
 import { act, Executor, ids, LOOK, NS, settle, SHAPES } from './executor';
 
 const text = (name: string, need = false) => ({ path: NS + name, name, datatype: 'xsd#string', writable: true, max_count: 1, ...(need ? { min_count: 1 } : {}) });

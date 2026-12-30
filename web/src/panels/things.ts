@@ -6,9 +6,9 @@
  *
  * No DOM here. `listing.ts` draws rows, `sift.ts` the field to filter with; the canvas takes from here what fits a filter.
  */
-import type { Description, Field } from './describe';
-import { plainly, shown, TITLES, titleOf, words } from './names';
-import { HEAD, node, part, textOf, type Tree } from './tree';
+import type { Description, Field } from '../kinds/describe';
+import { plainly, shown, TITLES, titleOf, words } from '../kinds/names';
+import { HEAD, node, part, textOf, type Tree } from '../engine/tree';
 
 /** What is needed of the levels, for one source. */
 export interface Lens {

@@ -2,12 +2,12 @@
  * A view before anybody uses it: drawn beside the level, over what the place holds now, and nothing it asks for is sent.
  * When the kind it is for is not there yet, or has nothing in it, it stands over a few made-up things of that kind.
  */
-import { addPort, addView, dropPort, engine, mountView, open } from './engine';
+import { addPort, addView, dropPort, engine, mountView, open } from '../engine/engine';
 import { MemorySpace } from './memory';
-import { el } from './panel';
-import { thingOf } from './record';
-import { node as n, page, part, textOf, type Tree } from './tree';
-import { check, type Checked } from './views';
+import { el } from '../panels/panel';
+import { thingOf } from '../kinds/record';
+import { node as n, page, part, textOf, type Tree } from '../engine/tree';
+import { check, type Checked } from '../kinds/views';
 
 const reads = { tree: (t: string) => JSON.parse(engine.tree(t)) as Tree, add: (name: string, t: string) => void addView(name, t, false), fits: (v: string) => engine.fits(v) };
 export const checkText = (text: string): Checked => check(text, reads);

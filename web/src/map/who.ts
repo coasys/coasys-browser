@@ -2,8 +2,8 @@
  * Who is where on a map: a face at the thing each person looks at, fanned so they do not cover one another,
  * and a name that stops at the edge of a phone. Nothing here knows a kind. The trees come from the port.
  */
-import { hueOf } from './names';
-import { part, type Tree } from './tree';
+import { hueOf } from '../kinds/names';
+import { part, type Tree } from '../engine/tree';
 
 /** How wide a face is, and how many stand on one thing before the rest are a count. */
 export const FACE = 22;

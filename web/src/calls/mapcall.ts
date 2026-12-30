@@ -9,7 +9,7 @@ import type { Calls } from './call';
 import type { Box, Near, Seat, Size, Solid } from './seats';
 import { boxAt, edgeAt, freeAt, nearOf, seatFor, sizeOf, standAt, together } from './seats';
 import { we, type Shown } from './tiles';
-import { ease } from './who';
+import { ease } from '../map/who';
 
 /** What the map says of itself. */
 export interface Ground {

@@ -5,7 +5,7 @@
  */
 import { solveTiling } from '@we/design-utils';
 import { solveStrip } from '@we-src/strip';
-import { hueOf, plainly } from './names';
+import { hueOf, plainly } from '../kinds/names';
 import type { Says } from './call';
 
 export interface Tile { id: string; did: string; name: string; picture?: string; stream?: MediaStream; says?: Says; own?: boolean; /** Why there is no sound and no picture yet. */ waiting?: string }

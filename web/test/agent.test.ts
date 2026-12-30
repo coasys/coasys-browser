@@ -8,7 +8,7 @@ import { gone, only, type Plan } from '../src/agent/pieces';
 import { draftIn } from '../src/agent/sketch';
 import { rightsFor, sessions, turnOf } from '../src/node/sessions';
 import type { Caller } from '../src/node/caller';
-import { node as n, type Tree } from '../src/tree';
+import { node as n, type Tree } from '../src/engine/tree';
 
 const hole = (path: string): Tree => ['VALUE', path, true, []];
 const kinds: Fields = new Map([['Plant', new Set(['name', 'photo', 'waterNext'])]]);

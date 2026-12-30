@@ -2,12 +2,12 @@
  * “Change how it looks” for a place that is there: from its page, and by a press on its name. Only for who may write in
  * it: the place says so by offering the action `look`.
  */
-import type { Change } from './ad4m/dress';
-import { offered } from './can';
-import { change } from './dna-page';
-import { open } from './engine';
+import type { Change } from '../ad4m/dress';
+import { offered } from '../engine/can';
+import { change } from '../dna/dna-page';
+import { open } from '../engine/engine';
 import { lookForm, type Now } from './looking';
-import { part, textOf } from './tree';
+import { part, textOf } from '../engine/tree';
 
 export const mayLook = (source: string): boolean => { const g = open(source, ''); return Boolean(g && offered(g).some((a) => a.name === 'look')); };
 /** How the place is now, out of its own tree. */

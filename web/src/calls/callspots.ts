@@ -2,8 +2,8 @@
  * Which calls of a place stand on its map, and where: numbers only. Many calls must not bury the map, so a few stand there and the others
  * wait in one closed pile. Nothing of the map moves for them, and none of them lies on a thing of it: they take what is free beside the tree.
  */
-import type { Field } from './arrange';
-import type { Chart } from './map';
+import type { Field } from '../map/arrange';
+import type { Chart } from '../map/map';
 
 /** A call as the map needs it. `until`: nothing while it runs, or when nobody knows. `out`: how many things came out of it. */
 export interface Rung { id: string; since: string; live: boolean; out: number }

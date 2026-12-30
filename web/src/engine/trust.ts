@@ -8,10 +8,10 @@
  * In the sentence every text that comes from a record or a place is marked: somebody wrote it, and not the browser. The
  * address stands beside each name, because names can be the same.
  */
-import { APP } from './brand';
+import { APP } from '../app/brand';
 import { asAct, offered, type Offered, type Went } from './can';
-import { factsIn, ofBundle, treeIn, typeName, VIEWS } from './dna';
-import { clip, flowWords, plainly, shown, titleOf, words } from './names';
+import { factsIn, ofBundle, treeIn, typeName, VIEWS } from '../dna/dna';
+import { clip, flowWords, plainly, shown, titleOf, words } from '../kinds/names';
 import { node as n, part, textOf, type Tree } from './tree';
 
 export interface Said {

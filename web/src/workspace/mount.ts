@@ -1,14 +1,14 @@
 /** What is drawn in a circle that shows a view: the view over its source, with what the host lends it. */
-import { display } from './display';
-import { addView, engine, mountView, open, page, textOf, watch } from './engine';
+import { display } from '../appearance/display';
+import { addView, engine, mountView, open, page, textOf, watch } from '../engine/engine';
 import { coded, type Levels, PAGE, split } from './levels';
-import { clip, whoIs } from './names';
+import { clip, whoIs } from '../kinds/names';
 import type { Content } from './plane';
-import { recordOf, thingOf } from './record';
+import { recordOf, thingOf } from '../kinds/record';
 import { HELD, PRESENCE, SOURCES, START } from './scenario';
-import type { SheetHost } from './sheet';
-import { takeOff, wear } from './theme';
-import { file } from './trees';
+import type { SheetHost } from '../panels/sheet';
+import { takeOff, wear } from '../appearance/theme';
+import { file } from '../engine/trees';
 
 /**
  * What a ported template is lent. For the test data that is a tree of its own. In a space it is who is looking and

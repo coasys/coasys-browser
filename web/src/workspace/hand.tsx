@@ -3,8 +3,8 @@ import { Column, Grid, Row } from '@we/components/solid';
 import { createSignal, For, onCleanup } from 'solid-js';
 import { render } from 'solid-js/web';
 
-import { Forest, type GraphLink, type GraphRecord } from './graph';
-import { ring } from './pack';
+import { Forest, type GraphLink, type GraphRecord } from '../map/graph';
+import { ring } from '../map/pack';
 import type { Content, World } from './plane';
 
 /** A page of real We components: 48 cards, each with an avatar, badges, buttons and text. */

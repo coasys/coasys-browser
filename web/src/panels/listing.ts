@@ -5,20 +5,20 @@
  *
  * What comes from others while somebody looks goes where it belongs, and the row under the pointer stays where it is.
  */
-import type { Ask, Rim } from './hands';
-import { icon } from './icon';
-import { coded, EXAMPLES, type Levels, split } from './levels';
-import { SIGNS, sigil } from './home';
-import { faceOf } from './takes';
-import { lamp } from './lamp';
-import { tintOf } from './look';
-import { titleOf } from './names';
-import { SELF } from './shapes';
+import type { Ask, Rim } from '../workspace/hands';
+import { icon } from '../appearance/icon';
+import { coded, EXAMPLES, type Levels, split } from '../workspace/levels';
+import { SIGNS, sigil } from '../home/home';
+import { faceOf } from '../kinds/takes';
+import { lamp } from '../map/lamp';
+import { tintOf } from '../appearance/look';
+import { titleOf } from '../kinds/names';
+import { SELF } from '../kinds/shapes';
 import { el } from './panel';
-import type { Content } from './plane';
-import { choiceOf } from './stand';
+import type { Content } from '../workspace/plane';
+import { choiceOf } from '../kinds/stand';
 import { type Board, type Column, isOn, type Line, nameField, NONE, type Section, said, stateOf, treeRel } from './things';
-import { textOf, type Tree } from './tree';
+import { textOf, type Tree } from '../engine/tree';
 
 export interface ListHost {
   world: Levels;

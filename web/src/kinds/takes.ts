@@ -3,7 +3,7 @@
  * person is written; of one that holds words, the name, as We writes it, and it is read back the way We finds who was named.
  */
 import type { Description, Field } from './describe';
-import { el } from './panel';
+import { el } from '../panels/panel';
 
 export interface Member { did: string; name: string; hue: number; picture?: string }
 /** `did`: the person, when the name is of one here. */

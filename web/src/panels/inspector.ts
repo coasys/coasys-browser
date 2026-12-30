@@ -4,14 +4,14 @@
  * connections, what it belongs to, who made it and when, what can be done. A part with nothing in it is left out. It lies over the
  * canvas: nothing there moves for it.
  */
-import { botMark } from './botof';
-import type { Connections, Tie } from './connect';
-import type { Ask } from './hands';
-import { icon } from './icon';
-import { coded, type Levels, split } from './levels';
-import { tintOf } from './look';
+import { botMark } from '../kinds/botof';
+import type { Connections, Tie } from '../map/connect';
+import type { Ask } from '../workspace/hands';
+import { icon } from '../appearance/icon';
+import { coded, type Levels, split } from '../workspace/levels';
+import { tintOf } from '../appearance/look';
 import { el, rows } from './panel';
-import { offered, type Offered } from './can';
+import { offered, type Offered } from '../engine/can';
 
 export interface InspectorHost {
   world: Levels & { connections: Connections };

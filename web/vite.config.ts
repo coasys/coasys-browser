@@ -3,7 +3,7 @@ import path from 'node:path';
 import { defineConfig } from 'vite';
 import solid from 'vite-plugin-solid';
 import { releaseUniverse, universe as universeRow } from '../desktop/electron/universes.js';
-import { APP } from './src/brand';
+import { APP } from './src/app/brand';
 
 /**
  * The universe of this build (`COASYS_UNIVERSE`), from the one table. Set, it must be a release universe, and its page address is

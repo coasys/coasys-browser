@@ -42,54 +42,80 @@ function families(list: Description[]): Description[][] {
 }
 const LIBRARIES: [prefix: string, list: Description[]][] = [['we', we], ['coasys', coasys]];
 
-function views({ books }: Quoted, from: string): string {
-  return `# Writing a view for the Coasys Browser
+/** The least a view has. The whole ones are pages of their own. */
+const SHORT = `VIEW
+  FORMAT 1
+  NAME "Books"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR Book
+  BODY
+    we:Column
+      PROP ( NAME gap, VALUE "300" )
+      ASK ( NAME books, OF ( VALUE Book ) )
+      EACH
+        ITEMS <local/books>
+        AS book
+        we:Card ( KEY <book/id>, we:text ( TEXT <book/title> ) )`;
 
-A view says how things of one class are drawn in the Coasys Browser. It is a tree, written as text. It has no code: it names components, loops, conditions, expressions, what it asks for, and what a press sends. It is a record in the space it is for, so everybody in that space gets it.
+/** An agent of a node with a small model gets the first 4,096 bytes of an answer and no more: what nobody may miss stands here, and the rest on the pages it names. */
+const views = (from: string): string => `# Writing a view for the Coasys Browser
+
+A view says how things of one class are drawn in the Coasys Browser. It is a tree, written as text, with no code in it. It is a record in the space it is for.
+
+Write it as a draft ("draft": true) unless your person told you to put it in: a draft is drawn for nobody until a person takes it, any other view at once for everybody in the space. How: ${see('views/put')}. Read that before you write one.
+
+Pages, each asked for in the same way:
+- views/put: how a view is put into a space, changed and taken away
+- views/cards, views/rows: whole examples
+- views/words: every word and function
+- components: what it can be made of
 
 ## The form
 
-Children stand below their node, indented by two spaces, or in ( … ) on its line with commas between them. FORMAT is 1. FOR is the class it shows, by its name in describe_perspective. USES gives a library a prefix.
+${code(SHORT)}
 
-${code(books)}
+Children stand below their node, indented by two spaces, or in ( … ) on its line with commas between them. FORMAT is 1. FOR is the class, by its name in describe_perspective. USES gives a library a prefix.
 
 ${FORM.map((l) => `- ${l}`).join('\n')}
 
-More: ${see('views/examples')} (rows, a form, a switch, a small card), ${see('views/words')} (every word and function), ${see('components')} (what it can be made of).
-
 ## The rules
 
-- Only the components in ${see('components')}, and only the properties described there. There is no script, no CSS file and no other HTML.
-- Only classes and properties the space has. The browser draws a wrong name as nothing, and says no word about it: read describe_perspective first.
-- At most ${MOST.text.toLocaleString('en-GB')} letters and ${MOST.nodes.toLocaleString('en-GB')} nodes. Not FOR ${PLACES.filter((p) => p !== '*').join(', ')} or *: these are the browser's own.
+- Only described components and properties. No script, no CSS file.
+- Only classes and properties the space has: a wrong name is drawn as nothing, without a word.
 - Pictures come from https addresses.
 
-## Putting it into a space
+${from}`;
 
-1. describe_perspective. If there is no class View with the class_uri ${VIEW}, register it: add_model(class_name="View", shacl_json=…) with the JSON of ${see('views/class')}, as it is.
-2. instance_create(class_name="View", properties={"name": "Books on a shelf", "whatFor": "one sentence", "key": "books-on-a-shelf", "version": 1, "draft": true, "madeWith": "your model", "body": "<the whole text>"}). No parent.
-3. To change it, never update the record. Create another one with the same key, the next version and the whole new text. instance_query(class_name="View") shows what is there; of one key the highest version counts. To take it away, create the next version with "gone": true and no body.
+const put = (): string => `# Putting a view into a space
+
+<space> is the perspective_id, from list_perspectives.
+
+1. describe_perspective(perspective_id="<space>"). If it has no class View with the class_uri ${VIEW}, register it: add_model(perspective_id="<space>", class_name="View", shacl_json="<JSON>"). shacl_json is a string: the JSON of ${see('views/class')} as text, unchanged.
+2. instance_create(perspective_id="<space>", class_name="View", properties={"name": "Books on a shelf", "whatFor": "one sentence", "key": "books-on-a-shelf", "version": 1, "draft": true, "madeWith": "your model", "body": "<the whole text>"}). properties is an object, and there is no parent.
 
 With "draft": true it is a proposal: nobody sees it drawn until a person looks at it on the DNA page of the space and puts it in. Without draft it is drawn for everybody in the space at once. So write a draft, unless the person you work for told you to put it in.
 
-The node does not check the text. A view that can not be read is left out, and only the page of the space says why. Read yours once more against the form before you write it.
+To change a view, never update the record. Create another one with the same key, the next version and the whole new text. instance_query(perspective_id="<space>", class_name="View") shows what is there; of one key the highest version counts. To take it away, create the next version with "gone": true and no body.
+
+The node does not check the text. A view that can not be read is left out, and only the page of the space says why. Read yours once more against the form before you write it. At most ${MOST.text.toLocaleString('en-GB')} letters and ${MOST.nodes.toLocaleString('en-GB')} nodes. Not FOR ${PLACES.filter((p) => p !== '*').join(', ')} or *: these are the browser's own.
 
 ## How the browser treats it
 
-A view from a space is never trusted. The browser checks it, and leaves out what it may not have. It sends nothing by itself: when somebody presses a button, the browser asks that person in its own words first. A view of the person's own comes before the space's, and that before the browser's.
+A view from a space is never trusted. The browser checks it, and leaves out what it may not have. It sends nothing by itself: when somebody presses a button, the browser asks that person in its own words first. A view of the person's own comes before the space's, and that before the browser's.`;
 
-${from}`;
-}
+const cards = ({ books, card }: Quoted): string => `# Examples of views: cards
 
-const examples = ({ loans, card }: Quoted): string => `# Examples of views
+All things of a class as cards in a grid, with a button:
 
-Rows, a form and a switch:
-
-${code(loans)}
+${code(books)}
 
 A small card for one thing. A FRAGMENT has SIZE small (a card on a level) or large (one is in the thing), and is put into a space like a VIEW. The thing is it: <it/title> is its name, <it/at> its address, <it/state> where it is in its flow, and <it/fields/…> its fields, all as text:
 
 ${code(card.replace(/^#.*\n/gm, ''))}`;
+
+const rows = ({ loans }: Quoted): string => `# Example of a view: rows, a form and a switch
+
+${code(loans)}`;
 
 const words = ({ grammar, functions }: Quoted): string => `# The words of a view
 
@@ -105,19 +131,41 @@ Those over a list take it first: count(local.books). filter, map, find, exists a
 
 const shapeOfView = (): string => `# The class View
 
-What add_model takes as shacl_json, with class_name "View". Use it as it is: the browser finds views by these addresses. A space that has a view has it already. Do not register it there again: a class is written whole, and a newer browser may have given it more properties.
+What add_model takes as shacl_json, a string with this JSON in it, with class_name "View". Use it as it is: the browser finds views by these addresses. A space that has a view has it already. Do not register it there again: a class is written whole, and a newer browser may have given it more properties.
 
 ${code(JSON.stringify(VIEW_SHAPE))}`;
 
+/** The parts of WE in groups, each from the part named here to the next: that is how `we.list.ts` has them in order, and a new part is in one by itself. */
+const GROUPS: [first: string, topic: string, about: string][] = [
+  ['text', 'components/show', 'to show: words, pictures, sound and film'], ['button', 'components/controls', 'to press, to write in, to choose'],
+  ['menu', 'components/lists', 'lists, tables, trees, and what one can carry'], ['Column', 'components/boxes', 'what holds others'], ['AvatarStack', 'components/larger', 'larger ones, that do a whole job'],
+];
+const open = (list: Description[]): Description[][] => families(list).filter(([d]) => !d!.trusted);
+const inside = (more: Description[]): string => (more.length ? ` (with ${more.map((x) => x.name).join(', ')})` : '');
+const line = (prefix: string, [d, ...more]: Description[]): string => `- ${prefix}:${d!.name}${inside(more)}: ${d!.about}`;
+const groups = GROUPS.map(([first, topic, about], i) => {
+  const at = (name?: string): number => (name ? we.findIndex((d) => d.name === name) : we.length);
+  return { topic, about, parts: open(we.slice(at(first), at(GROUPS[i + 1]?.[0]))) };
+});
+const groupPage = ({ about, parts }: (typeof groups)[number]): string => `# Components: ${about}
+
+With USES ( PREFIX we, ADDRESS builtin:we ). Each has a page: ${see('components/we:button')}.
+
+${parts.map((f) => line('we', f)).join('\n')}`;
+
 function index(from: string): string {
-  const open = (list: Description[]) => families(list).filter(([d]) => !d!.trusted);
-  const lines = LIBRARIES.map(([prefix, list]) => `With USES ( PREFIX ${prefix}, ADDRESS builtin:${prefix} ):\n${open(list).map(([d, ...more]) => `- ${prefix}:${d!.name}${more.length ? ` (with ${more.map((x) => x.name).join(', ')})` : ''}: ${d!.about}`).join('\n')}`);
   const shut = LIBRARIES.flatMap(([prefix, list]) => list.filter((d) => d.trusted).map((d) => `${prefix}:${d.name}`));
   return `# Components of a view
 
-Look one up before you use it, by its name: ${see('components/we:button')}. Place and look, which nearly all take: ${see('components/look')}. A property is PROP ( NAME variant, VALUE "soft" ), an event ON ( EVENT change, DO ( … ) ) with what it says in <event>: <event/detail> of a small part like we:input, <event> itself of one with a big first letter like we:Select, and a child goes into a slot with SLOT start. A property that is not described is left out.
+Look one up before you use it, by its name: ${see('components/we:button')}. What each is, in a sentence, is on the page of its group: ${see('components/show')}. Place and look, which nearly all take: ${see('components/look')}.
 
-${lines.join('\n\n')}
+A property is PROP ( NAME variant, VALUE "soft" ), an event ON ( EVENT change, DO ( … ) ) with what it says in <event>: <event/detail> of a small part like we:input, <event> itself of one with a big first letter like we:Select. A child goes into a slot with SLOT start. A property that is not described is left out.
+
+With USES ( PREFIX we, ADDRESS builtin:we ), each written like we:text:
+${groups.map(({ topic, about, parts }) => `- ${topic} (${about}): ${parts.map(([d, ...more]) => d!.name + inside(more)).join(', ')}`).join('\n')}
+
+With USES ( PREFIX coasys, ADDRESS builtin:coasys ):
+${open(coasys).map((f) => line('coasys', f)).join('\n')}
 
 With USES ( PREFIX html, ADDRESS builtin:html ), plain and without a look (${see('components/html')}): ${html.list().map((d) => d.name).join(', ')}.
 
@@ -156,8 +204,8 @@ ${code('html:a ( PROP ( NAME href, VALUE "https://example.org" ), TEXT "A page" 
 export function documents(quoted: Quoted, commit: string): [topics: string[], text: string][] {
   const from = `(From coasys-browser ${commit.slice(0, 9)}. A browser of another version can have a few parts more or less; for one it does not have it draws a sentence.)`;
   return [
-    [['views'], views(quoted, from)], [['views/examples'], examples(quoted)], [['views/words'], words(quoted)], [['views/class'], shapeOfView()],
-    [['components'], index(from)], [['components/look'], look()], [['components/html'], htmlPage()],
+    [['views'], views(from)], [['views/put'], put()], [['views/cards'], cards(quoted)], [['views/rows'], rows(quoted)], [['views/words'], words(quoted)], [['views/class'], shapeOfView()],
+    [['components'], index(from)], ...groups.map((g): [string[], string] => [[g.topic], groupPage(g)]), [['components/look'], look()], [['components/html'], htmlPage()],
     ...LIBRARIES.flatMap(([prefix, list]) => families(list).map((family): [string[], string] => [family.map((d) => `components/${prefix}:${d.name}`), family.map((d) => partPage(prefix, d)).join('\n\n')])),
   ];
 }

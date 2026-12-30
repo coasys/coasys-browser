@@ -11,7 +11,7 @@
 import { botMark, botWords } from '../kinds/botof';
 import { words } from '../kinds/names';
 import { icon } from '../appearance/icon';
-import { split, type Door, type Drawing, type Levels } from '../workspace/levels';
+import { split, type Drawing, type Levels } from '../workspace/levels';
 import { tintOf } from '../appearance/look';
 import { BANDS, DONE, flowSaid, HELD, NONE, NOT, ROOM, WAY, YES } from './map';
 import type { Ground } from '../calls/mapcall';
@@ -28,6 +28,7 @@ import { MapSide } from './mapside';
 import { Tilt } from './tilt'; // SEAM(map-m1)
 import { branch, elbow } from './byhand';
 import { Curves } from './curves';
+import { Doors } from './doors';
 import { InHand, type Held } from './inhand';
 export type { Held };
 import { BOX } from './treeplace';
@@ -53,8 +54,6 @@ const round = (m: Drawing): number[] => [...ROUND, ...m.marks.keys()].filter((b,
 /** The bar, and what may lie under it at the upper edge. */
 const TOP = 64;
 const HEAD = '.viewswitch, .sift, .whohere, .map-side, .hello, .saybar, .since, .horizon b, .call[data-size=small]';
-/** So many ways out are named at the edge. */
-const DOORS = 6;
 /** Where no more than so many are in the window each has its name, as far as there is room. */
 const ALL = 64;
 /** So wide, in pixels, is a field of what is looked up by its place. */
@@ -95,7 +94,21 @@ export class MapView {
   private key_ = el('div', 'map-legend');
   /** Where the legend and the tilt stand. */
   readonly column: MapSide;
-  private doors = el('div', 'map-doors');
+  /** The ways out of a thing one is in: the buttons, and where they stand. */
+  private doors = new Doors({
+    soon: () => this.soon(),
+    whole: () => this.places.whole(this.plane.current),
+    current: () => this.plane.current,
+    currentPath: () => this.plane.currentPath,
+    towards: () => this.world.towards(this.plane.current),
+    label: (id) => this.world.label(id),
+    out: () => void this.plane.out(),
+    insideOf: () => this.level?.map.inside?.of,
+    go: (path) => this.plane.go(path),
+    leaves: () => this.leaves(),
+    choose: (id) => this.choose(id),
+    show: (id) => this.show(id),
+  });
   /** The flow whose own words are said, by its number; and which things a word is pointed at for. */
   private words_?: number;
   /** The same flow, as it is found again when the map is another one. */
@@ -108,7 +121,6 @@ export class MapView {
   /** How much of that the tools take. */
   private aside = 0;
   private legendOf = '';
-  private doorsOf = '';
   /** How long the last pictures took to draw, for who measures it. */
   readonly took: number[] = [];
   /** And which names stand on the canvas, and where, by the thing they are of. */
@@ -128,7 +140,7 @@ export class MapView {
     this.canvas.className = 'map';
     this.canvas.setAttribute('aria-hidden', 'true');
     host.prepend(this.canvas);
-    host.append(this.near, this.faces, this.doors, this.strip.el, this.tip, this.told);
+    host.append(this.near, this.faces, this.doors.el, this.strip.el, this.tip, this.told);
     // SEAM(map-m1): the tilt of the ground, kept while the map is open.
     this.column = new MapSide(host, () => this.soon());
     this.column.body.append(this.key_);
@@ -137,7 +149,7 @@ export class MapView {
     // SEAM(map-m3): a view sits at the place of a thing. The one of the place one is in is at the upper edge.
     this.places = new PlaceViews(host, (id, view) => (view === undefined ? undefined : this.offers(id).find((o) => o.view === view)) ?? offerAt(this.world as unknown as Asks, id), (offer, el, broke) => this.mountAt(offer, el, broke), () => this.soon());
     plane.holds = () => this.places.open;
-    this.key_.hidden = this.doors.hidden = true;
+    this.key_.hidden = this.doors.el.hidden = true;
     this.told.setAttribute('role', 'status');
     this.near.setAttribute('role', 'group');
     this.near.tabIndex = 0;
@@ -407,7 +419,7 @@ export class MapView {
         const over = [...self.covers, ...[...document.querySelectorAll('.viewswitch, .map-side, .map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .my-corner, .since, .call-node, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden]), .map-takes > .taker')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
         return [
           ...over.map((q) => box(q, 8)),
-          ...(self.doors.hidden ? [] : self.boxes).map((q) => box(q, 4)),
+          ...(self.doors.el.hidden ? [] : self.doors.rects()).map((q) => box(q, 4)),
           ...self.named.map((q): Solid => ({ box: q, heavy: 4 })),
           ...(self.near.hidden ? [] : [...self.cards.values()]).map((e) => { const q = e.getBoundingClientRect(); return box(new DOMRect(q.x - host.x, q.y - host.y, q.width, q.height), 3.5); }),
           ...(m ? Array.from({ length: m.things.length }, (_, i) => i).filter((i) => self.sr[i]! > 5 && self.sr[i]! < 160 && self.al[i]! > 0.3 && self.sx[i]! > -50 && self.sx[i]! < self.w + 50 && self.sy[i]! > 0 && self.sy[i]! < self.h).slice(0, 200).map((i): Solid => { const r = Math.min(self.sr[i]!, m.below[i] ? 160 : 34); return { box: [self.sx[i]! - r, self.sy[i]! - r, self.sx[i]! + r, self.sy[i]! + r], heavy: 1.2 }; }) : []),
@@ -670,7 +682,7 @@ export class MapView {
       ctx.strokeStyle = colour; ctx.lineWidth = wide; ctx.stroke();
     }
     this.legend(m, here && !this.plane.moving);
-    this.ways(m, title, here && !this.plane.moving && ke === 0, c);
+    this.doors.paint(m, title, here && !this.plane.moving && ke === 0, c, { ctx, sx, sy, sr, al, w: this.w, h: this.h, covers: this.covers });
     this.pieces(m, title, rest ? chosen : undefined, rest && whole === 1);
     this.whoTakes(m, title);
     this.names(m, middle, c, into, ke);
@@ -895,7 +907,7 @@ export class MapView {
     const small = Math.min(1, zoom);
     const [cx, cy] = [mix(mix(x, this.ex[i]!, k), this.w / 2, ke), mix(mix(y, this.ey[i]!, k), this.h / 2 + 26, ke)];
     const [rx, ry] = [mix(mix(tight, reach, k), (this.w / 2 - 26) * small, ke), mix(mix(tight, reach, k), (this.h / 2 - 56) * small, ke)];
-    if (run) return this.flow(cx, cy, rx, ry, run, m.inside && ke === 1 ? this.wayUp : to, a * near * (1 - 0.35 * k * (1 - ke)), c);
+    if (run) return this.flow(cx, cy, rx, ry, run, m.inside && ke === 1 ? this.doors.up : to, a * near * (1 - 0.35 * k * (1 - ke)), c);
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU);
     ctx.strokeStyle = c.line;
@@ -903,8 +915,6 @@ export class MapView {
     ctx.globalAlpha = a * near * mix(0.4, 0.75, ke);
     ctx.stroke();
   }
-  /** In which direction the one is that one came from. */
-  private wayUp = -Math.PI / 2;
   /**
    * A flow as a ring: a dot for each step, what is behind is a whole line and what is ahead a dashed one, with a gate before the last.
    * Who has agreed stands at the gate. It is open to the side of what it hangs on.
@@ -1058,7 +1068,7 @@ export class MapView {
     const { ctx, sx, sy, sr, ex, ey, er, al } = this;
     this.said.clear();
     // Not under what lies over the canvas, nor under a way out.
-    const taken = [...this.covers, ...(this.doors.hidden || this.plane.moving ? [] : this.boxes)].map((q): [number, number, number, number] => [q.x, q.y, q.right, q.bottom]).concat(this.lies, this.curves.wordBoxes());
+    const taken = [...this.covers, ...(this.doors.el.hidden || this.plane.moving ? [] : this.doors.rects())].map((q): [number, number, number, number] => [q.x, q.y, q.right, q.bottom]).concat(this.lies, this.curves.wordBoxes());
     for (let i = 0; i < m.things.length; i++) { const f = this.faceAt(m, i); if (f) taken.push([f[0] - f[2] / 2, f[1] - f[2] / 2, f[0] + f[2] / 2, f[1] + f[2] / 2]); }
     const [size, line] = [12, 14.5];
     const one = m.middle ? -1 : m.tops[0]!;
@@ -1257,88 +1267,13 @@ export class MapView {
     this.column.look(rows[0]!.textContent!, [...this.key_.querySelectorAll<HTMLElement>('.row > i')].map((i) => i.style.background), m.missing.join(' '));
   }
 
-  // ---- the ways out of a thing one is in ----
-
-  private ways(m: Drawing, title: number, on: boolean, c: Colours): void {
-    // Over a view that is open they would be in the way of who reads or writes there.
-    this.doors.hidden = !on || title < 0 || this.places.whole(this.plane.current);
-    if (this.doors.hidden) return;
-    const up = this.plane.currentPath.at(-2)!;
-    const doors = m.inside!.doors;
-    const place = (a: number): [number, number] => [this.w / 2 + (this.w / 2 - 26) * Math.cos(a), this.h / 2 + 26 + (this.h / 2 - 56) * Math.sin(a)];
-    const now = JSON.stringify([this.plane.current, this.w, this.h, this.covers.map((q) => Math.round(q.x + q.width)), doors.length]);
-    if (now !== this.doorsOf) {
-      this.doorsOf = now;
-      // The way up first: where what it hangs on is, seen from the whole. The others keep clear of it, and of each other.
-      const want: { angle: number; door?: Door }[] = [{ angle: this.world.towards(this.plane.current) ?? -Math.PI / 2 }, ...doors.slice(0, DOORS).map((door) => ({ angle: door.angle, door }))];
-      const set: { angle: number; door?: Door; box: DOMRect; e: HTMLElement }[] = [];
-      this.doors.replaceChildren();
-      for (const { angle, door } of want) {
-        const e = el('button', door ? 'way' : 'way up');
-        e.type = 'button';
-        const text = door ? (door.from ? `${door.name} · ${door.word}` : `${door.word} · ${door.name}`) : `out to ${this.world.label(up).name}`;
-        e.append(el('span', '', text));
-        e.title = text;
-        e.onclick = () => (door ? void this.leave(door.id) : void this.plane.out());
-        this.doors.append(e);
-        const [w, h] = [e.offsetWidth, e.offsetHeight];
-        let found: { angle: number; box: DOMRect } | undefined;
-        // Clear of every orb too, where there is such a place.
-        const orbs = Array.from(m.below.keys()).filter((i) => m.below[i]! > 0 || this.sr[i]! > 9);
-        for (let k = 0; k < 160 && !found; k++) {
-          const a = angle + (k % 2 ? 1 : -1) * Math.ceil((k % 80) / 2) * 0.08;
-          const [x, y] = place(a);
-          const box = new DOMRect(clamp(x - Math.cos(a) * (w / 2 + 14) - w / 2, 10, this.w - w - 10), clamp(y - Math.sin(a) * (h / 2 + 10) - h / 2, 70, this.h - h - 12), w, h);
-          const hits = (q: DOMRect, g: number) => box.x < q.right + g && box.right > q.x - g && box.y < q.bottom + g && box.bottom > q.y - g;
-          if (!this.covers.some((q) => hits(q, 6)) && !set.some((s) => hits(s.box, 6)) && (k >= 80 || !orbs.some((i) => hits(new DOMRect(this.sx[i]! - this.sr[i]!, this.sy[i]! - this.sr[i]!, this.sr[i]! * 2, this.sr[i]! * 2), 4)))) found = { angle: a, box };
-        }
-        if (!found) { e.remove(); continue; }
-        e.style.transform = `translate(${found.box.x}px, ${found.box.y}px)`;
-        set.push({ ...found, door, e });
-      }
-      this.wayUp = set.find((s) => !s.door)?.angle ?? -Math.PI / 2;
-      this.boxes = set.map((s) => s.box);
-      this.leading = set.map(({ angle, door }) => ({ angle, by: door?.by ?? [], up: !door }));
-      const more = doors.length - set.filter((s) => s.door).length;
-      if (more > 0) { const e = el('p', 'more', `and ${more} more way${more > 1 ? 's' : ''} out: choose a thing to see where it leads`); this.doors.append(e); }
-      this.soon();
-    }
-    const { ctx } = this;
-    for (const { angle, by, up } of this.leading) {
-      const [x, y] = place(angle);
-      ctx.strokeStyle = up ? c.line : c.flow;
-      ctx.lineWidth = 1.1;
-      ctx.globalAlpha = 0.4;
-      for (const i of by.slice(0, 12)) if (this.al[i]! > 0.3) { ctx.beginPath(); ctx.moveTo(this.sx[i]!, this.sy[i]!); ctx.quadraticCurveTo((this.sx[i]! + x) / 2 + (this.w / 2 - x) * 0.08, (this.sy[i]! + y) / 2 + (this.h / 2 - y) * 0.08, x, y); ctx.stroke(); }
-      ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.arc(x, y, 6, 0, TAU);
-      ctx.fillStyle = c.ground;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-  }
-  private boxes: DOMRect[] = [];
-  private leading: { angle: number; by: number[]; up: boolean }[] = [];
-  /** Out of here, and to a thing that is somewhere else on the whole map. */
-  private async leave(id: string): Promise<void> {
-    const of = this.level?.map.inside?.of;
-    const path = this.plane.currentPath;
-    if (!of) return;
-    await this.plane.go(path.slice(0, path.indexOf(of) + 1));
-    this.leaves();
-    this.choose(id);
-    this.show(id);
-  }
-
   // ---- those one is near to ----
 
   private clear(): void {
     for (const e of this.cards.values()) e.remove();
     this.cards.clear();
     this.column.hide();
-    this.near.hidden = this.tip.hidden = this.doors.hidden = this.strip.el.hidden = this.faces.hidden = true;
+    this.near.hidden = this.tip.hidden = this.doors.el.hidden = this.strip.el.hidden = this.faces.hidden = true;
     this.tilt.hide(); // SEAM(map-m1)
   }
   /** Where a card can stand so that nothing lies over it: beside what does, when that is near. */

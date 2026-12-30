@@ -1,4 +1,6 @@
 /** What the plane shows: the levels, over the engine's sources, with the test scenario at the start and views mounted in them. */
+import { componentsView } from '../components/page';
+import { libraries } from '../components/registry';
 import { addPort, addView, answerTo, engine, pokeAll, open, send, start, trust, watch, watchKey } from '../engine/engine';
 import { Connections } from '../map/connect';
 import { clip, plainly, titleOf } from '../kinds/names';
@@ -20,7 +22,7 @@ import { Views } from '../kinds/views';
 
 export type { Mode } from './levels';
 
-const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar', 'chat', 'call', 'callbar'];
+const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'components', 'canvas', 'raw', 'record', 'bar', 'chat', 'call', 'callbar'];
 /** Views for one kind of thing, as a card. Which kind and which size stands in each. */
 const FRAGMENTS = names('fragments/');
 /** Views a node could bring for things of its own. */
@@ -67,7 +69,8 @@ export class Shown extends Levels implements World {
     for (const s of HELD) addPort(s, new MemorySpace(JSON.parse(engine.tree(file(`data/${s}`))) as Tree, () => pokeAll(s)));
     for (const s of SOURCES.filter((s) => !HELD.includes(s))) nodes += engine.addSource(s, file(`data/${s}`));
     for (const v of VIEWS) {
-      nodes += addView(v, file(v), true);
+      // This one is made of what there is, and not written.
+      nodes += addView(v, v === 'components' ? componentsView(libraries()) : file(v), true);
       for (const f of engine.fits(v)) if (!['*', 'NEIGHBOURHOOD', 'BAR', 'CALL_WINDOW', 'DESCRIPTION'].includes(f)) fits.set(f, v);
     }
     addPort(EXAMPLE, new MemorySpace(JSON.parse(engine.tree(file(`data/${EXAMPLE}`))) as Tree, () => pokeAll(EXAMPLE)));

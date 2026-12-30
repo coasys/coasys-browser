@@ -5,7 +5,8 @@
  *   node scripts/copy-check.mjs      exit 1 with file:line, the phrase and the right word
  *
  * It reads string and template literals that read as a sentence (two or more words, begins with a capital or a digit) in
- * `web/src`, `desktop/identity`, `desktop/electron` and the double-quoted strings of `trees`. Comments, imports, tests, urls, class
+ * `web/src`, `desktop/identity`, `desktop/electron`, the double-quoted strings of `trees`, and the text and visible attributes (title,
+ * alt, placeholder, aria-label) of the HTML files there. Comments, imports, tests, urls, class
  * names and code do not read as a sentence and are not read. A string that must keep a phrase carries `ui-copy-ignore` in a
  * comment on its line or the line before. Code names (`Identity`, `identityPage`) stay as they are: only prose is read.
  * The AD4M node page (`web/src/node/description.json`) is out of scope: it is AD4M's own wording.
@@ -116,6 +117,22 @@ export function scanTree(file, source) {
   return out;
 }
 
+/** Findings of one HTML file: the text between its tags (the title too) and the attributes a person sees. Scripts, styles and comments are not read. */
+export function scanHtml(file, source) {
+  const ignored = ignoredLines(source);
+  const out = [];
+  const blank = (m) => m.replace(/[^\n]/g, ' ');
+  const text = source.replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1>/gi, blank);
+  const seen = (value, at) => {
+    const line = text.slice(0, at).split('\n').length;
+    if (ignored.has(line) || !reads(value.trim())) return;
+    for (const { phrase, rule } of check(file, value)) out.push({ file, line, message: message(file, line, phrase, rule) });
+  };
+  for (const m of text.matchAll(/>([^<]+)</g)) seen(m[1], m.index + 1 + m[1].search(/\S|$/));
+  for (const m of text.matchAll(/\b(?:title|alt|placeholder|aria-label)="([^"]*)"/gi)) seen(m[1], m.index);
+  return out;
+}
+
 const SCOPE = /^(?:web\/src\/|desktop\/identity\/|desktop\/electron\/|trees\/)/;
 
 /** Findings in the repository at `dir`: the tracked and the new files in scope. */
@@ -128,6 +145,7 @@ export function scanRepo(dir) {
     try { source = readFileSync(`${dir}/${file}`, 'utf8'); } catch { continue; }
     if (/\.(?:tsx?|mts|js|cjs|mjs)$/.test(file)) out.push(...scanSource(file, source));
     else if (file.endsWith('.tree')) out.push(...scanTree(file, source));
+    else if (file.endsWith('.html')) out.push(...scanHtml(file, source));
   }
   return out;
 }
@@ -143,8 +161,12 @@ function self() {
   let bad = 0;
   for (const text of was) if (!scanSource('web/src/machine/host.ts', `x(${JSON.stringify(text)});`).length) (bad++, console.error(`not found: ${text}`));
   for (const text of now) if (scanSource('web/src/machine/host.ts', `x(${JSON.stringify(text)});`).length) (bad++, console.error(`found, and it is right: ${text}`));
+  // HTML: a title and a visible attribute are read; a comment and a script are not.
+  const page = (title) => `<!-- Your identity -->\n<title>${title}</title>\n<input placeholder="${title}">\n<script>x("Your identity")</script>\n`;
+  if (scanHtml('desktop/identity/index.html', page('Your identity')).length !== 2) (bad++, console.error('not found twice: <title>Your identity</title> and its placeholder'));
+  if (scanHtml('desktop/identity/index.html', page('Your ID')).length) (bad++, console.error('found, and it is right: <title>Your ID</title>'));
   if (bad) process.exit(1);
-  console.log(`copy-check --self: ${was.length} old phrases are found, ${now.length} new ones pass.`);
+  console.log(`copy-check --self: ${was.length} old phrases and an HTML title are found, ${now.length} new ones and their HTML pass.`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '--self') self();

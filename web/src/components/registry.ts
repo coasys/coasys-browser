@@ -24,6 +24,8 @@ export interface Description {
   why?: string;
   /** A view from a space gets it when the person says yes to this. */
   asks?: string;
+  /** Properties and places it has only for views that come with the browser. */
+  withheld?: string[];
   /** How it is used, as the body of a view. Its prefixes are `we`, `coasys` and `html`. */
   example: string;
 }

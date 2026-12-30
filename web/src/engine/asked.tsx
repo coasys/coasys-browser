@@ -6,76 +6,11 @@
  * around it, and a press on “Allow” counts there only when the page is sure that the line was seen as it is drawn: nothing over it, not faded,
  * not shrunk, not just moved under the pointer. Else the same question comes up over everything (`askPart` in `trust.ts`).
  */
-import { type Accessor, createSignal, type JSX, Match, onCleanup, onMount, type Setter, Switch, untrack } from 'solid-js';
+import { type JSX, Match, onCleanup, onMount, Switch, untrack } from 'solid-js';
 
 import { APP } from '../app/brand';
+import type { Answer, Answers, State } from './answers';
 import { ALWAYS, type Choice, type Wish } from './trust';
-
-/** What an answer is kept by, and the question over everything. For one view in one place. */
-export interface Asker {
-  mayShow(name: string): Promise<boolean>;
-  show(wish: Wish): Promise<void>;
-  /** Whether it was no, or that it is now. */
-  refused(name: string, now?: boolean): Promise<boolean>;
-  ask(wish: Wish): Promise<Choice>;
-  onRevoke(f: () => void): () => void;
-}
-type State = 'look' | 'ask' | 'no' | 'once' | 'always';
-
-/** The answer about one part, for all who wait for it. */
-class Answer {
-  readonly state: Accessor<State>;
-  readonly set: Setter<State>;
-  /** The one that shows the question. The others wait, and say so. */
-  readonly first: Accessor<symbol | undefined>;
-  private setFirst: Setter<symbol | undefined>;
-  private waiting: symbol[] = [];
-  constructor(readonly name: string, private asker: Asker) {
-    [this.state, this.set] = createSignal<State>('look');
-    [this.first, this.setFirst] = createSignal<symbol>();
-    this.look();
-  }
-  look(): void {
-    this.set('look');
-    void Promise.all([this.asker.mayShow(this.name), this.asker.refused(this.name)]).then(([yes, no]) => {
-      if (this.state() === 'look') this.set(yes ? 'always' : no ? 'no' : 'ask');
-    });
-  }
-  join(id: symbol): () => void {
-    this.waiting.push(id);
-    if (!this.first()) this.setFirst(id);
-    return () => {
-      this.waiting = this.waiting.filter((x) => x !== id);
-      if (this.first() === id) this.setFirst(this.waiting[0]);
-    };
-  }
-  lead(id: symbol): void {
-    this.setFirst(id);
-    if (this.state() === 'no') this.set('ask');
-  }
-  answer(wish: Wish, choice: Choice): void {
-    this.set(choice === 'do' ? 'once' : choice);
-    void this.asker.refused(this.name, choice === 'no');
-    if (choice === 'always') void this.asker.show(wish);
-  }
-  ask = (wish: Wish): Promise<Choice> => this.asker.ask(wish);
-}
-/** The answers about one view in one place, as long as it is drawn somewhere: a card is drawn once for each thing. */
-export class Answers {
-  private all = new Map<string, Answer>();
-  private users = 0;
-  private stop?: () => void;
-  constructor(private asker: Asker, private gone: () => void = () => {}) {}
-  use(): () => void {
-    if (!this.users++) this.stop = this.asker.onRevoke(() => { for (const a of this.all.values()) if (a.state() === 'always') a.look(); });
-    return () => { if (!--this.users) this.stop?.(), this.gone(); };
-  }
-  of(name: string): Answer {
-    let a = this.all.get(name);
-    if (!a) this.all.set(name, (a = new Answer(name, this.asker)));
-    return a;
-  }
-}
 
 const CSS = `
 :host { all: initial !important; display: block !important; box-sizing: border-box !important; direction: ltr !important; unicode-bidi: isolate !important; min-width: min(220px, 100%) !important; max-width: 560px !important; contain: layout paint !important; isolation: isolate !important; padding: 11px 14px 12px !important; border: 1px solid var(--asks-line) !important; border-radius: 14px !important; background: var(--asks-surface) !important; color: var(--asks-text) !important; font: 13px/1.45 var(--asks-font) !important; }

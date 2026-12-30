@@ -1,7 +1,7 @@
 /** The engine on the page: loads the wasm, holds the trees, and runs one session per mounted view. */
 import { createComponent, render } from 'solid-js/web';
 
-import { Answers } from './asked';
+import { Answers } from './answers';
 import { asAct, confirmFor, outcome, type Went } from './can';
 import { Drawn, type Patch, View } from './renderer';
 import { words } from '../kinds/names';

@@ -17,8 +17,11 @@ export const TRUSTED: Record<string, string> = {
   ToastContainer: 'Nothing here sends messages to a view, so it would only show what is meant for somebody else.',
   RecordForm: 'This browser has no form behind it, so there is nothing to say yes to.',
 };
-/** What a view from a space can not say, for that part would be over the browser with nobody pressing anything, or be dressed as a piece of it. */
-export const WITHHELD: Record<string, string[]> = { tooltip: ['open', 'styles', 'style'], BlockRenderer: ['rootClass'] };
+/** What a view from a space can not say, for that part would be over the browser with nobody pressing anything, be dressed as a piece of it, or have a right of the page. */
+export const WITHHELD: Record<string, string[]> = {
+  tooltip: ['open', 'styles', 'style'], BlockRenderer: ['rootClass'],
+  popover: ['open', 'trigger', 'placement'], modal: ['hideclosebutton', 'flush', 'close-button'], drawer: ['hideclosebutton', 'close-button'], iframe: ['allow', 'sandbox'], 'location-picker': ['inline'], CaptureBar: ['followKeyboard'],
+};
 /** They draw what somebody wrote as HTML: that stays in their own box. */
 export const HOLDS = ['html', 'markdown'];
 const NEEDS: Record<string, string> = {
@@ -147,7 +150,7 @@ export const shared: Property[] = Object.entries(made.shared as Record<string, O
 export const list: Description[] = Object.keys(SAID).filter((name) => all[name]).map((name) => {
   const { props = [], events = [], slots = [], design } = all[name]!;
   const [about, example] = SAID[name]!;
-  return { name, about, properties: props, ...(design ? { design } : {}), events, slots, ...(NEEDS[name] ? { needs: NEEDS[name] } : {}), ...(TRUSTED[name] ? { trusted: true as const, why: TRUSTED[name] } : {}), ...(ASKS[name] ? { asks: ASKS[name].sentence } : {}), example };
+  return { name, about, properties: props, ...(design ? { design } : {}), events, slots, ...(NEEDS[name] ? { needs: NEEDS[name] } : {}), ...(TRUSTED[name] ? { trusted: true as const, why: TRUSTED[name] } : {}), ...(ASKS[name] ? { asks: ASKS[name].sentence } : {}), ...(WITHHELD[name] ? { withheld: WITHHELD[name] } : {}), example };
 });
 
 /** What any element of a page can have. */

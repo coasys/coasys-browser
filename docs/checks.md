@@ -32,7 +32,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-land.mjs                                   # me and my device: on the line, in the corner, my side, the way in and out; with AD4M_WORLD also signed in
     node scripts/measure-way.mjs                                  # how long the way in and out takes, and how full its pictures are; alone
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
-    node scripts/check-harm-parts.mjs                             # of these only the parts of the libraries, in a view from a space
+    node scripts/check-harm-parts.mjs                             # of these only the parts of the libraries, in a view from a space: what the person is asked, and how a view could try to get the yes itself
     node scripts/check-components.mjs [folder]                    # every part of every library draws, in three themes, with pictures
     node scripts/describe-parts.mjs --check                       # what we say that WE's parts take is what its packages say
     WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all

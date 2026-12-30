@@ -4,8 +4,10 @@
  * and no We schema here, and no component either: these come out of the registry (`components/registry.ts`).
  */
 import { type ElementPart, find, type Part, refusal, type SolidPart } from '../components/registry';
-import { Answers, Asked } from './asked';
-import { type From, Presses } from './over';
+import type { Answers } from './answers';
+import { Asked } from './asked';
+import type { From } from './over';
+import { Presses } from './presses';
 import { telling } from './trust';
 import { batch, createContext, createEffect, createMemo, createSignal, ErrorBoundary, For, type JSX, mergeProps, onCleanup, useContext, type Accessor, type Setter } from 'solid-js';
 import { Dynamic, insert } from 'solid-js/web';

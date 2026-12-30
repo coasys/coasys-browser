@@ -8,14 +8,21 @@ const SCALES = 'gap, p, px, py, m and r take "100" to "700": 200 is small, 400 n
 
 /** So many properties of one part are said. WE names the ones that matter first. */
 const MOST = 9;
+/** And of one the person is asked about, which is seldom used. */
+const FEW = 3;
 const SIZES = 'xs|sm|md|lg|xl';
 const word = (p: Property): string => (p.choices?.join('|') === SIZES ? p.name : p.type === 'boolean' ? `${p.name}?` : p.choices ? `${p.name} (${p.choices.join('|')})` : p.type === 'string' ? p.name : `${p.name} ${p.type.replaceAll(' or ', '/')}`);
 export function partWords(prefix: string, list: Description[], shared: Property[] = []): string {
   const often = shared.filter((p) => OFTEN.includes(p.name));
+  const line = (d: Description): string => {
+    const has = (name: string) => !d.withheld?.includes(name);
+    const [properties, slots] = [d.properties.filter((p) => has(p.name)).slice(0, d.asks ? FEW : MOST), d.slots.filter(has)];
+    return `  ${prefix}:${d.name}${d.design ? '+' : ''}${d.asks ? '*' : ''} ${d.about}${properties.length ? ` ${properties.map(word).join(', ')}.` : ''}${d.events.length ? ` Events: ${d.events.join(', ')}.` : ''}${slots.length ? ` Slots: ${slots.join(', ')}.` : ''}`;
+  };
   return [
     `With the head USES ( PREFIX ${prefix}, ADDRESS builtin:${prefix} ):`,
     ...(often.length ? [`All with a + also take ${often.map(word).join(', ')}. ${SCALES} size, where nothing else is said, is ${SIZES}.`] : []),
-    ...(list.some((d) => d.asks) ? ['Before one with a * is shown, the person is asked, and may say no: use it only when it is needed.'] : []),
-    ...list.filter((d) => !d.trusted).map((d) => `  ${prefix}:${d.name}${d.design ? '+' : ''}${d.asks ? '*' : ''} ${d.about}${d.properties.length ? ` ${d.properties.slice(0, MOST).map(word).join(', ')}.` : ''}${d.events.length ? ` Events: ${d.events.join(', ')}.` : ''}${d.slots.length ? ` Slots: ${d.slots.join(', ')}.` : ''}`),
+    ...(list.some((d) => d.asks) ? ['Before one with a * is shown, the person is asked and may say no: only where it is needed.'] : []),
+    ...list.filter((d) => !d.trusted).map(line),
   ].join('\n');
 }

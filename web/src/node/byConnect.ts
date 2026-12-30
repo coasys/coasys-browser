@@ -1,4 +1,4 @@
-import { APP } from '../brand';
+import { APP } from '../app/brand';
 /**
  * Whether the page asks for the AI of a node when somebody signs in. AD4M calls that right `artificial intelligence`: with a space in it,
  * and until 28 Dec 2026 the sign-in page took no such name. It does now (identity-services#17), so the page asks for it. A build for an

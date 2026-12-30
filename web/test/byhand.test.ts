@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fieldOf } from '../src/arrange';
-import { branch, byHand, elbow, type Hand, halves, landing } from '../src/byhand';
-import { chart, type Chart } from '../src/map';
-import { placed } from '../src/place';
-import { placeTree } from '../src/treeplace';
+import { fieldOf } from '../src/map/arrange';
+import { branch, byHand, elbow, type Hand, halves, landing } from '../src/map/byhand';
+import { chart, type Chart } from '../src/map/map';
+import { placed } from '../src/map/place';
+import { placeTree } from '../src/map/treeplace';
 
 const f = fieldOf(1160, 700);
 const narrow = fieldOf(366, 620);

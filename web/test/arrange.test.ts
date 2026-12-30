@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { arrange, fieldOf, type Item, over, type Pin, pinOf, readArrange, roomOf, SMALLEST, type Spot, spotOf, tidied, WIDE } from '../src/arrange';
-import type { Link } from '../src/plane';
+import { arrange, fieldOf, type Item, over, type Pin, pinOf, readArrange, roomOf, SMALLEST, type Spot, spotOf, tidied, WIDE } from '../src/map/arrange';
+import type { Link } from '../src/workspace/plane';
 import { tree } from './text';
 
 /** So many things, some belonging to others. The key says when each was made. */

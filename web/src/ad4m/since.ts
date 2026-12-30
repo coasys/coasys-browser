@@ -4,8 +4,8 @@
  *
  * What was taken away leaves no statement behind. So a thing that was deleted is not among these, and neither is what a field said before.
  */
-import { isReference, type Shape } from '../shapes';
-import { node as n, type Tree } from '../tree';
+import { isReference, type Shape } from '../kinds/shapes';
+import { node as n, type Tree } from '../engine/tree';
 import type { LinkSeen } from './reader';
 import { COLLECTION, LINE, type TalkForm } from './we';
 

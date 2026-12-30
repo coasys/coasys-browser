@@ -2,9 +2,9 @@
  * What is in an answer of the agent, piece by piece: what it would bring, what each needs, and what is left when somebody wants only
  * some of it. Nothing is read and nothing is sent here.
  */
-import type { KindSet } from '../dna-map';
-import type { Tree } from '../tree';
-import type { Checked } from '../views';
+import type { KindSet } from '../dna/dna-map';
+import type { Tree } from '../engine/tree';
+import type { Checked } from '../kinds/views';
 
 export interface Act { address: string; name: string; values: Record<string, unknown>; raw: Tree; /** What a new thing hangs on: the id of one that is here, or the number of one made in the same answer, from 0. */ below?: string | number; /** The kind of the thing it is about. */ kind: string }
 /** One thing somebody can take or leave. `needs`: it is of a kind that only comes with those. */

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { queryOf } from '../src/ad4m/ask';
 import { RETRY, WHOLE } from '../src/ad4m/space';
-import { node as n, page, part, textOf, type Tree } from '../src/tree';
+import { node as n, page, part, textOf, type Tree } from '../src/engine/tree';
 import { Executor, has, ids, settle, SHAPES } from './executor';
 
 type Plain = string | number | boolean | null | Plain[] | { [k: string]: Plain };

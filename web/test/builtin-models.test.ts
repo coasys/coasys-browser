@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { builtInOf } from '../src/builtin-models';
-import { setOf } from '../src/dna-map';
+import { builtInOf } from '../src/dna/builtin-models';
+import { setOf } from '../src/dna/dna-map';
 import { tree } from './text';
 
 const talk = () => setOf(tree(readFileSync(`${process.cwd()}/trees/bundles/talk.tree`, 'utf8')));

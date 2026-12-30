@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { describe as described } from '../src/describe';
-import { MemorySpace } from '../src/memory';
-import { ByTime, columnsOf, facetsOf, fits, Group, isOn, type Lens, NONE, PAGE, question, relsOf, type Sift } from '../src/things';
-import { node as n, part, textOf, type Tree } from '../src/tree';
+import { describe as described } from '../src/kinds/describe';
+import { MemorySpace } from '../src/workspace/memory';
+import { ByTime, columnsOf, facetsOf, fits, Group, isOn, type Lens, NONE, PAGE, question, relsOf, type Sift } from '../src/panels/things';
+import { node as n, part, textOf, type Tree } from '../src/engine/tree';
 import { data, tree } from './text';
 
 const hall = () => new MemorySpace(tree(data('hall')));

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MESSAGE } from '../src/ad4m/we';
-import { type Drawing, Levels } from '../src/levels';
-import { MemorySpace } from '../src/memory';
-import { leftOut, Outline, type Spot, rowsOf, type TreeRow, windowOf } from '../src/outline';
-import { node as n, type Tree } from '../src/tree';
+import { type Drawing, Levels } from '../src/workspace/levels';
+import { MemorySpace } from '../src/workspace/memory';
+import { leftOut, Outline, type Spot, rowsOf, type TreeRow, windowOf } from '../src/panels/outline';
+import { node as n, type Tree } from '../src/engine/tree';
 import { tree } from './text';
 
 /** `needs [<b>, <c>]` is a list of a thing, as a tree has it. */

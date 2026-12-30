@@ -46,7 +46,7 @@ A tree is a node with a symbol, perhaps a value, and children. As text:
 - A symbol in small letters is a field. Its name comes from the kind.
 - A value in `<…>` is a reference: it names another node.
 
-In the page the same node is a list of four: symbol, value, whether the value is a reference, children (`web/src/tree.ts`).
+In the page the same node is a list of four: symbol, value, whether the value is a reference, children (`web/src/engine/tree.ts`).
 
     ["question", "A bench under the lime tree?", false, []]
 
@@ -61,7 +61,7 @@ There are three sorts of trees:
 ## The port
 
 The port is the border. On one side are the engine and the page. On the other side is a source. Only trees cross it. The Rust side is the trait `Source`
-in `crates/engine/src/source.rs`. The page side is `PageSource` in `web/src/tree.ts`. It has three calls:
+in `crates/engine/src/source.rs`. The page side is `PageSource` in `web/src/engine/tree.ts`. It has three calls:
 
 | Call | Question | Answer |
 |---|---|---|
@@ -81,7 +81,7 @@ There is a fourth question, **describe**. It is no call of its own: it is `open`
         FIELD ( NAME question, LABEL question, TYPE string, REQUIRED )
         FIELD ( NAME status, LABEL status, TYPE string, ONE_OF ( VALUE open, VALUE closed ) )
 
-The browser makes its lists, forms and pages from this. So it needs no code for polls. `web/src/shapes.ts` makes the description from the SHACL shapes.
+The browser makes its lists, forms and pages from this. So it needs no code for polls. `web/src/kinds/shapes.ts` makes the description from the SHACL shapes.
 
 The address says what is opened:
 
@@ -96,7 +96,7 @@ The address says what is opened:
 **Two rules make the port simple.**
 
 1. It never waits. A source answers at once with what it has. If something is missing, the node `PENDING` is in the tree.
-2. It never pushes data. A source only says "look again" (`pokeAll` in `web/src/engine.ts`). Whoever shows something then asks `changes`.
+2. It never pushes data. A source only says "look again" (`pokeAll` in `web/src/engine/engine.ts`). Whoever shows something then asks `changes`.
 
 Four sources stand behind the port:
 
@@ -105,10 +105,10 @@ Four sources stand behind the port:
 | an AD4M space | `web/src/ad4m/space.ts` | one perspective |
 | the node | `web/src/node/source.ts` | the executor itself: settings, apps, AI |
 | this computer | `web/src/machine/index.ts` | start, stop, log file |
-| a space in memory | `web/src/memory.ts`, and `MemorySource` in `source.rs` | the examples in `trees/data` |
+| a space in memory | `web/src/workspace/memory.ts`, and `MemorySource` in `source.rs` | the examples in `trees/data` |
 
 The page uses the port too, not only the engine. The map, the list and the forms are drawn by the page itself. They call `open` and `send` in
-`web/src/engine.ts`, which go to the same source.
+`web/src/engine/engine.ts`, which go to the same source.
 
 ### Who may call AD4M
 
@@ -205,7 +205,7 @@ becomes `AT`. A vote names its poll, so there the value is a reference:
 The space keeps each record once, by its address (`records`). It keeps each answer as a list of addresses (`answers`). So two questions
 about the same record share it.
 
-**7. The space says "look again".** It writes into its numbered log (`web/src/log.ts`) and pokes. Answers that come within 8 ms are told
+**7. The space says "look again".** It writes into its numbered log (`web/src/engine/log.ts`) and pokes. Answers that come within 8 ms are told
 together. The engine asks what is different since the number it had:
 
     changes(11)  →  [14, [["Poll", GROUP …], ["Vote", GROUP …]]]
@@ -223,8 +223,8 @@ It marks the questions that read from `Poll` and `Vote`, and opens only those ag
 
 The closed poll is not among them: the filter of the view took it out. An event is only a number, here 28. A patch holds no code. The other patches are `props`, `on`, `text` and `gone`.
 
-**9. The page draws.** `web/src/renderer.tsx` keeps one small cell for each node. `builtin:we#text` is WE's element `we-text`. Each value goes through
-`web/src/safe.ts` first.
+**9. The page draws.** `web/src/engine/renderer.tsx` keeps one small cell for each node. `builtin:we#text` is WE's element `we-text`. Each value goes through
+`web/src/engine/safe.ts` first.
 
     <we-text variant="heading-sm">A bench under the lime tree?</we-text>
 
@@ -243,7 +243,7 @@ send, it names in `LEFT`. Then it asks for up to 1,000 records, and the engine d
 | `TIE` | by a field that is a reference, or by the list of the other record (`parent`) | when the list can not be found |
 
 One condition that can not be sent leaves the whole `WHERE`. The most for one question is 1,000 records (`WHOLE` in `space.ts`). When there are more, the answer has `PARTIAL`.
-The map reads in pages of 1,000 and stops at 20,000 of each kind (`READ` in `web/src/levels.ts`).
+The map reads in pages of 1,000 and stops at 20,000 of each kind (`READ` in `web/src/workspace/levels.ts`).
 
 ## One write: tickets and LAST
 
@@ -260,15 +260,15 @@ Mira presses "yes". The view says what that means:
 **2. The guard.** `crates/engine/src/guard.rs` looks whether a view may ask for this at all. Money, keys, rights and the like are refused here.
 A vote may go on.
 
-**3. The question to the person.** `ask` in `web/src/engine.ts` looks where the view came from. This one came with the browser, so nobody is asked. For a
+**3. The question to the person.** `ask` in `web/src/engine/engine.ts` looks where the view came from. This one came with the browser, so nobody is asked. For a
 view from a space, a dialog of the browser says what will happen, and waits for a yes. → [What a button does](kinds-and-views.md#what-a-button-does)
 
-**4. The one form.** `asAct` in `web/src/can.ts` writes `CREATE`, `UPDATE` and `DELETE` as an action by its name. So everything after this knows one form only:
+**4. The one form.** `asAct` in `web/src/engine/can.ts` writes `CREATE`, `UPDATE` and `DELETE` as an action by its name. So everything after this knows one form only:
 
     EMIT ( OP act ( ARG Vote, ARG create, ARG ( OBJECT ( ENTRY ( NAME poll, VALUE "work://bench" ), … ) ) ) )
 
 **5. The check against CAN.** `act` in `space.ts` looks at the `CAN` of `Vote` at this moment. The `CAN` is the list of what this session may do there. It is made from
-the shapes and from the rights of the session (`Offers` in `web/src/shapes.ts`). An action that is not in it is refused. So is a value the shape
+the shapes and from the rights of the session (`Offers` in `web/src/kinds/shapes.ts`). An action that is not in it is refused. So is a value the shape
 does not allow, or a field it does not have.
 
 **6. The receipt.** The space makes the id of the new record, sends, and answers at once:
@@ -362,7 +362,7 @@ Chromium, local executor, idle priority, 27 Dec 2026; not measured again for thi
 it as old. Whoever looks gets it read again (`missed`, `unknown` in `space.ts`).
 
 **A log that is too short.** The log keeps at least the last 1,000 entries. Who asks from a number before that gets one entry for the address `""`. That
-means: everything may be different (`Log` in `web/src/log.ts`).
+means: everything may be different (`Log` in `web/src/engine/log.ts`).
 
 **An error.** The answer has a `REFUSAL` with a reason in place of the records. While somebody looks, the space tries again after 2 seconds, then after 4, and so on up to 60 (`RETRY`).
 
@@ -378,7 +378,7 @@ means: everything may be different (`Log` in `web/src/log.ts`).
 This is looked at only after a link came, and at most once a minute. A space where nothing happens stays in memory: without a change nothing grows.
 
 **What the engine keeps.** One session for each view. It keeps the rows of the questions the view asks now. A record that did not change stays the same object, so an expression that read only
-that one is not worked out again. It drops a question when the view does not ask it any more. While the camera moves, no view is worked out (`hold` in `web/src/engine.ts`).
+that one is not worked out again. It drops a question when the view does not ask it any more. While the camera moves, no view is worked out (`hold` in `web/src/engine/engine.ts`).
 
 ## What opening a place costs
 
@@ -418,4 +418,4 @@ What one can read from it:
 - **The list view has no mark** for what is still on its way. The map and the chat have.
 - **A place in memory is still watched.** With many busy places left open that is some traffic for nothing.
 - `trees/polls.tree` is a view the browser has for the example place "Polls". On the map of a space a view stands at a thing of its kind, and a poll there has none by itself. The trace mounts it by hand, with the
-  function the page uses for it (`mountPlace` in `web/src/world.ts`).
+  function the page uses for it (`mountPlace` in `web/src/workspace/world.ts`).

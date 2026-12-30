@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Box, boxAt, edgeAt, freeAt, nearOf, seatFor, type Size, sizeOf, type Solid, standAt, together, clearAt, leastAt, untangle } from '../src/seats';
+import { type Box, boxAt, edgeAt, freeAt, nearOf, seatFor, type Size, sizeOf, type Solid, standAt, together, clearAt, leastAt, untangle } from '../src/calls/seats';
 
 const FREE: Box = [0, 70, 1440, 820];
 const over = (a: Box, b: Box) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0;

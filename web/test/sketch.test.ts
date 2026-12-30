@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Agents, Turn } from '../src/agent/port';
 import { draftOf, sketch } from '../src/agent/sketch';
-import type { Draft } from '../src/dna-form';
-import type { Shape } from '../src/shapes';
+import type { Draft } from '../src/dna/dna-form';
+import type { Shape } from '../src/kinds/shapes';
 import { tree } from './text';
 
 const kind = (name: string): [string, Shape] => [name, { name, cls: name, parents: [], abstract: false, properties: [] }];

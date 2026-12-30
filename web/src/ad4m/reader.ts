@@ -4,12 +4,12 @@
  */
 import { Ad4mClient, LinkQuery, Literal } from '@coasys/ad4m';
 
-import type { Flow, PropertyShape, Shape } from '../shapes';
+import type { Flow, PropertyShape, Shape } from '../kinds/shapes';
 
-import { readsOf } from '../stages';
+import { readsOf } from '../kinds/stages';
 import { ENTRY, FLOW_MANY, FLOW_READS, FLOW_SAYS, saidOf } from './flows';
 import { overOf, overParts } from '../node/links';
-import { withBeside } from '../dna-edit';
+import { withBeside } from '../dna/dna-edit';
 import { NOTE, readNote, textOfFile } from './kinds';
 import { patient } from './patient';
 import { known } from './we';

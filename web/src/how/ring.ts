@@ -5,9 +5,9 @@
  *
  * All is measured in parts of the circle's width, from its middle, so it goes with it when it is moved nearer or farther.
  */
-import { botSign, botWords } from '../botof';
-import { GROUND, rings } from '../land';
-import { tintOf } from '../look';
+import { botSign, botWords } from '../kinds/botof';
+import { GROUND, rings } from '../home/land';
+import { tintOf } from '../appearance/look';
 import type { Move } from './flow';
 import { kindOf, type Over, signOf, wordsOf } from './signs';
 

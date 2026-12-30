@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { describe } from '../src/describe';
-import { countOf, free, meansOf, moved, none, nowOf, put, treesOf } from '../src/dna-draft';
-import { aspectsOf, type Edits, editsIn, editTrees, type Made, reshaped, whyNot } from '../src/dna-edit';
-import { MemorySpace } from '../src/memory';
-import type { PropertyShape, Shape } from '../src/shapes';
-import { node as n, part, textOf, type Tree } from '../src/tree';
+import { describe } from '../src/kinds/describe';
+import { countOf, free, meansOf, moved, none, nowOf, put, treesOf } from '../src/dna/dna-draft';
+import { aspectsOf, type Edits, editsIn, editTrees, type Made, reshaped, whyNot } from '../src/dna/dna-edit';
+import { MemorySpace } from '../src/workspace/memory';
+import type { PropertyShape, Shape } from '../src/kinds/shapes';
+import { node as n, part, textOf, type Tree } from '../src/engine/tree';
 import { tree } from './text';
 
 const YARD = `PERSPECTIVE yard

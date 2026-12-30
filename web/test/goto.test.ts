@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addressIn, linkFor, pageFor, readLink } from '../src/goto';
+import { addressIn, linkFor, pageFor, readLink } from '../src/workspace/goto';
 
 const at = { to: 'neighbourhood://QmzSYwdnAbcdefgh123', thing: 'soa://two' };
 

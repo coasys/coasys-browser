@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Frame, type Spot, NEAR, SOURCE, clearOf, keptRect, marks, offerAt, offerFor, onScreen, placeOf, placeRect, shortOf, signAt, tidy, wantsLive } from '../src/mapviews';
+import { type Frame, type Spot, NEAR, SOURCE, clearOf, keptRect, marks, offerAt, offerFor, onScreen, placeOf, placeRect, shortOf, signAt, tidy, wantsLive } from '../src/map/mapviews';
 
 const frame: Frame = { w: 1000, h: 800, top: 60 };
 const short = shortOf(frame);

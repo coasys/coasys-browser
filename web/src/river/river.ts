@@ -5,7 +5,7 @@
  * A flow is a stretch of water and its states are the sections of it. Where the facts do not say something it is worked out from the
  * relations, and marked `guess`. What does not make a good river is drawn in another way (`how`, and `why` says the reason).
  */
-import { flowWords } from '../names';
+import { flowWords } from '../kinds/names';
 export interface Relation { name: string; to?: string; many: boolean }
 export interface Kind { name: string; label: string; hue: number; relations: Relation[] }
 export interface Step { name: string; from: string; to: string; needs: number }

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Lines, relink, wayBelow } from '../src/below';
-import { tieOfMap } from '../src/connect';
-import { readDescription } from '../src/describe';
-import type { Drawing, Named } from '../src/levels';
-import { MemorySpace } from '../src/memory';
+import { type Lines, relink, wayBelow } from '../src/map/below';
+import { tieOfMap } from '../src/map/connect';
+import { readDescription } from '../src/kinds/describe';
+import type { Drawing, Named } from '../src/workspace/levels';
+import { MemorySpace } from '../src/workspace/memory';
 import { tree } from './text';
 
 const DNA = (more: string) => `NEIGHBOURHOOD plot

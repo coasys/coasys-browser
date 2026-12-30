@@ -59,7 +59,7 @@ try {
 
   await page.evaluate((known) => window.browser.me.show(known), sample);
   const shown = await dialog();
-  const want = ['Ada', 'Gardens', 'Coasys ID', 'QmbR ug3R XVRb xDDL DLka 3uk7 TY42 vAxq BWpk pT77 76G3 PQ', 'This host', 'A device', 'Your bot', 'Signed this session in', 'History', 'You created your ID', 'You added a sign-in', 'with your recovery phrase', 'Everybody can check it, and nobody can change what is in it.', 'Keep it safe', 'The master key stays on your phone.', 'Add a device', 'Add a bot', 'Remove a device', 'Replace the master key', 'Check the recovery phrase'];
+  const want = ['Ada', 'Gardens', 'Coasys ID', 'QmbR ug3R XVRb xDDL DLka 3uk7 TY42 vAxq BWpk pT77 76G3 PQ', 'This host', 'A device', 'Your bot', 'Signed this session in', 'History', 'You created your ID', 'You added a sign-in', 'with your recovery phrase', 'Everybody can check it, and nobody can change what is in it.', 'Keep it safe', 'The master key stays on your phone.', 'Add a device', 'Add a bot', 'Remove a device', 'Replace master key', 'Enter recovery phrase'];
   ok('what it was told is there, in the layer only', want.every((line) => shown.text.includes(line)) && shown.title === 'Ada' && !shown.text.includes('Your key log') && !shown.text.includes('Adding a device is on your phone.'), want.filter((line) => !shown.text.includes(line)));
   ok('a key, a token and the words node and executor are not', !/z6Mk|salt|proof|offer|grant-secret|store\.example|\b(node|executor)\b/i.test(`${shown.text}\n${shown.html}`) && !/\b(abandon|zoo|legal|wine)\b/.test(shown.text), shown.text.slice(0, 400));
   const drawn = await page.evaluate(() => {

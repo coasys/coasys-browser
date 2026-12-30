@@ -10,15 +10,16 @@ One table, `desktop/electron/universes.js`, which the web build (`web/vite.confi
 
 | universe | product name | desktop appId | data folder | identity site (`VITE_CONNECT`) | page (`VITE_PAGE`) |
 |---|---|---|---|---|---|
-| development | Coasys Dev | org.coasys.browser.dev | ~/.coasys-browser-dev | dev.coasys.id | https://dev.coasys.app |
-| staging | Coasys Staging | org.coasys.browser.staging | ~/.coasys-browser-staging | staging.coasys.id | https://staging.coasys.app |
-| production | Coasys | org.coasys.browser | ~/.coasys-browser | coasys.id | https://coasys.app |
+| development | Coasys Dev | org.coasys.app.dev | ~/.coasys-browser-dev | dev.coasys.id | https://dev.coasys.app |
+| staging | Coasys Staging | org.coasys.app.staging | ~/.coasys-browser-staging | staging.coasys.id | https://staging.coasys.app |
+| production | Coasys | org.coasys.app | ~/.coasys-browser | coasys.id | https://coasys.app |
 
-- The development row keeps the id and the folder of v0.2.0-dev.1, so those installs keep their data. Inside the program the name
-  stays "Coasys Browser" (what the keyring entry is named by); only the package and the file are "Coasys Dev". Staging and
-  production run under their product name, so each has a keyring entry of its own.
-- The ids and folders differ from the We app's (`org.coasys.app*`, `~/.coasys`, `~/.ad4m-*`). The We app's production build is also called "Coasys":
-  nothing here is keyed by the product name. Electron's `userData` is the folder `window` inside the data folder.
+- The app ids are the Coasys app's own (`org.coasys.app`, `.staging`, `.dev`, as WE's phone and Tauri apps use), so an installer replaces the WE app
+  of the same name. The data folders are new: the browser does not read the WE app's (`~/.coasys`, `~/.ad4m-*`), so it starts empty. The
+  release text says to have the recovery phrase ready before the update.
+- The development folder is the one of v0.2.0-dev.1, so those installs keep their data. Inside the program the name stays "Coasys Browser"
+  (what the keyring entry is named by); only the package and the file are "Coasys Dev". Staging and production run under their product
+  name, so each has a keyring entry of its own. Electron's `userData` is the folder `window` inside the data folder.
 - The folder's mark file names its universe; a folder of another one is refused.
 - `local` is a universe for developers and checks only (`COASYS_BROWSER_UNIVERSE=local` on a program run from source). It is not a release, and shares the development folder (the mark tells them apart).
 - The page keeps no other universe's site: the known identity page (`web/src/me/id.ts`) is the one of its own universe.

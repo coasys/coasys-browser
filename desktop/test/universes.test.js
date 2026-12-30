@@ -9,9 +9,9 @@ import { fileName, RELEASES, releaseUniverse, runningUniverse, universe, UNIVERS
 
 test('the table is the one the brief gives', () => {
   const row = (n) => { const u = UNIVERSES[n]; return [u.product, u.appId, u.folder, u.connect, u.page]; };
-  assert.deepEqual(row('development'), ['Coasys Dev', 'org.coasys.browser.dev', '.coasys-browser-dev', 'dev.coasys.id', 'https://dev.coasys.app']);
-  assert.deepEqual(row('staging'), ['Coasys Staging', 'org.coasys.browser.staging', '.coasys-browser-staging', 'staging.coasys.id', 'https://staging.coasys.app']);
-  assert.deepEqual(row('production'), ['Coasys', 'org.coasys.browser', '.coasys-browser', 'coasys.id', 'https://coasys.app']);
+  assert.deepEqual(row('development'), ['Coasys Dev', 'org.coasys.app.dev', '.coasys-browser-dev', 'dev.coasys.id', 'https://dev.coasys.app']);
+  assert.deepEqual(row('staging'), ['Coasys Staging', 'org.coasys.app.staging', '.coasys-browser-staging', 'staging.coasys.id', 'https://staging.coasys.app']);
+  assert.deepEqual(row('production'), ['Coasys', 'org.coasys.app', '.coasys-browser', 'coasys.id', 'https://coasys.app']);
   assert.deepEqual(RELEASES, ['development', 'staging', 'production']);
 });
 
@@ -22,11 +22,11 @@ test('no two release universes share an app id, a folder, a sign-in site or a pa
   }
 });
 
-test('nothing collides with the We app', () => {
+test('the app ids are the Coasys app ids, and the data folders are not the We app folders', () => {
   for (const n of RELEASES) {
     const u = UNIVERSES[n];
-    assert.ok(!/^org\.coasys\.app/.test(u.appId), u.appId);
-    for (const we of ['.coasys', '.ad4m', '.ad4m-staging', '.ad4m-dev']) assert.notEqual(u.folder, we);
+    assert.match(u.appId, /^org\.coasys\.app(\.staging|\.dev)?$/);
+    for (const we of ['.coasys', '.coasys-staging', '.coasys-dev', '.ad4m', '.ad4m-staging', '.ad4m-dev']) assert.notEqual(u.folder, we);
   }
 });
 
@@ -35,7 +35,7 @@ test('an unknown universe is an error, and local is not a release', () => {
   assert.throws(() => universe(undefined), /unknown universe/);
   assert.throws(() => universe('__proto__'), /unknown universe/);
   assert.throws(() => releaseUniverse('local'), /developers only/);
-  assert.equal(releaseUniverse('staging').appId, 'org.coasys.browser.staging');
+  assert.equal(releaseUniverse('staging').appId, 'org.coasys.app.staging');
   assert.equal(fileName(UNIVERSES.staging), 'Coasys-Staging');
 });
 

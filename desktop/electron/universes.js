@@ -11,10 +11,10 @@
 
 /** @type {Readonly<Record<string, {name: string, product: string, appId: string, folder: string, connect: string, page: string, release: boolean}>>} */
 export const UNIVERSES = Object.freeze({
-  development: { name: 'development', product: 'Coasys Dev', appId: 'org.coasys.browser.dev', folder: '.coasys-browser-dev', connect: 'dev.coasys.id', page: 'https://dev.coasys.app', release: true },
-  staging: { name: 'staging', product: 'Coasys Staging', appId: 'org.coasys.browser.staging', folder: '.coasys-browser-staging', connect: 'staging.coasys.id', page: 'https://staging.coasys.app', release: true },
-  production: { name: 'production', product: 'Coasys', appId: 'org.coasys.browser', folder: '.coasys-browser', connect: 'coasys.id', page: 'https://coasys.app', release: true },
-  local: { name: 'local', product: 'Coasys Local', appId: 'org.coasys.browser.dev', folder: '.coasys-browser-dev', connect: 'dev.coasys.id', page: 'http://127.0.0.1:4177', release: false },
+  development: { name: 'development', product: 'Coasys Dev', appId: 'org.coasys.app.dev', folder: '.coasys-browser-dev', connect: 'dev.coasys.id', page: 'https://dev.coasys.app', release: true },
+  staging: { name: 'staging', product: 'Coasys Staging', appId: 'org.coasys.app.staging', folder: '.coasys-browser-staging', connect: 'staging.coasys.id', page: 'https://staging.coasys.app', release: true },
+  production: { name: 'production', product: 'Coasys', appId: 'org.coasys.app', folder: '.coasys-browser', connect: 'coasys.id', page: 'https://coasys.app', release: true },
+  local: { name: 'local', product: 'Coasys Local', appId: 'org.coasys.app.dev', folder: '.coasys-browser-dev', connect: 'dev.coasys.id', page: 'http://127.0.0.1:4177', release: false },
 });
 
 /** The universes a release can be built for. */

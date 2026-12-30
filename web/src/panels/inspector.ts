@@ -1,6 +1,6 @@
 /**
  * What is picked, in full, at the right: made from the description of its kind, so there is nothing here for any one kind. The parts are
- * always in this order: what it is and its name, how it stands (what has a few choices, and the steps), what is in it, its fields, its
+ * always in this order: what it is and its name, the view it has, how it stands (what has a few choices, and the steps), what is in it, its fields, its
  * connections, what it belongs to, who made it and when, what can be done. A part with nothing in it is left out. It lies over the
  * canvas: nothing there moves for it.
  */
@@ -44,6 +44,8 @@ export interface InspectorHost {
   below(id: string): Ask | undefined;
   /** Where one writes at once, on a phone. */
   field(id: string): HTMLElement | undefined;
+  /** The views of this thing, each as the panel says it: the name, and whose it is. */
+  views(id: string): string[];
 }
 const MOST = 12;
 const upper = (s: string): string => s.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
@@ -99,9 +101,10 @@ export class Inspector {
     // The faces at the thing on the map are its own: who they are is opened from here.
     const taker = drawn?.things[at]?.who;
     const lookers = this.host.lookers(it);
+    const views = this.host.views(it);
     // Who made it and when has a part of its own; an empty field nobody can write says nothing.
     const fields = (about?.fields ?? []).filter((f) => (f.value || f.write) && !shown(f)).map((f) => ({ ...f, label: said_?.[f.name] ?? f.label }));
-    const now = JSON.stringify([it, Boolean(below), label.name, label.word, label.state, label.icon, fields, ties, up.map((u) => world.label(u).name), inside.map((i) => world.label(i).name), adds.map((a) => a.label), rim?.acts.map((a) => a.title), rim?.note, back, world.kids(level, it), world.branch(level, it), taker?.name, taker?.did, lookers]);
+    const now = JSON.stringify([it, Boolean(below), label.name, label.word, label.state, label.icon, fields, ties, up.map((u) => world.label(u).name), inside.map((i) => world.label(i).name), adds.map((a) => a.label), rim?.acts.map((a) => a.title), rim?.note, back, world.kids(level, it), world.branch(level, it), taker?.name, taker?.did, lookers, views]);
     if (now === this.shown || this.el.querySelector('.edit')) return;
     this.shown = now;
     this.el.dataset.tint = tintOf(label.hue);
@@ -149,8 +152,10 @@ export class Inspector {
       return [p];
     };
     const made = [...(back ? [maker(back.did, back.who, back.when), el('p', back.tone === 'invalid' ? 'note' : 'for', `Signature: ${back.signed}`)] : [])];
+    const viewLine = (line: string): HTMLElement => { const p = el('p', '', line); p.dataset.view = line; return p; };
     this.el.replaceChildren(
       head, el('h2', '', label.name), ...((f) => (f ? [f] : []))(this.host.field(it)), ...(about?.whatFor ? [el('p', 'for', about.whatFor)] : []), ...((x) => (x.length ? [((d) => (d.append(...x), d))(el('div', 'picks here'))] : []))(this.host.extra(it)),
+      ...part('View', ...views.map(viewLine)),
       ...part('How it stands', ...written(fields.filter((f) => choices.has(f.name))), ...(stepping.childElementCount ? [stepping] : [])),
       ...part('Who', ...who('Taken by', taker ? [taker] : []), ...who('Looking at it:', lookers)),
       ...part(inside.length ? `Inside · ${inside.length}` : 'Inside', ...inside.slice(0, MOST).map((i) => link(i)), ...(inside.length > MOST ? [el('p', 'for', `and ${inside.length - MOST} more: go in to see them`)] : []), ...(adds.length ? [make] : [])),

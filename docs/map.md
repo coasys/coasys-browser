@@ -37,7 +37,7 @@ What one sees and does in a place, and which file does it. File names without a 
 
 Double click a thing to go in, or press it and Enter. `Space` brings what a thing holds out beside it or puts it back, `Y` turns a card, and `T` tilts the map. `Esc`, or a double click beside it, goes out. On a map a double click beside everything does nothing: there the way out is `Esc`, the wheel or the names at the top. The wheel moves the camera; inside a view
 it scrolls what is under it, and Ctrl+wheel or a pinch still moves the camera. A view that is open at
-its place on the map stays open whatever the camera does, with what is typed in it: `Map` closes it, or going to another place. Each level can also be shown as the
+its place on the map stays open whatever the camera does, with what is typed in it: `Map` closes it, or going to another place. A thing that has a view says so in its panel: the name of the view, and whether it is the kind's, the space's or the browser's. Nothing is drawn above it on the map for that. Each level can also be shown as the
 tree it is: About, "Show it as a tree".
 
 ## What belongs to what, and how it stands

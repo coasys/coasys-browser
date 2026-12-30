@@ -162,7 +162,7 @@ export class MapView {
     // A finger is gone as soon as it lifts: what it asked for by a press stays its moment.
     host.addEventListener('pointerleave', () => { this.hover = -1; if (!this.fading) this.tip.hidden = true; });
     addEventListener('keydown', this.key);
-    const fresh = () => { this.blocks.clear(); this.wides.clear(); this.colours = undefined; this.places.recolour(); this.soon(); };
+    const fresh = () => { this.blocks.clear(); this.wides.clear(); this.colours = undefined; this.soon(); };
     new MutationObserver(fresh).observe(document.documentElement, { attributes: true });
     // A space may theme the window: that stands on the page and not on the document.
     new MutationObserver(fresh).observe(document.getElementById('app')!, { attributes: true, attributeFilter: ['style', 'data-themed'] });
@@ -740,7 +740,7 @@ export class MapView {
     this.edges = undefined;
     this.drawn?.(); // SEAM(call)
     // SEAM(map-m3)
-    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, aside: this.aside, frame: { w: this.w, h: this.h, top: this.head, ...this.free }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = this.isBox(m, i) ? 0 : sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; }, words: () => this.words_on(m, n) });
+    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, aside: this.aside, frame: { w: this.w, h: this.h, top: this.head, ...this.free }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = this.isBox(m, i) ? 0 : sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; } });
     this.heed();
     this.took.push(performance.now() - t0);
     if (this.took.length > 600) this.took.shift();

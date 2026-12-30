@@ -36,7 +36,13 @@ export class RoomKey {
     this.keyOpened = Date.now();
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onKeyShow);
     this.pullKey();
-    this.keyTimer = setInterval(() => this.pullKey(), POLL_MS);
+    this.pace();
+  }
+  /** Asked again only while a key is awaited, or while the place has just opened and its status may not say so yet. */
+  private pace(): void {
+    const awaited = Date.now() - this.keyOpened < QUIET_MS || waitingForKey(this.keyStatus, this.keyOpened, this.keyOpened + QUIET_MS);
+    if (awaited && !this.keyTimer) this.keyTimer = setInterval(() => this.pullKey(), POLL_MS);
+    if (!awaited && this.keyTimer) clearInterval(this.keyTimer), (this.keyTimer = 0);
   }
   private onKeyShow = (): void => { if (this.keyHold && !document.hidden) this.pullKey(); };
   private pullKey(): void {
@@ -47,6 +53,7 @@ export class RoomKey {
       this.keyStatus = raw as KeyWaitStatus;
       if (raw) this.need.stated(raw);
       this.applyKey();
+      this.pace();
     }, (error: unknown) => { if (this.keyHold && gen === this.keyGen && stopAsking(error)) this.stopKey(); });
   }
   private applyKey(): void {

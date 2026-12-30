@@ -26,9 +26,11 @@ export class Ad4mSpaces {
 
   private constructor(private reader: Reader, readonly url: string, private token: string, private writer?: Writer) {}
 
-  /** `changed`: a perspective came, went or has another name. Without a `writer` the spaces are for reading. `reader`: a line that is there or on its way. */
+  /** `changed`: a perspective came, went, has another name or is shared since now: not when only how it stands changed. Without a `writer` the spaces are for reading. `reader`: a line that is there or on its way. */
   static async open(url: string, token: string, changed: () => void, writer?: Writer, reader: Promise<Reader> = connect(url, token)): Promise<Ad4mSpaces> {
     const all = new Ad4mSpaces(await reader, url, token, writer);
+    // What whoever is told reads of the list: which there are, their names and addresses. How one stands is told by the space itself.
+    let told: string | undefined;
     all.reader.spaces((list) => {
       const now = new Set(list.map((h) => h.uuid));
       for (const [uuid, space] of all.spaces)
@@ -48,7 +50,8 @@ export class Ad4mSpaces {
           addPort(sourceOf(url, handle.uuid), space);
         }
       }
-      changed();
+      const said = JSON.stringify(list.map((h) => [h.uuid, h.name, h.sharedUrl]));
+      if (said !== told) (told = said), changed();
     });
     return all;
   }

@@ -209,8 +209,7 @@
    "live": [
     "perspective-added",
     "perspective-updated",
-    "perspective-removed",
-    "sync-state-change"
+    "perspective-removed"
    ],
    "make": {
     "create": {

@@ -15,7 +15,7 @@
 export const KEY_WAIT = 'Waiting for the key of this place: somebody who is in it has to be online';
 /** The first pull needs a moment: nothing is said before this. */
 export const QUIET_MS = 10_000;
-/** How often the open place reads that status, and only while it is open. */
+/** How often the open place reads that status: while it is open, and after its first {@link QUIET_MS} only while a key is awaited. */
 export const POLL_MS = 5_000;
 
 export interface KeyWaitStatus {

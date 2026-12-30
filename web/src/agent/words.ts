@@ -7,8 +7,8 @@
 import grammar from '../../../crates/ui-tree/src/vocab.rs?raw';
 import books from '../../../trees/examples/books.tree?raw';
 import loans from '../../../trees/examples/loans.tree?raw';
-import { APP } from '../brand';
-import type { Description } from '../describe';
+import { APP } from '../app/brand';
+import type { Description } from '../kinds/describe';
 import type { Turn } from './port';
 
 const CUT = '\n\n--- what the person says ---\n';

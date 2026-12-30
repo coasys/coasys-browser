@@ -5,8 +5,8 @@
  * Who is where: by signals to everybody in the space, for as long as they are there.
  */
 import type { Status } from '../node/source';
-import { Offers } from '../shapes';
-import type { Tree } from '../tree';
+import { Offers } from '../kinds/shapes';
+import type { Tree } from '../engine/tree';
 import { Around } from './around';
 import { Presence } from './presence';
 

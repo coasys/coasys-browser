@@ -6,11 +6,11 @@
  *
  * The two shapes come into a space with the first thing that needs them.
  */
-import { grown, MOST, type ShapeChange, type Version } from '../dna';
-import type { Beside } from '../dna-edit';
-import { TITLES } from '../names';
-import type { Shape } from '../shapes';
-import type { Put, Spot } from '../spots';
+import { grown, MOST, type ShapeChange, type Version } from '../dna/dna';
+import type { Beside } from '../dna/dna-edit';
+import { TITLES } from '../kinds/names';
+import type { Shape } from '../kinds/shapes';
+import type { Put, Spot } from '../map/spots';
 import type { Reader, Row } from './reader';
 
 const NS = 'coasys://browser/';

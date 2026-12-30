@@ -2,7 +2,7 @@
  * The room key, for the one place that is open. The space holds one of these and asks it.
  * The line and the timers live here.
  */
-import { KEY_WAIT, POLL_MS, QUIET_MS, stopAsking, waitingForKey, type KeyWaitStatus } from '../keywait';
+import { KEY_WAIT, POLL_MS, QUIET_MS, stopAsking, waitingForKey, type KeyWaitStatus } from '../app/keywait';
 
 export class RoomKey {
   private keyLine = '';

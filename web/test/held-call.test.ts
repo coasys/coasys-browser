@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Ad4mSpace } from '../src/ad4m/space';
 import { roomOf } from '../src/ad4m/we';
-import { part, textOf, type Tree } from '../src/tree';
+import { part, textOf, type Tree } from '../src/engine/tree';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const of = (cls: string, name: string) => ({ name, cls, parents: [], abstract: false, properties: [{ path: 'x#type', name: 'flag', has_value: cls }] });

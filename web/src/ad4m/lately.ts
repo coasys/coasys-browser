@@ -2,12 +2,12 @@
  * What is new. The space holds one of these and asks it.
  * The statements since a time, what others said last, and the links a new line is known by, live here.
  */
-import { type Tie, SELF } from '../shapes';
-import type { Tree } from '../tree';
-import { COUNTED } from '../unread';
+import { type Tie, SELF } from '../kinds/shapes';
+import type { Tree } from '../engine/tree';
+import { COUNTED } from '../panels/unread';
 import { SPOT_FIELD } from './kinds';
 import type { LinkSeen, Row } from './reader';
-import { SINCE } from '../since';
+import { SINCE } from '../panels/since';
 import { type Stated, sinceTree } from './since';
 import { ANSWERED, CHANNEL, COLLECTION, HOME, LINE, MESSAGE, TYPED } from './we';
 

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { REST } from '../src/ad4m/space';
-import { Log } from '../src/log';
-import { node as n, page, textOf, type Tree } from '../src/tree';
+import { Log } from '../src/engine/log';
+import { node as n, page, textOf, type Tree } from '../src/engine/tree';
 import { Executor, has, ids, LOOK, settle } from './executor';
 
 const sort = (field: string, way = 'asc') => n('ORDER', null, n('OBJECT', null, n('ENTRY', null, n('NAME', field), n('VALUE', way))));

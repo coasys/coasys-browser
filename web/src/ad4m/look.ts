@@ -2,7 +2,7 @@
  * The look and the name. The space holds one of these and asks it.
  * The dress, the look, what the place is called, and their timers live here.
  */
-import type { Tree } from '../tree';
+import type { Tree } from '../engine/tree';
 import { type Dress, DRESSED, dressOf } from './dress';
 import { type Handle, type LinkSeen, NAMELESS, type Reader, SCHEME, SPACE } from './reader';
 

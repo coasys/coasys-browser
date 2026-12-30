@@ -2,8 +2,8 @@
  * What a perspective says beside its shapes: how records move (AD4M's `SHACLFlow`), where each one is, and where
  * things stand on a canvas (We's `Placement`). Read here, and written as operations of the caller's own line.
  */
-import type { Flow, Run, Shape } from '../shapes';
-import { node, type Tree } from '../tree';
+import type { Flow, Run, Shape } from '../kinds/shapes';
+import { node, type Tree } from '../engine/tree';
 import type { Handle, Reader, Row } from './reader';
 
 /** The classes the executor keeps a run in. They are bookkeeping: their state is shown at the record they are about. */

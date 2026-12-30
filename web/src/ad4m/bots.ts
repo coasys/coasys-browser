@@ -5,8 +5,8 @@
  *
  * The space holds one of these and asks it. The maps live here.
  */
-import { authorOf } from '../botof';
-import { textOf, type Tree } from '../tree';
+import { authorOf } from '../kinds/botof';
+import { textOf, type Tree } from '../engine/tree';
 import type { LinkSeen } from './reader';
 
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];

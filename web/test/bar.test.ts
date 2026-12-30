@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { barOrder, type Rank } from '../src/hang';
+import { barOrder, type Rank } from '../src/kinds/hang';
 
 /** A place with the set of the states brought in first, then five more kinds, and the chat's words from the browser. */
 const kinds = (counts: Record<string, number> = {}): Rank[] => [

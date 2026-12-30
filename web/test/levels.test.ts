@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Went } from '../src/can';
-import { coded, Levels, PAGE, split } from '../src/levels';
-import { MemorySpace } from '../src/memory';
-import { recordOf } from '../src/record';
-import { node as n, part, type Tree } from '../src/tree';
+import type { Went } from '../src/engine/can';
+import { coded, Levels, PAGE, split } from '../src/workspace/levels';
+import { MemorySpace } from '../src/workspace/memory';
+import { recordOf } from '../src/kinds/record';
+import { node as n, part, type Tree } from '../src/engine/tree';
 import { tree } from './text';
 
 const action = (name: string, kind: string, ...params: Tree[]) => n('ACTION', null, n('NAME', name), n('KIND', kind), n('LABEL', `Do ${name}`), n('PARAMS', null, ...params));

@@ -4,10 +4,10 @@
  *
  * It is a session like those of the agent (`node/sessions.ts`), so it may read this one space and write nothing. It is taken away again.
  */
-import { type ShapeChange, shapeChange } from '../dna';
-import type { Draft } from '../dna-form';
-import type { Shape } from '../shapes';
-import { part, textOf, type Tree } from '../tree';
+import { type ShapeChange, shapeChange } from '../dna/dna';
+import type { Draft } from '../dna/dna-form';
+import type { Shape } from '../kinds/shapes';
+import { part, textOf, type Tree } from '../engine/tree';
 import type { Agents, Turn } from './port';
 import { proposals } from './words';
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { boxOf, fit, fixed, free, held, lineAt, meOn, overlap, type Shore, shoreOf, sideOf, type Spot, spotAt, type Stay, step, settle, xy } from '../src/land';
+import { boxOf, fit, fixed, free, held, lineAt, meOn, overlap, type Shore, shoreOf, sideOf, type Spot, spotAt, type Stay, step, settle, xy } from '../src/home/land';
 
 const WINDOWS = { phone: { w: 390, h: 792 }, wide: { w: 1440, h: 840 }, big: { w: 2560, h: 1392 }, laptop: { w: 1280, h: 660 }, small: { w: 380, h: 448 } };
 /** `n` places, a fifth of them mine, some with a word about their state. */

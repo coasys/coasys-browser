@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fits, LATE, SENDING } from '../src/ad4m/sent';
-import { outcome } from '../src/can';
-import { node as n, page, part, textOf, type Tree } from '../src/tree';
+import { outcome } from '../src/engine/can';
+import { node as n, page, part, textOf, type Tree } from '../src/engine/tree';
 import { Executor, ids, LOOK, settle } from './executor';
 
 const act = (address: string, name: string, values: Record<string, unknown> = {}): Tree => n('EMIT', null, n('OP', 'act', n('ARG', address), n('ARG', name), n('ARG', null, n('OBJECT', null, ...Object.entries(values).map(([k, v]) => n('ENTRY', null, n('NAME', k), Array.isArray(v) ? n('LIST', null, ...v.map((x) => n('VALUE', x as string))) : n('VALUE', v as string)))))));

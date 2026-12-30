@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { Ad4mSpace } from '../src/ad4m/space';
-import { KEY_WAIT, POLL_MS, QUIET_MS, waitingForKey, type KeyWaitStatus } from '../src/keywait';
+import { KEY_WAIT, POLL_MS, QUIET_MS, waitingForKey, type KeyWaitStatus } from '../src/app/keywait';
 
 const OPEN = 1_000_000;
 const after = OPEN + QUIET_MS;

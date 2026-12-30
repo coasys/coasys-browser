@@ -75,7 +75,7 @@ open during a call only.
 - **One way for all:** through the host only when everybody is at it. Each says which way they go, and from person to person wins.
   A host may say that it passes calls on and nobody gets to it: that is known when it listens on its own computer alone (`sfu.status`,
   `web/src/node/passes.ts`), and otherwise after eight seconds without a packet. Then all go from person to person.
-- **The call bar** says “Through the host”, and “Turn off relay” once it is on. When that line is grey because not everybody is at the same host, it says “Only when everybody is at the same host”. The same choice sits behind the devices, and it is one for the whole call (`web/src/ways.ts`).
+- **The call bar** says “Through the host”, and “Turn off relay” once it is on. When that line is grey because not everybody is at the same host, it says “Only when everybody is at the same host”. The same choice sits behind the devices, and it is one for the whole call (`web/src/calls/ways.ts`).
 - **No way:** who can not be reached after 25 seconds is named in a sentence. The servers in between (STUN, TURN) are those of the host's setting
   `sfu_ice_servers`; without it there is public STUN and no relay, as in We.
 - **Servers of one's own** (`ice.ts`): “STUN and TURN servers”, before a call, in the call, and under This app as “Calls: STUN and TURN servers”. It takes addresses (stun:, turn:, turns:)

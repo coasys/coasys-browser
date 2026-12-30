@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { profileFrom } from '../src/ad4m/people';
-import { shownOf, whoFrom } from '../src/profile';
-import { node } from '../src/tree';
+import { shownOf, whoFrom } from '../src/people/profile';
+import { node } from '../src/engine/tree';
 
 const did = (n: string) => `did:key:z6Mk${n.repeat(44).slice(0, 44)}`;
 const A = did('a');

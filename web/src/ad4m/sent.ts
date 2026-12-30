@@ -7,8 +7,8 @@
  * So nothing is compared, and nothing goes away and comes back. On a no it goes at once. When the line broke nobody knows: it stays, marked
  * as that, until a reading that began after the line was back.
  */
-import { held } from '../undo';
-import { part, textOf, type Tree } from '../tree';
+import { held } from '../panels/undo';
+import { part, textOf, type Tree } from '../engine/tree';
 import type { Query } from './ask';
 
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];

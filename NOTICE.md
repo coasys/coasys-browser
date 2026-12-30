@@ -20,6 +20,7 @@
   - `web/src/own/treeLayout.ts` from `packages/graph-system/layouts/src/deterministic.ts` (`treeLayout` and what it calls), with the types it reads from `packages/graph-system/protocol/src/layout.ts`
   - `web/src/own/spanningForest.ts` from `packages/schema-system/shared/src/spanningForest.ts`
   Their tests are in `web/test/strip.test.ts`, `worklet.test.ts`, `tiling.test.ts`, `tree.test.ts` and `spanning.test.ts`.
+  - `web/src/node/ai.ts` joins the functions the page uses from `packages/backend-system/ad4m/src/modelAdminAdapter.ts`, `packages/app-shell/src/shared/stores/runtime/aiModelDraft.ts` and `packages/app-shell/src/shared/stores/runtime/localAiView.ts`, same commit and licence. It does not import a type of `@we/backend-shared`. `shown` reads the host's answers straight into the sentences those files produced. `web/test/ai-shown.test.ts` keeps the outputs recorded from We before that.
 - The icons are those of Phosphor, `@phosphor-icons/core` 2.1.1, all of them, unchanged but for the wrapper of each drawing. They are in the page of the web and in the package:
 
       MIT License

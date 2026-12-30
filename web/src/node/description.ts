@@ -6,7 +6,7 @@
  * This file, `description.json` and `map.json` are the only places where a method of the executor is named.
  */
 import said from './description.json';
-import { AI_SERVICES } from '../../../.we/packages/app-shell/src/shared/stores/runtime/aiModelDraft';
+import { AI_SERVICES } from './ai';
 
 export interface ActionMeta {
   /** Whose guard says who may do it: the call itself, or the one that counts of several (`by`). */

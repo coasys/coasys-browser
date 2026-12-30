@@ -4,9 +4,7 @@
  * plain ones in the same trees. Like `description.json`, this file may name calls, and nothing outside the adapters does.
  */
 import { AI_SERVER_INSTALL_LINKS, Literal } from '@coasys/ad4m';
-import { toLocalHardware, toLocalPlan, toLocalProgress, toLocalStatus, toModelStatus } from '../../../.we/packages/backend-system/ad4m/src/modelAdminAdapter';
-import { describeLocalAi } from '../../../.we/packages/app-shell/src/shared/stores/runtime/localAiView';
-import { EMPTY_ENDPOINT_FORM, endpointFormFrom, endpointName, withService, apiKeyProblem, maxContextProblem, toEndpointDraft, describeDetected, describeEndpoint, describeModel } from '../../../.we/packages/app-shell/src/shared/stores/runtime/aiModelDraft';
+import { EMPTY_ENDPOINT_FORM, endpointFormFrom, endpointName, withService, apiKeyProblem, maxContextProblem, toEndpointDraft, shown } from './ai';
 
 
 import { pictureFrom, profileFrom } from '../ad4m/people';
@@ -140,41 +138,21 @@ async function aiSetup(o: Own): Promise<Row> {
   const canConfigureAi = permits('ai.addModel'), canManageAiEndpoints = permits('ai.endpoints');
   const canUseLocalAi = permits('ai.localStatus'), canConfigureLocalAi = permits('ai.localInstall');
   const pending = [...((o.kept.get('aiPending') as Map<number, string> | undefined)?.values() ?? [])];
-  let localAi: unknown = { loaded: false, installed: false, installing: false, items: [], gpus: [], runtimes: [], notes: [], planNotes: [], reasons: [], unavailable: [] };
-  if (canUseLocalAi) {
-    const [status_, hardware_, plan_] = await Promise.all([read('ai.localStatus'), read('ai.localHardware'), read('ai.localPlan')]);
-    const progress = o.kept.get('progress');
-    localAi = describeLocalAi({
-      hardware: toLocalHardware(hardware_ as Parameters<typeof toLocalHardware>[0]),
-      plan: toLocalPlan(plan_ as Parameters<typeof toLocalPlan>[0]),
-      status: toLocalStatus(status_ as Parameters<typeof toLocalStatus>[0]),
-      progress: progress ? toLocalProgress(progress as Parameters<typeof toLocalProgress>[0]) : null,
-      installingHere: pending.includes('install') || pending.includes('useModel'), operator: canConfigureLocalAi,
-    });
-  }
-  const endpointKinds: Record<string, Parameters<typeof describeEndpoint>[0]['kind']> = {
-    OLLAMA: 'ollama', LLAMA_SERVER: 'llama-server', VLLM: 'vllm', OPEN_AI: 'openai',
-    ANTHROPIC: 'anthropic', OPEN_AI_AUDIO: 'openai-audio', OPEN_AI_COMPATIBLE: 'openai-compatible',
-  };
-  const publicEndpoints = endpoints.slice(0, 100).map(e => ({
-    id: String(e.id), name: String(e.name), baseUrl: String(e.baseUrl), kind: endpointKinds[String(e.kind)] ?? 'openai-compatible',
-    hasApiKey: Boolean(e.hasApiKey), capabilities: [], managed: Boolean(e.managed),
-    health: { state: String(object(e.health).state ?? 'unknown').toLowerCase() as Parameters<typeof describeEndpoint>[0]['health']['state'],
-      detail: String(object(e.health).detail ?? ''), models: (object(e.health).servedModels ?? []) as string[] },
-  }));
-  const publicModels = models.slice(0, 100).map(m => ({
-    id: String(m.id), name: String(m.name), kind: (aiKinds[String(m.modelType)] ?? 'llm') as Parameters<typeof describeModel>[0]['kind'],
-    endpointId: String(m.endpointId), remoteModel: String(m.remoteModel), isDefault: defaults.has(m.id),
-    status: toModelStatus(m.status as Parameters<typeof toModelStatus>[0]),
-  }));
+  const progress = o.kept.get('progress');
+  const [status_, hardware_, plan_] = canUseLocalAi
+    ? await Promise.all([read('ai.localStatus'), read('ai.localHardware'), read('ai.localPlan')])
+    : [null, null, null];
+  const picture = shown({
+    models, endpoints, detected: rows(o.kept.get('detected')), defaultIds: [...defaults],
+    hardware: hardware_, plan: plan_, status: status_, progress,
+    useLocal: canUseLocalAi, installingHere: pending.includes('install') || pending.includes('useModel'), operator: canConfigureLocalAi,
+  });
   return {
     canManageAi: permits('ai.models'), canConfigureAi, canManageAiEndpoints, canUseLocalAi, canConfigureLocalAi,
     // What one may not do is not on the page: why it is not, is.
     why: canConfigureAi ? '' : 'You can use these models, not change them: who runs this host adds models and servers.',
     aiSetupOptions: [...(canConfigureLocalAi ? ['local'] : []), ...(canConfigureAi ? ['server', 'skip'] : [])],
-    pending, error: String(o.kept.get('aiError') ?? ''), localAi, aiDetectedEndpoints: rows(o.kept.get('detected')).map(e => describeDetected({ kind: endpointKinds[String(e.kind)] ?? 'openai-compatible', baseUrl: String(e.baseUrl), capabilities: [], models: (e.servedModels ?? []) as string[] })), aiInstallLinks: [{ label: 'Ollama', url: AI_SERVER_INSTALL_LINKS.ollama }, { label: 'speaches', url: AI_SERVER_INSTALL_LINKS.speaches }],
-    aiModels: publicModels.map(m => describeModel(m, publicEndpoints)),
-    aiEndpoints: publicEndpoints.map(e => describeEndpoint(e, publicModels)),
+    pending, error: String(o.kept.get('aiError') ?? ''), ...picture, aiInstallLinks: [{ label: 'Ollama', url: AI_SERVER_INSTALL_LINKS.ollama }, { label: 'speaches', url: AI_SERVER_INSTALL_LINKS.speaches }],
     aiTasks: rows(tasks_).slice(0, 100).map(t => ({ id: String(t.taskId ?? t.id), name: String(t.name ?? t.taskId ?? t.id), systemPrompt: String(t.systemPrompt ?? '') })),
   };
 }

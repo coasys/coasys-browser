@@ -130,8 +130,8 @@ export interface Reader {
   kinds(uuid: string): Promise<{ all: number; unchecked: number }>;
   /** Over what a shared space is shared, in one sentence: from what the node says of its link language. */
   over?(uuid: string): Promise<{ say: string } & ReturnType<typeof overParts> | undefined>;
-  /** What a shared space is called in its own data: nothing while that has not come, or when nobody wrote it. */
-  spaceName(uuid: string, url: string): Promise<string | undefined>;
+  /** What a shared space is called in its own data, and its own record there: no name while that has not come, or when nobody wrote it. */
+  spaceName(uuid: string, url: string): Promise<{ name?: string; record?: string } | undefined>;
   /** What its record says its look is worked out from: the same for everybody in it. */
   spaceLook(uuid: string, url: string): Promise<string | undefined>;
   /** Every statement of a space that was made from a time on, with who made it. */
@@ -197,6 +197,14 @@ const ownIn = (links: Said[], url: string): string | undefined => links.filter((
 export function lookIn(links: Said[], url: string): string | undefined {
   const own = ownIn(links, url);
   return (own && links.filter((l) => l.data.predicate === SPACE.uuid && l.data.source === own).sort(byTime).map((l) => line(text(l.data.target), 80)).find(Boolean)) || undefined;
+}
+/**
+ * What the records that say they are a space say: all that `nameIn` and `lookIn` read, without every name and address of the
+ * space. `ask` is one read of links by `source`, `predicate` and `target`, in the executor's own parameters.
+ */
+export async function recordsSaid(ask: (q: { source?: string; predicate?: string; target?: string }) => Promise<Said[]>): Promise<Said[]> {
+  const records = new Set((await ask({ predicate: SPACE.type, target: SPACE.is })).map((l) => l.data.source));
+  return (await Promise.all([...records].map((source) => ask({ source })))).flat();
 }
 /** What a space is called by that record. */
 export function nameIn(links: Said[], url: string): string | undefined {
@@ -357,12 +365,11 @@ export async function connect(url: string, token: string, patient = false): Prom
       return { say: overOf(meta, from), ...overParts(meta, from) };
     },
     async spaceName(uuid, url) {
-      const [urls, names] = await Promise.all([SPACE.url, SPACE.name].map((predicate) => ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate })) as unknown as Promise<Said[]>));
-      return nameIn([...urls, ...names], url);
+      const said = await recordsSaid((q) => ad4m.perspective.queryLinks(uuid, new LinkQuery(q)) as unknown as Promise<Said[]>);
+      return { name: nameIn(said, url), record: ownIn(said, url) };
     },
     async spaceLook(uuid, url) {
-      const said = await Promise.all([SPACE.url, SPACE.uuid].map((predicate) => ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate })) as unknown as Promise<Said[]>));
-      return lookIn(said.flat(), url);
+      return lookIn(await recordsSaid((q) => ad4m.perspective.queryLinks(uuid, new LinkQuery(q)) as unknown as Promise<Said[]>), url);
     },
     async flowStates(uuid) {
       const list = await ad4m.perspective.flowStates(uuid);

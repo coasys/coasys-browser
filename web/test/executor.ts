@@ -58,6 +58,8 @@ export class Executor {
   /** `shared`: a neighbourhood with these members beside me. `blind`: this session may not ask who is in it, and may not write. */
   /** What a joined space says it is called, in its own data. */
   named?: string;
+  /** Its own record there, as the name was read from it. */
+  record?: string;
   looks?: string;
   nameAsks = 0;
   /** Links the host has judged, as `since` gives them back. */
@@ -88,7 +90,7 @@ export class Executor {
         for (const [key, dir] of [...(q.order ?? [])].reverse()) rows.sort((a, b) => { const [x, y] = [a, b].map((r) => String(r[key === 'timestamp' ? 'createdAt' : key] ?? '')); return (x < y ? -1 : x > y ? 1 : 0) * (dir === 'DESC' ? -1 : 1); });
         return { rows: rows.slice(q.offset ?? 0, (q.offset ?? 0) + (q.limit ?? Infinity)).map((r) => (this.sent++, q.properties ? { id: r.id } : { ...r })), total: rows.length };
       },
-      spaceName: async () => (this.nameAsks++, this.named),
+      spaceName: async () => (this.nameAsks++, { name: this.named, record: this.record }),
       spaceLook: async () => this.looks,
       kinds: async () => ({ all: 0, unchecked: 0 }),
       flows: async () => [...this.flows, ...this.said()],

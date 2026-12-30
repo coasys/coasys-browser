@@ -21,7 +21,7 @@ test('a shared space without kinds says why, and they are there when the node co
 
 test('who made a space is not told to wait, and nobody who has been told its name is', async () => {
   const writer = { may: () => ({ open: true }), knows: () => false, renames: () => false, shapes: () => true, carries: async () => [] };
-  const reader = (name?: string) => ({ me: 'did:me', onGap: () => () => {}, profile: () => null, watch: () => () => {}, spaceName: async () => name, spaceLook: async () => undefined, shapes: async () => [], flows: async () => [], kinds: async () => ({ all: 0, unchecked: 0 }), query: async () => ({ rows: [], total: 0 }), links: async () => [] });
+  const reader = (name?: string) => ({ me: 'did:me', onGap: () => () => {}, profile: () => null, watch: () => () => {}, spaceName: async () => ({ name }), spaceLook: async () => undefined, shapes: async () => [], flows: async () => [], kinds: async () => ({ all: 0, unchecked: 0 }), query: async () => ({ rows: [], total: 0 }), links: async () => [] });
   const at = async (handle: string, name?: string) => {
     const space = new Ad4mSpace(reader(name) as never, { uuid: 'u', name: handle, sharedUrl: 'neighbourhood://x' }, () => {}, writer as never);
     space.open('');
@@ -38,7 +38,7 @@ test('who made a space is not told to wait, and nobody who has been told its nam
 test('who joined and has nothing of the place yet is not offered to begin its kinds, also when the node says that it is in step', async () => {
   let come = false;
   const writer = { may: () => ({ open: true }), knows: () => false, renames: () => false, shapes: () => true, carries: async () => ['signals'] };
-  const reader = { me: 'did:me', onGap: () => () => {}, profile: () => null, watch: () => () => {}, spaceName: async () => (come ? 'Plan' : undefined), spaceLook: async () => undefined, shapes: async () => [], flows: async () => [], kinds: async () => ({ all: 0, unchecked: 0 }), query: async () => ({ rows: [], total: 0 }), links: async () => [] };
+  const reader = { me: 'did:me', onGap: () => () => {}, profile: () => null, watch: () => () => {}, spaceName: async () => ({ name: come ? 'Plan' : undefined }), spaceLook: async () => undefined, shapes: async () => [], flows: async () => [], kinds: async () => ({ all: 0, unchecked: 0 }), query: async () => ({ rows: [], total: 0 }), links: async () => [] };
   const begins = async (author: string, name = 'neighbourhood://x') => {
     const space = new Ad4mSpace(reader as never, { uuid: 'u', name, sharedUrl: 'neighbourhood://x', state: 'SYNCED', author } as never, () => {}, writer as never);
     space.open('');

@@ -10,6 +10,8 @@ const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => 
 
 export class Look {
   private called?: string;
+  /** The space's own record, once its name was read from it. */
+  private record?: string;
   private unwatchName?: () => void;
   private nameTimer: ReturnType<typeof setTimeout> | 0 = 0;
   /** `null`: its record does not say. */
@@ -59,7 +61,9 @@ export class Look {
     const handle = this.need.handle();
     if (!handle.name.startsWith(SCHEME)) return handle.name;
     if (!this.unwatchName) {
-      this.unwatchName = this.need.reader.watch(handle.uuid, (l) => { if (l.predicate === SPACE.name || l.predicate === SPACE.url) this.nameTimer ||= setTimeout(() => ((this.nameTimer = 0), this.askName()), this.need.together); });
+      // Its name is read from its own record. Until that is known, a record that says it is a space may be it.
+      const names = (l: LinkSeen) => (l.predicate === SPACE.name || l.predicate === SPACE.url ? !this.record || l.source === this.record : !this.record && l.predicate === SPACE.type && l.target === SPACE.is);
+      this.unwatchName = this.need.reader.watch(handle.uuid, (l) => { if (names(l)) this.nameTimer ||= setTimeout(() => ((this.nameTimer = 0), this.askName()), this.need.together); });
       this.askName();
     }
     return this.called ?? NAMELESS;
@@ -67,7 +71,8 @@ export class Look {
   private askName(): void {
     this.need.ask('name', async () => {
       const handle = this.need.handle();
-      const now = await this.need.reader.spaceName(handle.uuid, handle.sharedUrl ?? handle.name);
+      const { name: now, record } = (await this.need.reader.spaceName(handle.uuid, handle.sharedUrl ?? handle.name)) ?? {};
+      this.record = record;
       if (!now || now === this.called) return;
       this.called = now;
       this.need.logged();
@@ -84,7 +89,7 @@ export class Look {
     const { uuid, sharedUrl, name } = this.need.handle();
     if (!sharedUrl) return (this.begun = true), uuid;
     if (!this.unwatchLook) {
-      this.unwatchLook = this.need.reader.watch(uuid, (l) => { if (l.author) this.need.passed(l.author); if (!this.looks && (l.predicate === SPACE.uuid || l.predicate === SPACE.url)) this.lookTimer ||= setTimeout(() => ((this.lookTimer = 0), this.askLook()), this.need.together); });
+      this.unwatchLook = this.need.reader.watch(uuid, (l) => { if (l.author) this.need.passed(l.author); if (!this.looks && (l.predicate === SPACE.uuid || l.predicate === SPACE.url || (l.predicate === SPACE.type && l.target === SPACE.is))) this.lookTimer ||= setTimeout(() => ((this.lookTimer = 0), this.askLook()), this.need.together); });
       this.askLook();
     }
     return this.looks ?? (this.begun || (this.looks === undefined && !name.startsWith(SCHEME)) ? uuid : sharedUrl);

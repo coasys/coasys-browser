@@ -48,13 +48,22 @@ test('a name that is changed replaces the old one, and the picture stays', async
   assert.ok(sent.some(([t]) => t === 'perspective.remove'));
 });
 test('a joined space stands in the list of the node by its name, never by its address', async () => {
-  const link = (uuid: string) => [['we://url', uuid], ['we://name', 'Lantern']].map(([predicate, s]) => ({ data: { source: 'own', predicate, target: `literal:string:${s}` }, timestamp: '1' }));
+  const said = (source: string, predicate: string, target: string) => ({ data: { source, predicate, target }, timestamp: '1' });
+  const space = [
+    said('own', 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', 'we://Space'), said('own', 'we://url', 'literal:string:b'), said('own', 'we://name', 'literal:string:Lantern'),
+    said('other', 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', 'we://Space'), said('other', 'we://url', 'literal:string:elsewhere'), said('other', 'we://name', 'literal:string:Another'),
+    said('note', 'we://name', 'literal:string:Not a space'), said('note', 'we://body', 'literal:string:a long text'),
+  ];
   const rows = [{ uuid: 'a', name: 'Mine' }, { uuid: 'b', name: 'neighbourhood://b', sharedUrl: 'neighbourhood://b' }, { uuid: 'c', name: 'neighbourhood://c', sharedUrl: 'neighbourhood://c' }];
   const { o, sent } = own({ 'perspective.all': rows });
   const plain = o.rpc.call;
-  o.rpc.call = (async (type: string, params: { uuid: string; query: { predicate: string } }) => (type === 'perspective.queryLinks' ? (params.uuid === 'b' ? link('b').filter((l) => l.data.predicate === params.query.predicate) : []) : plain(type, params as never))) as never;
+  const asked: Record<string, unknown>[] = [];
+  // As the executor reads: by its own flat parameters, and anything else it does not know is not looked at.
+  o.rpc.call = (async (type: string, p: Record<string, string>) => (type === 'perspective.queryLinks' ? (asked.push(p), p.uuid === 'b' ? space.filter(({ data }) => (['source', 'predicate', 'target'] as const).every((k) => !p[k] || data[k] === p[k])) : []) : plain(type, p as never))) as never;
   assert.deepEqual(((await READS.spaces(o)) as { name: string }[]).map((r) => r.name), ['Mine', 'Lantern', 'A space from a link']);
   assert.equal(sent.length, 1);
+  assert.ok(asked.every((p) => !('query' in p) && (p.source || (p.predicate && p.target))), 'no read of a whole space');
+  assert.deepEqual(asked.filter((p) => p.uuid === 'b' && p.source).map((p) => p.source).sort(), ['other', 'own'], 'its records are read by their source');
 });
 const chooser = (more = {}) => { const used: unknown[] = []; return { used, chooser: { choices: async () => [{ id: 'small-q4', size: 0.8e9, memory: 2e9, licence: 'Apache-2.0', here: false, on: false }, { id: 'huge-q4', size: 16.6e9, memory: 20e9, licence: 'Apache-2.0', here: false, on: false }], use: async (...a: unknown[]) => void used.push(a), stop: () => {}, now: () => undefined, was: () => undefined, changed: () => {}, ...more } }; };
 test('the model for writing is chosen by the person: each with its size, and one that is too large can not be', async () => {

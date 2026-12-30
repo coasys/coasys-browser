@@ -1589,11 +1589,12 @@ export class Ad4mSpace implements PageSource {
   // ---- who is where: by signals to everybody in the space, for as long as they are there ----
 
   private later?: ReturnType<typeof setTimeout>;
-  /** The node calls it another thing now, or it is shared since a moment: whoever wanted to know who is here is told from then on. */
+  /** The node calls it another thing now, it stands otherwise, or it is shared since a moment: whoever wanted to know who is here is told from then on. */
   now(handle: Handle): void {
-    const { name: had, author } = this.handle;
+    const { name: had, author, state } = this.handle;
     this.handle = handle;
-    if (handle.author !== author) this.log.push({ address: '' }), this.tell();
+    // How it stands (`SYNC`) is told here only: the list of the spaces is not told of that.
+    if (handle.author !== author || handle.state !== state) this.log.push({ address: '' }), this.tell();
     // A name one gave it oneself is what the page reads. The list says it changed: the open place is told.
     if (handle.name !== had && !handle.name.startsWith(SCHEME)) {
       this.log.push({ address: '' });

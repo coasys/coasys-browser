@@ -4,12 +4,9 @@
  * The graph view wants its own shape of nodes and edges. That is made here, next to it, from the trees
  * the source answers; nothing else on the page knows that shape.
  */
-import '@we/graph-solid/styles';
+import { createMemo, createSignal, Match, onCleanup, Switch } from 'solid-js';
 
-import { GraphView, type GraphHostBindings } from '@we/graph-solid';
-import { spanningForest } from '@we/schema-shared';
-import { createMemo, createSignal, onCleanup, Show } from 'solid-js';
-
+import { type GraphHostBindings, GraphView, spanningForest } from '../components/libraries/we';
 import { engine, open, textOf, type Tree, watch } from '../engine/engine';
 import { titleOf } from '../kinds/names';
 import { useSource } from '../engine/renderer';
@@ -98,15 +95,16 @@ export function TreeCanvas(props: { shapes?: string[]; link?: string; whole?: bo
 
 /**
  * A We template's own graph view. Only the canvas of the space itself has test data behind it, and it
- * is drawn as a tree, whichever arrangement the template asks for. Any other graph says that it is
- * not here, so that no page shows data that is not its own.
+ * is drawn as a tree, whichever arrangement the template asks for. One that brings its points and lines
+ * itself is drawn as it is. Any other graph says that it is not here, so that no page shows data that is not its own.
  */
-export function TemplateGraph(props: { seeds?: { source?: string; options?: { canvas?: string } } }) {
+export function TemplateGraph(props: { seeds?: { source?: string; options?: { canvas?: string } }; height?: string }) {
   const isSpaceCanvas = () => props.seeds?.source === 'canvas' && props.seeds.options?.canvas === 'canvas-root';
   return (
-    <Show when={isSpaceCanvas()} fallback={<div class="missing">{`This graph (${props.seeds?.source ?? 'no source'}) is not in the prototype`}</div>}>
-      <TreeCanvas />
-    </Show>
+    <Switch fallback={<div class="missing">{`This graph (${props.seeds?.source ?? 'no source'}) is not in the prototype`}</div>}>
+      <Match when={isSpaceCanvas()}><TreeCanvas /></Match>
+      <Match when={props.seeds?.source === 'static'}><GraphView width="100%" height={props.height ?? '100%'} seeds={props.seeds as never} layout={{ type: 'forest', options: {} }} behaviours={['select', 'pan-zoom']} host={host} /></Match>
+    </Switch>
   );
 }
 

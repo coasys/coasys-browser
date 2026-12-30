@@ -109,6 +109,8 @@ and the lines are records again (`web/src/calls/transcript.ts`). → [docs/calls
 | The names of some kinds, for chat, calls and goals, so that both programs read the same records (`web/src/ad4m/we.ts`, `trees/bundles`) | The map, the home, the page around a place |
 | In the desktop program: how the executor is started, and the window for the ID (`desktop/electron/we`) | |
 
+Each piece, the file it comes in through, and why: [docs/we.md](docs/we.md).
+
 ## Work on it
 
     scripts/engine.sh                                  # the engine for the page, after a change in crates/

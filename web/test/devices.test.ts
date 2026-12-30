@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Devices, type DeviceAccess } from '../src/devices';
+import { ASKING, Devices, type DeviceAccess } from '../src/devices';
 
 class Track extends EventTarget {
   enabled = true;
@@ -149,4 +149,23 @@ test('none there, one that goes, and leaving while one is still asked for', asyn
   go();
   await start;
   assert.ok(c.made.length && c.made.every((t) => t.readyState === 'ended'), 'no microphone stays open that nobody can close');
+});
+
+test('a browser that waits for an answer: that is said, and what it gives later goes into the call', async () => {
+  const { d, sent, how, line } = desk();
+  let allow = () => {};
+  how.slow = new Promise((ok) => (allow = ok));
+  const started = d.start();
+  assert.equal(d.asks, true);
+  assert.equal(d.state.note, '', 'not at once: mostly it is a moment');
+  await new Promise((r) => setTimeout(r, 2700));
+  assert.equal(d.state.note, ASKING);
+  // One is in the call by now, with nothing to send.
+  assert.equal(d.outgoing().getTracks().length, 0);
+  const told = d.sendTo(line);
+  allow();
+  await Promise.all([started, told]);
+  assert.equal(d.asks, false);
+  assert.equal(d.state.note, '');
+  assert.deepEqual(sent.map(([kind, t]) => [kind, t?.from]), [['audio', 'audio-1'], ['video', 'video-1']]);
 });

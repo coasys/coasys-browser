@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { proposal } from './flow-by-mcp.mjs';
-import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
+import { Ad4mClient, counter, launch, person, poll, sourceOf, openKey } from './lib.mjs';
 import { STATES, street } from './soa-street.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
@@ -123,6 +123,7 @@ async function old() {
   ok('before: and the offer is gone', (await add.count()) === 0);
   ok('before: no thing got another colour', (await colours()) === was, [was, await colours()]);
   await p.go('before|');
+  await openKey(p.page);
   const all = p.page.locator('.map-legend [data-say=strays]');
   ok('before: old yellow ones with nothing below are named, and can all become leaves', /Make all 6 a leaf/.test(await all.innerText()), await all.innerText());
   await shot(p, 'old-yellow');
@@ -231,7 +232,9 @@ async function nodes() {
   await pick(m, M, 'The big one');
   ok('bot: the two old yellow parts are not whole, so nobody can agree yet, and it says why', !(await strip(m)).steps.includes('Agree to the parts') && /not broken down to its end/.test((await strip(m)).note), await strip(m));
   await m.page.evaluate(() => window.browser.map.choose(undefined));
+  await openKey(m.page);
   await m.page.locator('.map-legend [data-say=strays]').click();
+  await m.page.keyboard.press('Escape');
   await poll(async () => (await thing(m, M, 'The second part'))?.at === 'Build: ready', 15_000);
   await pick(m, M, 'The big one');
   await poll(async () => (await strip(m))?.steps.includes('Agree to the parts'), 10_000);

@@ -320,7 +320,7 @@ export class Sheet {
       this.srow(at?.name ?? 'Your host', { icon: 'hard-drives', divided: false, sub: at?.says, end: this.host.door && this.host.leave ? [this.sbtn('Connection', () => this.host.door!())] : [] }),
       ...(who ? [this.srow('Address', { icon: 'link', end: [el('span', 'value', who.url)] })] : []),
       ...(whose ? [this.srow('Who runs it', { icon: 'user-circle', end: [el('span', 'value', whose === 'guest' ? (who?.byCoasys ? 'Coasys' : who?.name ?? 'Somebody else: you are a guest here') : whose === 'own' ? 'You: it is your own host' : 'You: this app runs it, on this computer')] })] : []),
-      ...(this.host.change ? [this.srow('Change host', { icon: 'arrows-left-right', sub: 'Signs you out of this host. Then pick another, or add one by its address. Your perspectives stay on this one.', end: [this.sureBtn('Change host', () => this.host.change!(), { confirm: 'Change host? You are signed out of this host — your perspectives stay on it.' })] })] : []),
+      ...(this.host.change ? [this.srow('Change host', { icon: 'arrows-left-right', sub: 'Signs you out of this host. Then pick another, or add one by its address. Your perspectives stay on this one.', end: [this.sureBtn('Change host', () => this.host.change!(), { confirm: 'Change host? You are signed out of this host. Your perspectives stay on it.' })] })] : []),
     ] });
     return [card, this.ways(), ...this.lacking()];
   }
@@ -442,8 +442,8 @@ export class Sheet {
     const unlocked = ap?.fields.find((f) => f.name === 'isUnlocked')?.value;
     const identity = this.noun('Identity');
     const ideeds = identity ? this.deedsOf(identity.source, 'Identity') : [];
-    const rotate = ideeds.find((d) => /replace the master key/i.test(d.title));
-    const restore = ideeds.find((d) => /bring one back/i.test(d.title));
+    const rotate = ideeds.find((d) => /replace master key/i.test(d.title));
+    const restore = ideeds.find((d) => /^restore your id/i.test(d.title));
     const lock = agent ? this.deedButtons(this.idOf(agent.source, 'Agent'), { keep: (a) => /lock|unlock/i.test(a.title) }) : [];
     const leave = persons && this.deedsOf(persons.source, 'Person').find((d) => /leave|unlink|remove this/i.test(d.title));
     const add = persons && this.deedsOf(persons.source, 'Person').find((d) => d !== leave && (d.makes || /add|link|creat/i.test(d.title)));
@@ -455,8 +455,8 @@ export class Sheet {
         this.far(Boolean(rotate), this.srow('Master key', { icon: 'shield-check', sub: `Links and removes your devices. Keep it on a device you trust.${rotate ? '' : ' It is replaced on the device that holds it: your phone, or the Coasys Browser app.'}`, end: rotate ? [this.askBtn('Replace master key', rotate)] : [] })),
         // The lock of the host's own keys: whether they are open, and the way to change that.
         ...(lock.length ? [this.srow(unlocked === 'yes' ? 'Unlocked on this host' : 'Unlock on this host', { icon: 'fingerprint', sub: unlocked === 'yes' ? 'The key is open while the host runs.' : 'With the passphrase it was started with', end: lock })] : []),
-        this.far(Boolean(restore), this.srow('Recovery phrase', { icon: 'lock-key', sub: `Shown once when you made your identity. Use it to restore your identity on a new device or replace your master key.${restore ? '' : ' To restore, take “Bring one back” in the Coasys Browser app, on a computer that has no identity yet.'}`, end: restore ? [this.askBtn('Restore with recovery phrase', restore)] : [] })),
-        ...(leave ? [this.srow('Remove this computer', { icon: 'trash', sub: 'It leaves your identity and is signed out. What it did before stays yours.', end: [this.sbtn('Remove', () => this.ask(leave, card), { tone: 'danger' })] })] : []),
+        this.far(Boolean(restore), this.srow('Recovery phrase', { icon: 'lock-key', sub: `Shown once when you made your ID. Use it to restore your ID on a new device or replace your master key.${restore ? '' : ' To restore, use “Restore your ID” in the Coasys Browser app, on a computer that has no ID yet.'}`, end: restore ? [this.askBtn('Restore with recovery phrase', restore)] : [] })),
+        ...(leave ? [this.srow('Remove this computer', { icon: 'trash', sub: 'It leaves your ID and is signed out. What it did before stays yours.', end: [this.sbtn('Remove', () => this.ask(leave, card), { tone: 'danger' })] })] : []),
         ...(add ? [this.srow('Add a device', { icon: 'plus', sub: 'It gets a copy of your key.', end: [this.askBtn('Add a device', add)] })] : []),
         ...(agent && ap ? this.fields(this.idOf(agent.source, 'Agent'), ['did']) : []),
         ...(agent ? this.missing('Agent') : []),

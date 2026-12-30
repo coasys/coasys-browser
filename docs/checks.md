@@ -24,7 +24,7 @@ for the tab, and can be looked into from outside (`window.browser`).
 
 ## Without a node
 
-What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts/units.mjs`, the build, `check.mjs` and `check-harm.mjs`.
+What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts/units.mjs`, `scripts/copy-check.mjs` (the Coasys ID term list in the strings, with `--self` for its own words), the build, `check.mjs` and `check-harm.mjs`.
 
     (cd web && pnpm exec tsc --noEmit)
     cargo test; node scripts/units.mjs
@@ -34,6 +34,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
     WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all
     node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
+    node scripts/check-switch.mjs                                 # the switch at the top, the column under the tools, the last line of a call: nothing lies on anything, in four sizes
     node scripts/check-lay.mjs                                    # the tool bar stays at the left of the map beside a call and the side panel
     node scripts/check-ask-room.mjs                               # the line at the bottom: its three heights, in a call, on a phone, and nothing on anything
     node scripts/check-begin.mjs                                 # signed out: one green way in with the Coasys ID, the same at home and in the examples
@@ -45,7 +46,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     PORT=4179 node scripts/check-theme.mjs                        # any theme after any other, against a fresh page, and a space as a map
     node scripts/check-names.mjs                                  # no file outside the adapters names a call of the executor
     node scripts/check-me.mjs                                     # Me over the page, with nothing invented
-    node scripts/check-id-window.mjs                              # master-key acts open the identity page, or a code for the phone
+    node scripts/check-id-window.mjs                              # master-key acts open the Coasys ID page, or a code for the phone
     node scripts/check-one-watch.mjs                              # one events.watch on a line: only web/src/node/rpc.ts calls it
 
 `check-names.mjs` is not in CI, and four of its eight parts are red (29 Dec 2026): `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
@@ -87,6 +88,8 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-bare.mjs                      # a joined space whose kinds the node holds back
     AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
     AD4M_WORLD=… [PART=two|phone|big] node scripts/check-callnodes.mjs   # the calls of a place as nodes beside its tree, their pile, their inside, and in the List
+    AD4M_WORLD=… AD4M_TOOLS=… OVER=links|holochain … AD4M_PORT=… node scripts/third-world.mjs start    # a host with two guests and two nodes more, over the link server or Holochain: see its head
+    AD4M_WORLD=… [WHO=jonas,juri] [WHEN=0,5,60,reload,asks,look] node scripts/check-third.mjs     # a third person joins the place while two are in a call, and goes into it. Its own world
     AD4M_WORLD=… node scripts/check-onmap.mjs                     # the people of a call on the map: two, and five with FIVE=1
     AD4M_WORLD=… node scripts/check-full.mjs                      # their pictures in full screen, and their names at the pointer
     AD4M_WORLD=… node scripts/check-who.mjs                       # who takes a thing: faces on the map, in the tree and the list; after world-who.mjs
@@ -153,6 +156,10 @@ the key and a computer that was linked (`signin-world.mjs`), and a node that is 
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-newid.mjs [pictures]       # a new identity
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-connect.mjs [pictures]     the whole way, with a second person
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-ways.mjs [pictures]        with an ID that was made on the site
+
+    AD4M_REPO=… SITE_REPO=… [CHROMIUM=…] [STORE_PORT=…] node desktop/scripts/check-phone-link.mjs     “Link this computer” with the phone’s flow: an ID made on the local site, the desktop’s code scanned on `/d`, the match code typed, the computer a device of that ID
+
+`check-phone-link.mjs` starts a `local` universe (`scripts/local-universe/` of an ad4m checkout with built `ad4m-executor`, `ad4m-custody` and `identity-store`) and drives the custody sidecar with the calls of the window; it needs no display and no Electron window.
 
 `check-connect.mjs` needs a site that has the page `/invite`; without it everybody may join instead.
 

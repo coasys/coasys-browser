@@ -47,11 +47,11 @@ ok('it is written as We writes it: the name, as text', JSON.stringify(await held
 ok('and beside the state it is pressed', (await offered(mira))?.who.find((w) => w.name === 'Mira Okafor')?.on, await offered(mira));
 await mira.shot('2-taken');
 
-await mira.page.locator('.map-legend .place button', { hasText: 'Tree' }).click();
+await mira.page.locator('.viewswitch [data-way=tree]').click();
 await mira.settle(1500);
 ok('in the tree it stands at the box', await poll(() => faces(mira, TWO, 'Mira Okafor')), await face(mira, TWO));
 await mira.shot('3-tree');
-await mira.page.locator('.map-legend .place button', { hasText: 'Round' }).click();
+await mira.page.locator('.viewswitch [data-way=map]').click();
 await mira.settle(1500);
 
 // Filters.
@@ -68,7 +68,7 @@ ok('for the other one nothing is theirs', await poll(async () => (await faded(yu
 await yuki.page.locator('.sift .clear').click();
 
 // The list.
-await mira.page.locator('.bar [data-mode=list]').click();
+await mira.page.locator('.viewswitch [data-way=list]').click();
 await mira.settle(900);
 const rows = () => mira.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.list-row')].map((r) => [r.querySelector('.name b')?.textContent, r.querySelector('.name .taker')?.title ?? ''])));
 ok('in the list the face stands in its row, and in no other', await poll(async () => { const r = await rows(); return r[TWO] === 'Mira Okafor' && r[ONE] === ''; }), await rows());
@@ -76,7 +76,7 @@ await mira.shot('5-list');
 await filter(mira, 'mine');
 ok('and “Mine” leaves that row alone in the list', await poll(async () => Object.keys(await rows()).join('|') === TWO), await rows());
 await mira.page.locator('.sift .clear').click();
-await mira.page.locator('.bar [data-mode=data]').click();
+await mira.page.locator('.viewswitch [data-way=map]').click();
 await mira.settle(1500);
 
 // The other one gives it to themselves, and takes it off again.
@@ -121,7 +121,7 @@ const pick = async (p, name) => { await choose(p, name); if ((await chosen(p)) !
 await pick(yuki, TWO);
 for (const tree of [false, true]) {
   const how = tree ? 'tree' : 'round';
-  if (tree) await mira.page.locator('.map-legend .place button', { hasText: 'Tree' }).click(), await mira.settle(1500);
+  if (tree) await mira.page.locator('.viewswitch [data-way=tree]').click(), await mira.settle(1500);
   await none(mira);
   const xy = await looker(mira, 'Yuki Tanaka');
   if (xy) await mira.page.mouse.move(...xy), await mira.page.waitForTimeout(300);
@@ -130,7 +130,7 @@ for (const tree of [false, true]) {
   await mira.settle(900);
   ok(`${how}: and a press there chooses the thing, and opens no card`, (await chosen(mira)) === TWO && (await card(mira)) === '', [await chosen(mira), await card(mira)]);
 }
-await mira.page.locator('.map-legend .place button', { hasText: 'Round' }).click();
+await mira.page.locator('.viewswitch [data-way=map]').click();
 await mira.settle(1500);
 await pick(mira, TWO);
 const link = mira.page.locator('.inspector [data-person]', { hasText: 'Yuki Tanaka' });

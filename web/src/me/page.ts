@@ -193,7 +193,7 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
   };
   const code = (url: string): HTMLImageElement => {
     const img = el('img', 'me-qr');
-    img.setAttribute('alt', 'QR code. It opens the identity page on your phone.');
+    img.setAttribute('alt', 'QR code. It opens the Coasys ID page on your phone.');
     img.setAttribute('data-qr', url);
     img.setAttribute('src', `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg(url))}`);
     return img;
@@ -294,7 +294,7 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
       main.append(none);
     }
     if (known.devices || known.log) {
-      const box = section('Your devices', 'me-devices', 'Whoever has one of these keys counts as you.');
+      const box = section('Your devices', 'me-devices', 'Each key here belongs to one of your devices.');
       if (known.devices) {
         if (known.devices.length) {
           const list = el('ul', 'me-devs');
@@ -316,13 +316,13 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
         row.append(b);
       }
       box.append(row);
-      if (known.otherPage) box.append(el('p', 'me-none', 'The recovery phrase can not be checked from here: this host names another identity page.'));
+      if (known.otherPage) box.append(el('p', 'me-none', 'You can’t enter your recovery phrase from here. This host names another Coasys ID page.'));
       const now = doing;
       const other = now?.plan.unknown;
       if (other) {
         const warn = el('div', 'me-other');
         warn.setAttribute('role', 'alert');
-        warn.append(el('p', '', 'This host names another identity page:'), el('p', 'me-domain', other), el('p', '', 'Never type your 12 words there unless you know this page.'));
+        warn.append(el('p', '', 'This host names another Coasys ID page.'), el('p', 'me-domain', other), el('p', '', 'Never enter your recovery phrase there unless you know this page.'));
         if (now.asked) {
           const b = press(`Open ${other}`, goOn, 'me-key');
           b.setAttribute('data-open', other);

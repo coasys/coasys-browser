@@ -6,14 +6,14 @@
  *   PORT=… [AD4M_WORLD=…] node scripts/check-one-way.mjs [folder for pictures]
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { Ad4mClient, counter, launch, person, poll, sourceOf, uuidOf } from './lib.mjs';
+import { Ad4mClient, counter, launch, person, poll, sourceOf, uuidOf, waysOf } from './lib.mjs';
 const { ok, end } = counter();
 const browser = await launch();
 const open = async (more = {}, [width, height] = [1440, 900]) => person(await browser.newContext({ viewport: { width, height }, permissions: ['camera', 'microphone'] }), { one: true, shut: true, strip: true, shots: process.argv[2], ...more });
 const p = await open();
 const { page } = p;
 const map = () => page.evaluate(() => { const { world, plane } = window.browser; const m = world.map(plane.current); return m && { at: plane.current, path: plane.currentPath.length, n: m.things.length, names: m.things.map((x) => x.name), ids: m.things.map((x) => x.id), tops: m.tops.map((i) => m.things[i].name), below: [...m.below], guess: m.guess, words: m.named.filter((x) => x.drawn).map((x) => x.word), lies: m.x.reduce((k, _, i) => k + [...m.x.keys()].slice(0, i).filter((j) => Math.hypot(m.x[i] - m.x[j], m.y[i] - m.y[j]) < m.r[i] + m.r[j] - 1e-9).length, 0) }; });
-const modes = () => page.locator('.bar [data-modes] [data-mode]').evaluateAll((l) => l.map((b) => b.textContent.trim()));
+const modes = () => waysOf(page).then((l) => l.map((w) => w.says));
 
 // ---- every space opens as its map ----
 for (const [id, name, n, guess] of [['hall|', 'the hall', 11, undefined], ['notes|', 'notes', 6, undefined], ['shelf|', 'a shelf', 7, undefined], ['field-guide|', 'one that says nothing of itself', 37, 'place'], ['coasys|', 'a big one', 910, 'source']]) {
@@ -23,7 +23,7 @@ for (const [id, name, n, guess] of [['hall|', 'the hall', 11, undefined], ['note
   ok(`${name} opens as one map of all that is in it, and nothing lies on anything`, m?.at === id && m.n === n && !m.lies && m.guess === guess && (await page.evaluate(() => document.querySelectorAll('.frame.near').length)) === 0, m && [m.at, m.n, m.lies, m.guess]);
   await p.shot(id.slice(0, -1));
 }
-ok('at the top there are a map and a list, and nothing else', (await modes()).join() === 'Map,List', await modes());
+ok('at the top there are the map, round and as a tree, and the list, before every other view', (await modes()).join() === 'Map,Tree,List,Coasys', await modes());
 await p.go('notes|');
 await p.settle(500);
 const cards = await page.evaluate(() => [...document.querySelectorAll('.map-near .map-card')].map((e) => { const b = e.querySelector('b'); return { text: b.textContent, whole: b.scrollHeight <= b.clientHeight + 1, size: parseFloat(getComputedStyle(b).fontSize) }; }));
@@ -37,10 +37,10 @@ const lies = page.evaluate(() => new Promise((done) => { let most = 0; let n = 0
 await page.evaluate(() => window.browser.plane.enter('hall|t-roof'));
 const over = await lies;
 ok('on the way in nothing lies over the map', over.n > 10 && over.most < 0.05, over);
-await page.locator('.bar [data-mode=list]').click();
+await page.locator('.viewswitch [data-way=list]').click();
 await p.settle(500);
-ok('in the list there is nothing of the map', (await page.evaluate(() => ['.map-legend', '.map-doors', '.map-near'].every((q) => document.querySelector(q).hidden) && getComputedStyle(document.querySelector('canvas.map')).opacity === '0')));
-await page.locator('.bar [data-mode=data]').click();
+ok('in the list there is nothing of the map', (await page.evaluate(() => ['.map-side', '.map-doors', '.map-near'].every((q) => document.querySelector(q).hidden) && getComputedStyle(document.querySelector('canvas.map')).opacity === '0')));
+await page.locator('.viewswitch [data-way=map]').click();
 await p.settle(500);
 
 // ---- a kind is no place ----
@@ -78,8 +78,8 @@ ok('there it looks as it did', JSON.stringify(await state()) === JSON.stringify(
 const was = [];
 const note = async () => was.push(await state());
 const WAYS = [
-  () => p.go('hall|'), () => page.locator('.bar [data-mode=list]').click(), () => page.locator('.bar [data-mode=data]').click(), () => enter('hall|t-roof'), () => enter('hall|t-tiles'), () => page.keyboard.press('Escape'), () => page.keyboard.press('Escape'),
-  () => p.go('notes|'), () => page.locator('.bar [data-mode=list]').click(), () => p.go('shelf|'), () => p.go('examples|'), () => p.go('field-guide|'), () => p.go('hall|'), () => enter('hall|t-soup'), () => p.go('home'), () => p.go('hall|', 'hall|t-roof'), () => enter('hall|t-ladder'), () => p.go('notes|', 'notes|n-boat'), () => p.go('coasys|'), () => p.go('shelf|'),
+  () => p.go('hall|'), () => page.locator('.viewswitch [data-way=list]').click(), () => page.locator('.viewswitch [data-way=map]').click(), () => enter('hall|t-roof'), () => enter('hall|t-tiles'), () => page.keyboard.press('Escape'), () => page.keyboard.press('Escape'),
+  () => p.go('notes|'), () => page.locator('.viewswitch [data-way=list]').click(), () => p.go('shelf|'), () => p.go('examples|'), () => p.go('field-guide|'), () => p.go('hall|'), () => enter('hall|t-soup'), () => p.go('home'), () => p.go('hall|', 'hall|t-roof'), () => enter('hall|t-ladder'), () => p.go('notes|', 'notes|n-boat'), () => p.go('coasys|'), () => p.go('shelf|'),
 ];
 await p.go('notes|');
 for (const [i, go] of WAYS.entries()) {
@@ -118,7 +118,7 @@ const spots = () => page.evaluate(() => {
   const S = plane.span * s.k;
   const cards = new Map([...document.querySelectorAll('.map-near [data-id]')].map((e) => [e.dataset.id, e.getBoundingClientRect()]));
   const far = (i, x, y) => { const q = cards.get(m.things[i].id); return q ? Math.hypot(Math.max(q.x - x, 0, x - q.right), Math.max(q.y - y, 0, y - q.bottom)) : Math.hypot(s.x + m.x[i] * S - x, s.y + m.y[i] * S - y) - (m.below[i] ? m.r[i] * S : Math.min(34, m.r[i] * S)); };
-  const free = (x, y) => { const e = document.elementFromPoint(x, y); return e?.closest('.stage') && !e.closest('button, .map-legend'); };
+  const free = (x, y) => { const e = document.elementFromPoint(x, y); return e?.closest('.stage') && !e.closest('button, .map-side'); };
   let [empty, beside] = [];
   for (let y = 110; y < innerHeight - 90 && !(empty && beside); y += 7) for (let x = 30; x < innerWidth - 30; x += 7) {
     if (!free(x, y)) continue;

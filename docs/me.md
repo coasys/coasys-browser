@@ -53,11 +53,11 @@ Behind it are two pages, one deep: signing in and recovery, and the profile fiel
 
 ## Keep it safe
 
-Adding a device, adding a bot, removing a device, replacing the master key, and checking the recovery phrase need the master key. When a Coasys ID is known, each of those is a button under "Keep it safe". The master key stays on the phone. This page does not hold it, and nothing typed on the identity page comes back here.
+Adding a device, adding a bot, removing a device, replacing the master key, and entering the recovery phrase need the master key. When a Coasys ID is known, each of those is a button under "Keep it safe". The master key stays on the phone. This page does not hold it, and nothing typed on the Coasys ID page comes back here.
 
-The address is the identity page of this host's universe, when `runtime.info` names `universe.identityServices`. Otherwise it is the sign-in page this browser was built with (`VITE_CONNECT`, or dev.coasys.id). A path on that address is dropped. It is opened at the top, never in a frame.
+The address is the Coasys ID page of this host's universe, when `runtime.info` names `universe.identityServices`. Otherwise it is the sign-in page this browser was built with (`VITE_CONNECT`, or dev.coasys.id). A path on that address is dropped. It is opened at the top, never in a frame.
 
-A host's word is not enough, since anybody can run a host. Opened at once are `https://coasys.id`, `https://dev.coasys.id`, `https://staging.coasys.id` (`IDENTITY_PAGES` in `me/id.ts`) and the sign-in page, each as a whole origin. For any other one the panel says that this host names another identity page, shows its domain, warns against typing the 12 words there, and opens it only at a second press. Checking the recovery phrase is not offered then. This machine (`localhost`, `127.0.0.1`) counts in a dev build only.
+A host's word is not enough, since anybody can run a host. Opened at once are `https://coasys.id`, `https://dev.coasys.id`, `https://staging.coasys.id` (`IDENTITY_PAGES` in `me/id.ts`) and the sign-in page, each as a whole origin. For any other one the panel says that this host names another Coasys ID page, shows its domain, warns against entering the recovery phrase there, and opens it only at a second press. Entering the recovery phrase is not offered then. This machine (`localhost`, `127.0.0.1`) counts in a dev build only.
 
 - On a phone, the page opens, and this one reads the devices and their history again when you come back. A window the browser blocked leaves the address as a link.
 - On a computer, Me shows a code for that page, one sentence, and the words "or in the desktop app". How wide the window is does not decide this. What the browser says about the device does.
@@ -65,6 +65,6 @@ A host's word is not enough, since anybody can run a host. Opened at once are `h
 
 Coming back to this page reads the devices and their history again. A message from the other window is not listened to.
 
-Adding a bot opens `/me#bot`. dev.coasys.id does not open on that act yet: the hash is ignored and `/me` is shown. The other addresses are `/d`, `/me`, `/restore#change` and `/restore#list`. `/me#remove` is not used: on the identity page that hash removes the id from the phone that opened it.
+Adding a bot opens `/me#bot`. The Coasys ID site has no address for that act (`origin/dev` of identity-services reaches it by the "Add a bot" button on `/me`): the hash is ignored and `/me` is shown. The other addresses are `/d`, `/me`, `/restore#change` and `/restore#list`. `/me#remove` is not used: on the Coasys ID page that hash removes the id from the phone that opened it.
 
 How it is checked: `scripts/check-id-window.mjs` and `scripts/check-me.mjs`, with the page served and no host, and `scripts/check-self.mjs`, by two people at two hosts and a guest with the right and without. [Checks](checks.md#without-a-node).

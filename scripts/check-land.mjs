@@ -97,7 +97,7 @@ const places = (page) => page.evaluate(() => { const { stays } = window.browser.
 /** What is drawn at the lower edge, and what of it lies on another. */
 const clash = (page) => page.evaluate(() => {
   const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && r.top < innerHeight; };
-  const all = [...document.querySelectorAll('.my-ring, .my-tip, .ask-row > *:not([hidden]), .tools button, .zoomer, .map-legend, .map-tilt button, .horizon b, .sift button, .dock:not([hidden]), .call')].filter(seen).map((e) => [e.getAttribute('aria-label') || e.className || e.textContent, e.getBoundingClientRect(), e]);
+  const all = [...document.querySelectorAll('.my-ring, .my-tip, .ask-row > *:not([hidden]), .tools button, .zoomer, .viewswitch, .map-side, .horizon b, .sift button, .dock:not([hidden]), .call')].filter(seen).map((e) => [e.getAttribute('aria-label') || e.className || e.textContent, e.getBoundingClientRect(), e]);
   return all.flatMap(([a, x, e], i) => all.slice(i + 1).filter(([, y, f]) => !e.contains(f) && !f.contains(e) && !(e.matches('.my-ring') && f.matches('.my-ring')) && Math.min(x.right - y.left, y.right - x.left, x.bottom - y.top, y.bottom - x.top) > 2).map(([b]) => `${a} / ${b}`));
 });
 parts.corner = async () => {

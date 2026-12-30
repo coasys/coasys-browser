@@ -124,7 +124,7 @@ if (does('two')) {
   ok('the thing says which call it came from, with the way back', /From: Meeting 2/.test(await yuki.page.locator('.inspector [data-from-call]').innerText().catch(() => '')) && await yuki.page.evaluate(() => document.querySelectorAll('.call-lines path[data-lit]').length > 0));
   await yuki.shot('5-came-from');
   // ---- the List ----
-  await yuki.page.locator('.bar [data-mode=list]').click();
+  await yuki.page.locator('.viewswitch [data-way=list]').click();
   await yuki.settle(700);
   const rows = await yuki.page.evaluate(() => { const { world, plane } = window.browser; const s = world.board(plane.current).sections.find((x) => x.label === 'Calls'); return s && [s.lines(), s.columns.map((c) => c.label).join()]; });
   ok('the List has all ten', rows?.[0] === 10, rows);

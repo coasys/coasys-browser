@@ -1,6 +1,5 @@
 /* The tools of a place: a column at the left, and how near one looks at the lower right. On a phone a row at the bottom. */
-.tools { position: fixed; left: calc(var(--west, 0px) + 12px); top: calc(var(--bar) + 48px); z-index: 25; display: flex; flex-direction: column; gap: 4px; width: 68px; max-height: calc(100vh - var(--bar) - 56px); overflow-y: auto; scrollbar-width: none; padding: 5px; border-radius: 18px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
-[data-strip] .tools { top: calc(var(--bar) + 112px); max-height: calc(100vh - var(--bar) - 120px); }
+.tools { position: fixed; left: calc(var(--west, 0px) + 12px); top: var(--row2); z-index: 25; display: flex; flex-direction: column; gap: 4px; width: 68px; max-height: calc(100vh - var(--row2) - 8px); overflow-y: auto; scrollbar-width: none; padding: 5px; border-radius: 18px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
 /* Where the four ways to arrange stand at the left, the tools stand beside them. */
 :root:has(.rail:not([hidden])) .tools { left: calc(var(--west, 0px) + 136px); }
 .tools button { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 56px; min-height: 54px; padding: 5px 2px; border-radius: 13px; border: 1.5px solid transparent; background: none; color: var(--we-role-text); font: 600 11px/1.15 inherit; cursor: pointer; }
@@ -15,14 +14,12 @@
 .tools hr { flex: none; width: 36px; margin: 2px auto; border: 0; border-top: 1px solid var(--line); }
 /* A small window: signs without words, and keys without numbers beside them. */
 @media (max-height: 699px) and (min-width: 700px) {
-  .tools { width: 50px; top: calc(var(--bar) + 44px); gap: 2px; }
+  .tools { width: 50px; gap: 2px; }
   .tools button { width: 38px; min-height: 36px; padding: 3px 0; }
   .tools .w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .tools kbd { top: 1px; right: 1px; font-size: 11px; }
   .tools hr { width: 26px; margin: 1px auto; }
 }
-/* What lies at the lower left makes room for the column. */
-:root[data-tools] .map-legend { max-height: calc(100vh - var(--bar) - var(--tools-h, 0px) - 120px); }
 
 .zoomer { position: fixed; right: calc(var(--east, 0px) + 12px); bottom: 56px; z-index: 24; display: flex; gap: 6px; padding: 5px; border-radius: 22px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .zoomer button { min-width: 32px; min-height: 30px; padding: 0 10px; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 15px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; }
@@ -30,10 +27,10 @@
 .zoomer kbd { font: 600 11px/1 var(--mono); color: var(--dim); padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; }
 
 .tools-note { position: fixed; left: calc(var(--west, 0px) + 92px); bottom: 14px; z-index: 27; max-width: min(460px, calc(100vw - 120px)); padding: 8px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-weight: 600; font-size: 12.5px; line-height: 1.35; }
-.tools-note[data-why='read'] { left: calc(var(--west, 0px) + 12px); top: calc(var(--bar) + 48px); bottom: auto; }
+.tools-note[data-why='read'] { left: calc(var(--west, 0px) + 12px); top: var(--row2); bottom: auto; }
 .tools-note[data-why='note'] { color: var(--we-role-danger); }
 
-.kinds-all { position: fixed; left: calc(var(--west, 0px) + 88px); top: calc(var(--bar) + 48px); z-index: 37; display: flex; flex-direction: column; gap: 6px; width: 230px; max-height: calc(100vh - var(--bar) - 70px); padding: 10px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.kinds-all { position: fixed; left: calc(var(--west, 0px) + 88px); top: var(--row2); z-index: 37; display: flex; flex-direction: column; gap: 6px; width: 230px; max-height: calc(100vh - var(--bar) - 70px); padding: 10px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .kinds-all input { font: inherit; font-weight: 600; min-width: 0; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: color-mix(in oklab, var(--we-role-accent) 8%, transparent); color: inherit; }
 .kinds-all .list { display: flex; flex-direction: column; gap: 3px; overflow: auto; }
 .kinds-all button { flex: none; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid transparent; background: none; color: var(--we-role-text); font-weight: 600; font-size: 13px; text-align: left; cursor: pointer; }
@@ -61,7 +58,7 @@
 .writer-line line { stroke: var(--we-role-accent); stroke-width: 2; }
 
 @media (max-width: 699px) {
-  .tools, [data-strip] .tools { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: none; flex-direction: row; align-items: center; gap: 8px; overflow-x: auto; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; border-width: 1px 0 0; }
+  .tools { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: none; flex-direction: row; align-items: center; gap: 8px; overflow-x: auto; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; border-width: 1px 0 0; }
   .tools button { flex-direction: row; gap: 6px; width: auto; min-height: 44px; padding: 0 12px; border-radius: 22px; border-color: var(--line); background: var(--surface); font-size: 14px; white-space: nowrap; }
   .tools button[data-kind] { border-color: color-mix(in oklab, var(--h) 70%, var(--line)); background: color-mix(in oklab, var(--h) 14%, var(--surface)); }
   .tools .w { display: block; font-size: 14px; margin: 0; max-width: 170px; text-overflow: ellipsis; }

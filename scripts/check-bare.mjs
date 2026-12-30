@@ -33,7 +33,8 @@ ok('at first it says that it waits for the others, or already why', await page.u
 ok('then that the node can not check who wrote it', await page.until(() => /can not check yet who wrote it/.test(document.querySelector('[data-wants]').innerText), null, 60000), await said());
 await page.settle();
 await page.shot('90-held-back');
-ok('and offers no call', !/Call/.test(await page.page.locator('.bar').innerText()));
+await page.page.locator('.bar [data-call]').click();
+ok('there is no call to begin, and a press says the same', (await page.until(() => /Call: What is in this space has come, but your node can not check yet/.test(document.body.innerText), null, 4000)) && !(await page.page.evaluate(() => window.browser.calls.on)));
 process.kill(store, 'SIGCONT');
 const t0 = Date.now();
 ok('when the service answers again the kinds are there by themselves, and a call', await page.until(() => document.querySelector('[data-wants]').hidden && document.querySelector('.bar [data-call]')?.textContent.trim() === 'Call', null, 120000), [await said(), (await (await yuki.perspective.all()).find((x) => x.uuid === uuid).shapes()).length]);

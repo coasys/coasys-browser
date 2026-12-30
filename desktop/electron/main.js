@@ -103,7 +103,7 @@ function identityWindow({ onClosed }) {
     quietSession.setPermissionCheckHandler((_c, what) => may(what));
   }
   const box = new BrowserWindow({
-    title: 'Coasys Browser: your identity', icon: packed('icon.png', 'build/icon.png'), width: 520, height: 720, center: true, parent: win, backgroundColor: '#131533',
+    title: 'Coasys Browser: your ID', icon: packed('icon.png', 'build/icon.png'), width: 520, height: 720, center: true, parent: win, backgroundColor: '#131533',
     webPreferences: { preload: path.join(HERE, 'we', 'identityPreload.cjs'), session: quietSession, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, spellcheck: false, devTools: !app.isPackaged },
   });
   if (!MAC) box.removeMenu();
@@ -263,7 +263,7 @@ let ending = false;
 let leaving = false;
 let held = '';
 /** What would be cut off with the window, in a sentence each. */
-const inWindow = () => [held, identity.window() && 'The window of your identity is open. The step in it is given up.'].filter(Boolean);
+const inWindow = () => [held, identity.window() && 'The window of your ID is open. The step in it is given up.'].filter(Boolean);
 /** And with the program. */
 async function goingOn() {
   const out = inWindow();

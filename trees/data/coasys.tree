@@ -1,4 +1,4 @@
-# Invented content of a space that uses the Coasys app. Written by scripts/testdata.mts.
+# Invented content of a space that uses the Coasys app.
 NEIGHBOURHOOD lantern
   NAME "Lantern Commons"
   HINT "A hall, a garden and the people who look after them."

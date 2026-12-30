@@ -52,9 +52,6 @@ jobs:
           mkdir -p "$HOME/.cargo/bin"
           install /tmp/wasm-bindgen "$HOME/.cargo/bin/wasm-bindgen"
 
-      - name: Tests
-        run: cargo test -q
-
       # The built tree, at the pin in scripts/setup.sh. The runner's own cache: no secret, and the job stays read-only.
       - name: We, kept
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -87,6 +84,10 @@ jobs:
             (cd .we && HUSKY=0 pnpm install --frozen-lockfile &&
               pnpm "${FILTERS[@]}" --workspace-concurrency=4 run build)
           fi
+
+      # After We is there: one test compares the expression language with We's own examples.
+      - name: Tests
+        run: cargo test -q
 
       - name: Identity window
         run: |

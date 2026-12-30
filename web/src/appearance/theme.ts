@@ -8,7 +8,6 @@ import { display } from './display';
 import { applyThemeVars, clearThemeVars } from './we-theme';
 
 export const LOOKS = [{ id: 'glow-dark', label: 'Dark' }, { id: 'glow-light', label: 'Light' }, { id: 'system', label: 'As the system' }] as const;
-export type LookId = (typeof LOOKS)[number]['id'];
 const KEEP = 'look';
 /** A `browser` value is a colour, a gradient or a shadow — never something that fetches (the same rule `applyThemeVars` holds a theme to). */
 const FETCHES = /url\s*\(|@import|image-set\s*\(/i;

@@ -54,6 +54,8 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-id-window.mjs                              # master-key acts open the Coasys ID page, or a code for the phone
     node scripts/check-one-watch.mjs                              # one events.watch on a line: only web/src/node/rpc.ts calls it
 
+`check-ai-tree.cjs` is red (30 Dec 2026): under the dev server the page stops with “Cannot access 'plane' before initialization”. The built page does not.
+
 CI runs only the part of `check-names.mjs` about WE (`--we`). Six of the others are red (30 Dec 2026): `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
 and `ice.ts` and `suggest.ts` import from an adapter. That no file names a call of the executor holds.
 
@@ -138,6 +140,7 @@ Separate people, two executors and a link server that carries signals between th
 
 ## The node and the door
 
+    (cd web && VITE_CHECKS=1 PORT=4188 node_modules/.bin/vite) &   PORT=4188 node scripts/check-ai-tree.cjs [pictures]   # the AI settings tree over a port that is not real; needs the dev server
     AD4M_WORLD=… PORT=4179 node scripts/check-node.mjs      # two callers, create, rename, remove, lock, unlock
     AD4M_WORLD=… PORT=4179 [PART=1|2] node scripts/check-sheet.mjs     # the three places, with and without a node, and that nothing of the old settings is lost
     AD4M_WORLD=… SINGLE=… node scripts/check-host.mjs        # My host for a guest, for one's own host over the web, and in the program: what is grey, and why

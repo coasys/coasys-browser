@@ -29,6 +29,8 @@ The first time this builds the page. After that `./start.sh` is enough, and `./s
 - **Without a node:** open "Examples" on the home. These places are in the page and need no AD4M.
 - **With your node:** press "Continue with Coasys ID" at home. You make an ID or sign in on the page of Coasys Connect. The browser gets a session, and never your key. → [docs/node.md](docs/node.md)
 
+The node needs the query form. The token of its socket is read only from `?token=` on `/api/v1/ws`. A browser cannot set `Authorization` on that socket, and the host does not read a first message or `Sec-WebSocket-Protocol`. Where the connection fails, the browser's own console line prints the address, token included. The page itself does not write the token.
+
 ## Architecture
 
 **The idea.** A view is a tree. Data is a tree. An engine puts the two together, and the result is a tree of finished elements. The engine and the page do not know AD4M. They

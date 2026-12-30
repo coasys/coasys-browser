@@ -25,8 +25,7 @@ then the same button is enough, with the name of that host under it and "Use a c
 it, and so does "Change host" on My host. The page people sign in on is the identity site of the universe the page is built for (`dev.coasys.id`, `staging.coasys.id` or
 `coasys.id`: [docs/releases.md](releases.md)); `VITE_CONNECT` sets another one when the page is built. The sites of the other universes are not known pages. It has to allow the address this page is served from. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
 bar at once, and the page asks before it connects: whoever made the link chose the node.
-A node takes the token of its socket in the address only. So where a connection fails, the browser's own line about it in its console
-shows the token; the page itself writes it nowhere.
+The node needs the query form. It takes the token of its socket in the address only (`?token=` on `/api/v1/ws`): not as a first message, not in `Sec-WebSocket-Protocol`, and not from `Authorization` (a browser could not set that header on the upgrade). So where a connection fails, the browser's own line about it in its console shows the token; the page itself writes it nowhere. The page's own line can send `{"type":"auth","token"}` first, on the protocol `ad4m.auth`, once a host accepts that (`LINE_AUTH` in `web/src/node/rpc.ts`, and the same in `desktop/electron/line.js`). This host does not, yet.
 The page asks for the AI of the node too (`web/src/node/byConnect.ts`), for whoever connects and does not come to look only: the sign-in page takes that right since
 28 Dec 2026. A sign-in from before that has not got it, and is told to connect again. `VITE_CONNECT_AI=no` leaves it out, for an older sign-in page of one's own.
 What that is good for depends on the node. A guest of a host uses the models the host has, and can not set one up. The default model answers; where nobody has

@@ -55,7 +55,8 @@ class Line extends EventTarget {
   close(): void {
     if (this.readyState === 3) return;
     this.readyState = 3;
-    const ev = new CloseEvent('close', { code: 1006 });
+    // Node 22 has no CloseEvent global (CI runs 22): a plain Event with the code is all the page reads.
+    const ev = Object.assign(new Event('close'), { code: 1006 }) as unknown as CloseEvent;
     this.onclose?.(ev);
     this.dispatchEvent(ev);
   }

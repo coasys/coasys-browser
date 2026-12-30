@@ -1,9 +1,9 @@
 // from coasys/we, packages/identity-portal/vitest.config.ts, commit 0e712f95e42fa90fca82027ca8384b94241f9deb, MIT, author Josh Field
-// Vitest is that package's own. The tokens resolve from the checkout this app builds against.
+// Vitest is a dev dependency of `desktop`. The tokens resolve from the checkout this app builds against.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { defineConfig } from '../../../.we/packages/identity-portal/node_modules/vitest/dist/config.js';
+import { defineConfig } from 'vitest/config';
 
 import { identityWindowConfig } from './vite.js';
 

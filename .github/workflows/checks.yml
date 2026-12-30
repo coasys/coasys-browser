@@ -89,7 +89,9 @@ jobs:
           fi
 
       - name: Identity window
-        run: node scripts/identity-tests.mjs
+        run: |
+          (cd desktop && pnpm install --frozen-lockfile)
+          node scripts/identity-tests.mjs
 
       - name: Engine
         run: scripts/engine.sh

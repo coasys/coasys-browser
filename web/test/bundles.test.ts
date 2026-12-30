@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { bringing, flowChange, meansOf, shapeChange, type ShapeChange, notABundle, ofBundle } from '../src/dna';
+import { bringing, flowChange, meansOf, shapeChange, type ShapeChange, notABundle, ofBundle } from '../src/dna/dna';
 import { bundleDna, readyDna } from '../src/ad4m/dna';
 import { shapeJson } from '../src/ad4m/kinds';
-import { labelsOf, questionsOf, setOf } from '../src/dna-map';
-import { offered, outcome } from '../src/can';
-import { atHand } from '../src/empty';
-import { atOnce, shownOf, type BarKind } from '../src/hang';
-import { MemorySpace } from '../src/memory';
-import { say } from '../src/trust';
-import { talkAt } from '../src/talk';
-import { node as n, part, textOf, type Tree } from '../src/tree';
+import { labelsOf, questionsOf, setOf } from '../src/dna/dna-map';
+import { offered, outcome } from '../src/engine/can';
+import { atHand } from '../src/dna/empty';
+import { atOnce, shownOf, type BarKind } from '../src/kinds/hang';
+import { MemorySpace } from '../src/workspace/memory';
+import { say } from '../src/engine/trust';
+import { talkAt } from '../src/kinds/talk';
+import { node as n, part, textOf, type Tree } from '../src/engine/tree';
 import { act, Executor, LOOK, settle } from './executor';
 import { tree } from './text';
 

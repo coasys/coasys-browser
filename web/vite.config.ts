@@ -3,7 +3,7 @@ import path from 'node:path';
 import { defineConfig } from 'vite';
 import solid from 'vite-plugin-solid';
 import { releaseUniverse, universe as universeRow } from '../desktop/electron/universes.js';
-import { APP } from './src/brand';
+import { APP } from './src/app/brand';
 
 /**
  * The universe of this build (`COASYS_UNIVERSE`), from the one table. Set, it must be a release universe, and its page address is
@@ -79,7 +79,7 @@ const connectClient = {
 const speechFile = {
   name: 'speech-worklet',
   generateBundle(this: { emitFile(f: object): string }) {
-    const text = readFileSync(path.resolve(import.meta.dirname, 'src/own/workletSource.ts'), 'utf8');
+    const text = readFileSync(path.resolve(import.meta.dirname, 'src/calls/workletSource.ts'), 'utf8');
     const [, name] = /WORKLET_NAME = '([^']+)'/.exec(text)!;
     const [, code] = /String\.raw`([\s\S]*?)`;/.exec(text)!;
     this.emitFile({ type: 'asset', fileName: 'speech.js', source: code.replace('${WORKLET_NAME}', name) });

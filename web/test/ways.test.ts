@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { after, type Going, together, wayWords } from '../src/ways';
+import { after, type Going, together, wayWords } from '../src/calls/ways';
 
 const at = (how: Going['how'], turn = 0): Going => ({ how, turn });
 test('without a choice one who goes directly takes all along', () => {

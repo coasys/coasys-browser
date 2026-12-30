@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { node as n, part, textOf, type Tree } from '../src/tree';
-import { Unread } from '../src/unread';
+import { node as n, part, textOf, type Tree } from '../src/engine/tree';
+import { Unread } from '../src/panels/unread';
 import { Executor, LOOK, settle } from './executor';
 
 const store = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 const describe = (_name: string, fn: () => void) => fn();
 
-import { treeLayout } from '../src/own/treeLayout.ts';
+import { treeLayout } from '../src/map/treeLayout.ts';
 
 const eq = (actual: unknown, expected: unknown): void => {
   const norm = (v: unknown): unknown => Array.isArray(v) ? v.map(norm) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, norm(x)])) : v;

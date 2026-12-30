@@ -2,7 +2,7 @@
  * What the engine can not know is wrong: a view that reads a field the kind has not, asks for a kind that is not here, or
  * sends one that does not exist, is drawn without a word and stays empty. For whoever writes one it is said here.
  */
-import { textOf, type Tree } from '../tree';
+import { textOf, type Tree } from '../engine/tree';
 
 /** By kind, the names of its fields. */
 export type Fields = Map<string, Set<string>>;

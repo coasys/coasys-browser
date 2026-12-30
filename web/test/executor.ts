@@ -5,10 +5,10 @@ import { NOTE, readNote } from '../src/ad4m/kinds';
 import { Ad4mSpace } from '../src/ad4m/space';
 import type { Profile } from '../src/ad4m/people';
 import type { LinkSeen, Reader, Row } from '../src/ad4m/reader';
-import type { Shape } from '../src/shapes';
+import type { Shape } from '../src/kinds/shapes';
 import type { RpcError } from '../src/node/rpc';
 import type { Writer } from '../src/node/source';
-import { node, part, type Tree } from '../src/tree';
+import { node, part, type Tree } from '../src/engine/tree';
 
 export const NS = 't://';
 const string = (name: string) => ({ path: NS + name, name, datatype: 'xsd#string', writable: true, max_count: 1 });

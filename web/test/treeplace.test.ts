@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fieldOf } from '../src/arrange';
-import { type Chart, chart } from '../src/map';
-import { placed } from '../src/place';
-import { BOX, ease, EDGE, lineFade, mixPlace, MOVE, movePlace, placeTree, stepPlace } from '../src/treeplace';
+import { fieldOf } from '../src/map/arrange';
+import { type Chart, chart } from '../src/map/map';
+import { placed } from '../src/map/place';
+import { BOX, ease, EDGE, lineFade, mixPlace, MOVE, movePlace, placeTree, stepPlace } from '../src/map/treeplace';
 
 const f = fieldOf(1168, 700);
 /** Some that begin it, each with so many. */

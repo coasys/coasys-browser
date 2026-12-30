@@ -4,9 +4,9 @@
  * are a call and a message, as the browser's interfaces ask for: here it is said for them. Nothing is written into the
  * space for it, and what is written into a call is what We writes, so that both read the same.
  */
-import { keptByWe } from '../builtin';
-import { isMany, isReference, type PropertyShape, type Shape } from '../shapes';
-import type { Tree } from '../tree';
+import { keptByWe } from '../kinds/builtin';
+import { isMany, isReference, type PropertyShape, type Shape } from '../kinds/shapes';
+import type { Tree } from '../engine/tree';
 
 const TALK = 'https://coasys.org/sdna/talk#';
 export const MESSAGE = `${TALK}MessageShape`;

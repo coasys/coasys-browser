@@ -118,7 +118,7 @@ ok('the paid wizard opens on the hosting-index account before the node has joine
 ok('a held money action keeps its sentence', HELD === 'This browser shows it and does not send it');
 
 // The page must not be asked to name hostSurface: plane.ts and main.tsx stay as they are.
-const page = `${readFileSync(new URL('../web/src/plane.ts', import.meta.url), 'utf8')}\n${readFileSync(new URL('../web/src/main.tsx', import.meta.url), 'utf8')}`;
+const page = `${readFileSync(new URL('../web/src/workspace/plane.ts', import.meta.url), 'utf8')}\n${readFileSync(new URL('../web/src/main.tsx', import.meta.url), 'utf8')}`;
 ok('plane.ts and main.tsx are not the gate', !page.includes('hostSurface'));
 
 // The pure test above leaves the Settings flag set. The surface reads consume it.
@@ -126,7 +126,7 @@ takeFromSettings();
 
 const { COPY } = await import('../web/src/node/hostCopy.ts');
 const { installDom } = await import('./mini-dom.mjs');
-const { paintHost } = await import('../web/src/hostPaint.js');
+const { paintHost } = await import('../web/src/engine/hostPaint.js');
 const { mountHosting } = await import('../web/src/node/hostSurface.ts');
 
 const treeNames = ['dashboard.tree', 'users.tree', 'prices.tree', 'wallet.tree', 'node.tree', 'stop.tree', 'rail.tree'];
@@ -134,7 +134,7 @@ const treeFiles = Object.fromEntries(treeNames.map((name) => [name, readFileSync
 const treeText = Object.values(treeFiles).join('\n');
 const trees = treeNames.map((name) => ({ name: `host/${name.replace(/\.tree$/, '')}`, text: treeFiles[name] }));
 const surfaceSrc = readFileSync(new URL('../web/src/node/hostSurface.ts', import.meta.url), 'utf8');
-const viewSrc = readFileSync(new URL('../web/src/hostView.ts', import.meta.url), 'utf8');
+const viewSrc = readFileSync(new URL('../web/src/panels/hostView.ts', import.meta.url), 'utf8');
 
 function fake(state) {
   const sent = [];

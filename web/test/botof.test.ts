@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { installDom } from '../../scripts/mini-dom.mjs';
-import { authorOf, botMark, botSign, botWords, countWords } from '../src/botof';
+import { authorOf, botMark, botSign, botWords, countWords } from '../src/kinds/botof';
 
 installDom();
 

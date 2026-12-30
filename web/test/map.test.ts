@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fieldOf } from '../src/arrange';
-import { bandOf, type Chart, chart, DONE, flowSaid, HELD, NONE, NOT, WAY, wayOf, YES } from '../src/map';
+import { fieldOf } from '../src/map/arrange';
+import { bandOf, type Chart, chart, DONE, flowSaid, HELD, NONE, NOT, WAY, wayOf, YES } from '../src/map/map';
 
 const f = fieldOf(1168, 700);
 /** Some that begin it, each with so many, and each of these with so many. */

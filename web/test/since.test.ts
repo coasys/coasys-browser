@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sinceTree } from '../src/ad4m/since';
 import { LINE, type TalkForm } from '../src/ad4m/we';
-import type { Shape } from '../src/shapes';
-import { arrive, AWAY, BACK, isNew, type Kept, keptOf, readingOf, sinceWhen, tally, type Thing } from '../src/since';
-import { node, type Tree } from '../src/tree';
+import type { Shape } from '../src/kinds/shapes';
+import { arrive, AWAY, BACK, isNew, type Kept, keptOf, readingOf, sinceWhen, tally, type Thing } from '../src/panels/since';
+import { node, type Tree } from '../src/engine/tree';
 
 const [ME, OTHER] = ['did:me', 'did:other'];
 const at = (min: number): string => new Date(Date.UTC(2026, 11, 28, 18, 0) + min * 60_000).toISOString();

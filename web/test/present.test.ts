@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { presentIn } from '../src/present';
-import { node as n, type Tree } from '../src/tree';
+import { presentIn } from '../src/calls/present';
+import { node as n, type Tree } from '../src/engine/tree';
 
 const NOW = 1e12;
 const refs = (...dids: string[]): Tree[] => dids.map((d) => ['REF', d, true, []]);

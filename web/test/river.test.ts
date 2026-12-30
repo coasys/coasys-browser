@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { type Dna, type Flow, riverOf, signOf, wayOf, wide } from '../src/river/river';
-import { flowWords } from '../src/names';
+import { flowWords } from '../src/kinds/names';
 import { sets } from './river-sets';
 
 const flow = (states: string, steps: string): Flow => ({ name: 'F', of: 'K', states: states.split(' '), steps: steps.split(' ').filter(Boolean).map((s) => ({ name: s, from: s.split('>')[0]!, to: s.split('>')[1]!, needs: 1 })) });
@@ -70,7 +70,7 @@ test('any DNA gets a drawing: 600 that chance made', () => {
 });
 
 test('the program knows no kind and no set by its name', () => {
-  const code = ['river/river.ts', 'river/paint.tsx', 'modules.ts', 'dna-board.tsx'].map((f) => readFileSync(`${process.cwd()}/web/src/${f}`, 'utf8')).join('\n');
+  const code = ['river/river.ts', 'river/paint.tsx', 'dna/modules.ts', 'dna/dna-board.tsx'].map((f) => readFileSync(`${process.cwd()}/web/src/${f}`, 'utf8')).join('\n');
   const names = sets('today').flatMap((s) => [...s.dna.kinds.map((k) => k.name), ...s.dna.flows.filter((f) => /\s|[a-z][A-Z]/.test(f.name)).map((f) => f.name)]);
   for (const n of new Set(names)) assert.doesNotMatch(code, new RegExp(`['"\`]${n}['"\`]`), n);
 });

@@ -4,7 +4,7 @@
  */
 import './gate.css';
 
-import { el } from '../panel';
+import { el } from '../panels/panel';
 import type { Host } from './host';
 
 const NOTE = 'This system has no keyring that answers. The passphrase of your agent is in a file that only you can read.';

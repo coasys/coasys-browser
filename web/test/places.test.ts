@@ -1,10 +1,10 @@
 /** Levels over spaces that are nothing but trees: where things stand, what is beside and what is inside, and whose word counts. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Levels, split } from '../src/levels';
-import { fieldOf, WIDE } from '../src/arrange';
-import { MemorySpace } from '../src/memory';
-import { node as n, part, type Tree } from '../src/tree';
+import { Levels, split } from '../src/workspace/levels';
+import { fieldOf, WIDE } from '../src/map/arrange';
+import { MemorySpace } from '../src/workspace/memory';
+import { node as n, part, type Tree } from '../src/engine/tree';
 import { data, tree } from './text';
 
 /** So many tasks: every fourth begins something, and the next three are each part of the one before. */

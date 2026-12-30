@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { UNKNOWN, unknown } from '../src/node/caller';
 import { NOUNS } from '../src/node/description';
-import { outcome } from '../src/can';
+import { outcome } from '../src/engine/can';
 import { NodeSource, refused } from '../src/node/source';
-import { part, textOf, type Tree } from '../src/tree';
+import { part, textOf, type Tree } from '../src/engine/tree';
 import { Executor, has, settle } from './executor';
 
 /** The executor's side of the line: what this session holds at the moment, or nothing said about it. */

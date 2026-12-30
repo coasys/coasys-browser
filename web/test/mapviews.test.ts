@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { installDom } from '../../scripts/mini-dom.mjs';
+import { Inspector } from '../src/panels/inspector';
 import { type Frame, type Spot, NEAR, SOURCE, clearOf, keptRect, marks, offerAt, offerFor, onScreen, placeOf, placeRect, shortOf, signAt, tidy, wantsLive } from '../src/map/mapviews';
 
 const frame: Frame = { w: 1000, h: 800, top: 60 };
@@ -106,6 +108,60 @@ test('an open view keeps its place, and is pushed only into the window', () => {
   const now = keptRect(was, low);
   const all = placeOf(low);
   assert.ok(now.x >= all.x && now.y >= all.y && now.x + now.w <= all.x + all.w && now.y + now.h <= all.y + all.h, JSON.stringify(now));
+});
+
+/** Enough of a DOM for the panel: the small DOM drops what `replaceChildren` is given, and has no `dataset`. */
+function panelDom(): void {
+  installDom();
+  const proto = HTMLElement.prototype as unknown as {
+    replaceChildren(...nodes: unknown[]): void;
+    append(...nodes: unknown[]): void;
+    children: unknown[];
+    attrs: Record<string, string>;
+  };
+  proto.replaceChildren = function (...nodes: unknown[]) {
+    this.children = [];
+    if (nodes.length) this.append(...nodes);
+  };
+  Object.defineProperty(proto, 'dataset', {
+    configurable: true,
+    get() {
+      const el = this as { attrs: Record<string, string> };
+      return new Proxy({} as Record<string, string>, {
+        get: (_t, key) => el.attrs[`data-${String(key)}`],
+        set: (_t, key, value) => {
+          el.attrs[`data-${String(key)}`] = String(value);
+          return true;
+        },
+      });
+    },
+  });
+  Object.defineProperty(proto, 'classList', {
+    configurable: true,
+    get: () => ({ add() {}, remove() {}, toggle() {}, contains: () => false }),
+  });
+}
+
+test('no diamond stands on the map above a thing that has a view', () => {
+  const has = (id: string) => id === 'tree';
+  const { signs } = marks(has, [spot('tree', short * 0.2), spot('stone', short * 0.2)], frame, new Set());
+  assert.deepEqual(signs, []);
+});
+
+test('the panel of a thing says the view', () => {
+  panelDom();
+  const tree = ['RECORD', 'fern', false, []] as [string, string, boolean, []];
+  const label = { name: 'Fern', word: 'plant', state: '', icon: 'plant', hue: 120, kind: 'plant' };
+  const none = () => {};
+  const inspector = new Inspector({
+    world: { tree: () => tree, panel: () => undefined, label: () => label, connections: { list: () => [] }, lines: () => [], map: () => undefined, inBranch: () => [], rim: () => undefined, back: () => undefined, kids: () => undefined, branch: () => [] },
+    level: () => 's|', pick: none, enter: none, person: none, lookers: () => [], ask: none, shut: none, extra: () => [], link: () => undefined, kind: () => undefined,
+    adds: () => [], words: () => undefined, follows: () => false, lines: () => [], line: none, up: () => undefined, below: () => undefined, field: () => undefined,
+    views: () => ['Plants, the browser\'s'],
+  } as unknown as ConstructorParameters<typeof Inspector>[0]);
+  inspector.look('s|fern');
+  assert.match(inspector.el.textContent ?? '', /Plants, the browser's/);
+  assert.equal(inspector.el.querySelector('[data-view]')?.textContent, "Plants, the browser's");
 });
 
 test('a sign stands on no word: it goes over what it would lie on, or is left out', () => {

@@ -26,7 +26,7 @@ const tools = (p) => {
 };
 const old = JSON.parse(readFileSync(new URL('old-settings.json', import.meta.url), 'utf8'));
 /** What the old page had only to lead from one of its parts to another, or said in other words than now. */
-const LED = /^(Change picture|Account|Appearance|AI & connections|Devices|Advanced|Overview|View profile|Edit|Edit profile|Change|Open|Coasys Glow|Profile|Security|Hosting|Host other people on this computer|Space themes|Network|Your other devices|Settings|Access|Files|Copies|Your identity|Dashboard|Backup|Runtime)$/;
+const LED = /^(Change picture|Account|Appearance|AI & connections|Devices|Advanced|Overview|View profile|Edit|Edit profile|Change|Open|Coasys Glow|Profile|Security|Hosting|Host other people on this computer|Space themes|Network|Your other devices|Settings|Access|Files|Copies|Your ID|Dashboard|Backup|Runtime)$/;
 const NOW = { 'Connect to your node': 'Nobody is signed in', Connect: 'Continue with Coasys ID', 'Let spaces theme the whole window': 'Let perspectives theme the whole window', 'Camera & microphone': 'Camera and microphone', 'Unlocked on this computer': 'Unlocked on this host', 'New trusted agents': 'Trust somebody', 'New relay for calls': 'Add a relay', 'Relay for calls': 'A relay, for when a call finds no way' };
 /** The words as they are read now: “host” for what was a node, or an executor. */
 const read = (t) => (NOW[t] ?? t).replace(/\b(ad4m )?executor\b/gi, 'host').replace(/\bnode\b/g, 'host').toLowerCase();
@@ -105,18 +105,18 @@ const editText = async () => ((await t.main.locator('.edit').count()) ? t.main.l
 const rowText = async (label) => ((await t.row(label).count()) ? t.row(label).innerText() : '');
 await t.go('keys');
 await press(t.row('Master key').locator('.send we-button'));
-ok('the master key row runs the machine’s own deed, not a page of words', await poll(async () => (await ran('Identity/-')) === 'Replace the master key'), await ran('Identity/-'));
+ok('the master key row runs the machine’s own deed, not a page of words', await poll(async () => (await ran('Identity/-')) === 'Replace master key'), await ran('Identity/-'));
 await press(t.row('Recovery phrase').locator('.send we-button'));
-ok('the recovery row runs restore', await poll(async () => (await ran('Identity/-')) === 'Bring one back'), await ran('Identity/-'));
+ok('the recovery row runs restore', await poll(async () => (await ran('Identity/-')) === 'Restore your ID'), await ran('Identity/-'));
 ok('without a session there is no log out: to remove this computer is not called that', (await t.row('Log out').count()) === 0 && (await (async () => { await t.go('app'); const n = await t.row('Log out').count(); await t.go('keys'); return n; })()) === 0, await t.text());
 await t.go('keys');
 await press(t.row('Remove this computer').locator('.send we-button'));
-ok('to remove this computer is asked about first, in the deed’s own words', await poll(async () => /Remove this computer from your identity\?/.test(await t.text())) && (await ran('Person/-')) === null, await t.text());
+ok('to remove this computer is asked about first, in the deed’s own words', await poll(async () => /Remove this computer from your ID\?/.test(await t.text())) && (await ran('Person/-')) === null, await t.text());
 await press(t.main.locator('.edit button', { hasText: 'No' }));
 ok('and No leaves it as it is', (await ran('Person/-')) === null, await ran('Person/-'));
 await press(t.row('Remove this computer').locator('.send we-button'));
 await press(t.main.locator('.edit button.danger'));
-ok('and a second press removes it', await poll(async () => (await ran('Person/-')) === 'Remove this computer from your identity'), await ran('Person/-'));
+ok('and a second press removes it', await poll(async () => (await ran('Person/-')) === 'Remove this computer from your ID'), await ran('Person/-'));
 await t.go('keys');
 ok('no 12 words, no master key, no password is ever drawn into the page', !/sekrit|hunter2/i.test(await p.page.content()), 'the page held a secret');
 await p.shot('02-example-account');

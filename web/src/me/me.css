@@ -139,6 +139,9 @@ video.me-cut { scale: -1 1; }
   .me-out { grid-area: 2 / 1; }
 }
 
+/* The button under the public links stands clear of the last line. */
+.me-page [data-public] { margin-top: 12px; }
+
 /* The draft of what everybody can read: a bar under the line that says whose place this is. */
 .draft-bar {
   position: fixed;

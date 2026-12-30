@@ -150,6 +150,10 @@ try {
     await phone.page.evaluate(() => window.browser.look.choose('glow-light'));
     await phone.page.screenshot({ path: `${shots}/me-light-390.png` });
   }
+  // The public section has its button only where the page can edit it: the page of the browser can.
+  await page.evaluate(() => { window.browser.me.open?.(); window.browser.me.show({ public: [{ title: 'Name', detail: 'Ada' }], may: true }); });
+  const gap = await page.evaluate(() => document.querySelector('[data-public]').getBoundingClientRect().top - document.querySelector('[data-public]').previousElementSibling.getBoundingClientRect().bottom);
+  ok('the button under what everybody can read stands clear of the last line', gap >= 8, gap);
   ok('nothing went wrong on the page', desk.errors.length === 0 && phone.errors.length === 0, [...desk.errors, ...phone.errors]);
 } finally {
   await browser.close();

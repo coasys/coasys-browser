@@ -310,7 +310,8 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
         }
         box.append(list);
       } else box.append(el('p', 'me-none', SAYS.empty));
-      if (does?.editPublic) {
+      // Who may not change what is theirs could make a draft and never publish it.
+      if (does?.editPublic && known.may !== false) {
         const b = press(SAYS.edit, () => does.editPublic!(), 'me-key');
         b.setAttribute('data-public', 'edit');
         box.append(b);

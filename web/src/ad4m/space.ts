@@ -384,7 +384,7 @@ export class Ad4mSpace implements PageSource {
       return kind ? n('DESCRIPTION', address, ...kindOf(String(kind), shapes, this.flows)) : record && part(record, 'PENDING') ? n('DESCRIPTION', address, pending) : refusal('not-found', address);
     }
     const shared = Boolean(this.handle.sharedUrl);
-    const draft = this.handle.name === DRAFT_NAME;
+    const draft = this.isDraft;
     return n('DESCRIPTION', '', n('KIND', shared ? 'NEIGHBOURHOOD' : 'PERSPECTIVE'), n('NAME', draft ? PUBLIC.title : this.name),
       n('FIELD', null, n('NAME', 'NAME'), n('LABEL', 'name'), n('TYPE', 'string'), n('REQUIRED'), n('WHAT_FOR', 'What this space is called on your node. Others may call it something else.'), ...(this.writer?.renames(this.handle.uuid) && !draft ? [] : [n('FIXED')])),
       n('FIELD', null, n('NAME', 'ADDRESS'), n('LABEL', 'address'), n('TYPE', 'string'), n('FIXED'), n('WHAT_FOR', shared ? 'Whoever has it can join.' : 'Only your own node knows it.')),
@@ -1126,10 +1126,12 @@ export class Ad4mSpace implements PageSource {
   }
   /** What is only talk here is not offered as something to make at a thing: it would stand nowhere. A call and a line take theirs. */
   private withoutSaid = (of: string, can: Tree): Tree => (this.onlySaid(of) ? can : [can[0], can[1], can[2], can[3].filter((a) => !(a[0] === 'ACTION' && textOf(a, 'KIND') === 'add' && this.onlySaid(textOf(a, 'OF') ?? '')))]);
+  /** The private place the public profile is edited in. A shared one is never it, whatever it is called. */
+  private get isDraft(): boolean { return this.handle.name === DRAFT_NAME && !this.handle.sharedUrl; }
   /** Its name is the node's to write, by whoever may. */
   private renames(can: Tree): Tree {
     // The draft is found by its name. Renaming it would make another, and the first would be lost.
-    if (this.handle.name !== DRAFT_NAME && this.writer?.renames(this.handle.uuid)) can[3].push(n('ACTION', null, n('NAME', 'edit'), n('KIND', 'edit'), n('LABEL', 'Rename'), n('PARAMS', null, n('PARAM', null, n('NAME', 'NAME'), n('TYPE', 'string'), n('LABEL', 'name'), n('REQUIRED')))));
+    if (!this.isDraft && this.writer?.renames(this.handle.uuid)) can[3].push(n('ACTION', null, n('NAME', 'edit'), n('KIND', 'edit'), n('LABEL', 'Rename'), n('PARAMS', null, n('PARAM', null, n('NAME', 'NAME'), n('TYPE', 'string'), n('LABEL', 'name'), n('REQUIRED')))));
     return can;
   }
 
@@ -1217,7 +1219,7 @@ export class Ad4mSpace implements PageSource {
   /** What it is, without its content. */
   private itself(): Tree {
     const { uuid, sharedUrl, state } = this.handle;
-    const draft = this.handle.name === DRAFT_NAME;
+    const draft = this.isDraft;
     const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', draft ? PUBLIC.title : this.name), n('ADDRESS', this.address), n('LOOK', this.look), n('ME', this.reader.me), ...(draft ? [n('DRAFT')] : []));
     if (state) tree[3].push(n('STATE', state));
     if (!this.madeByMe) tree[3].push(n('THEIRS'));

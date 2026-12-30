@@ -418,7 +418,7 @@ export const EVENTS = ['ai-local-progress', 'exception-occurred'];
 
 /** The spaces. The node calls a joined one by its address: here it has the name of its own record, as on the first level. */
 async function spaces({ rpc }: Own): Promise<Row[]> {
-  const rows = ((await rpc.call('perspective.all')) as Row[]).filter((row) => String(row.name ?? '') !== DRAFT_NAME);
+  const rows = ((await rpc.call('perspective.all')) as Row[]).filter((row) => row.sharedUrl || String(row.name ?? '') !== DRAFT_NAME);
   return Promise.all(rows.map(async (row) => {
     const url = String(row.sharedUrl ?? row.name ?? '');
     if (!String(row.name ?? '').startsWith(SCHEME)) return row;

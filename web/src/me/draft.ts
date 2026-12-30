@@ -54,6 +54,7 @@ export function askDraft(q: { title?: string; added: DraftLine[]; gone: DraftLin
   const added = list(SAYS.added, q.added);
   const gone = list(SAYS.gone, q.gone);
   const notes = el('div');
+  if (q.added.length) notes.append(el('p', 'draft-public', SAYS.everybody));
   if (!q.added.length && !q.gone.length && !q.protect) notes.append(el('p', '', SAYS.same));
   if (q.unsigned) notes.append(el('p', '', SAYS.unsigned));
   if (q.protect) notes.append(el('p', '', SAYS.protect));

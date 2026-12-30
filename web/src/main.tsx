@@ -1711,7 +1711,7 @@ publishDraft = (): void => {
       onYes: () => {
         if (drafting) return;
         drafting = true;
-        void publishPublic(line, true).then((why) => {
+        void publishPublic(line, review.protect, review.shown).then((why) => {
           if (why) say(why);
           hearMe(line);
           refreshDraft(true);

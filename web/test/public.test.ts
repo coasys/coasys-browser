@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import { installDom } from '../../scripts/mini-dom.mjs';
 import { readMe } from '../src/node/meRead';
 import { mePage } from '../src/me/page';
+import { openPublicDraft, publishPublic, reviewPublic } from '../src/node/publicDraft';
 import {
-  barText, baseOf, BOT, diff, DRAFT_NAME, hostSaid, KIND, LOADED, lostProtected, merge, needsWord, noteFor, noteLink, noteOf, plainLines, SAYS, tooBig, toSend, versionWhen, wordsOf, type Held,
+  barText, baseOf, BOT, diff, DRAFT_NAME, hostSaid, KIND, LOADED, lostProtected, merge, needsWord, noteFor, noteLink, noteOf, plainLines, SAYS, tooBig, toSend, versionWhen, wordsOf, type Held, keyOf,
 } from '../src/me/public';
 
 const link = (source: string, predicate: string, target: string, signature = 'sig', timestamp = '2026-12-29T18:31:00.000Z'): Held => ({
@@ -146,4 +147,44 @@ test('the section is there only when the public links were read, and its button 
   assert.equal(edit?.getAttribute('data-way'), null);
   page.show({ name: 'Ada', public: [] });
   assert.match(page.el.textContent ?? '', /Nothing is written there yet/);
+});
+
+/** A host with one public link and the perspectives given, which writes down what it is told. */
+function fakeHost(spaces: { uuid: string; name: string; sharedUrl?: string }[]) {
+  const links: Record<string, Held[]> = Object.fromEntries(spaces.map((s) => [s.uuid, []]));
+  const pub: Held[] = [{ data: { source: 'did:me', predicate: 'we://first_name', target: 'literal:string:Mira' } }];
+  const sent: unknown[] = [];
+  const rpc = {
+    async call(type: string, p: Record<string, any> = {}): Promise<unknown> {
+      if (type === 'agent.get') return { perspective: { links: pub } };
+      if (type === 'perspective.all') return spaces;
+      if (type === 'perspective.create') { spaces.push({ uuid: 'mine', name: p.name }); links.mine = []; return { uuid: 'mine' }; }
+      if (type === 'perspective.queryLinks') return links[p.uuid];
+      if (type === 'perspective.addLinks') for (const data of p.links) links[p.uuid]!.push({ data });
+      if (type === 'perspective.removeLinks') links[p.uuid] = links[p.uuid]!.filter((l) => !p.links.some((g: Held) => keyOf(g.data) === keyOf(l.data)));
+      if (type === 'agent.updateProfile') sent.push(p);
+      return undefined;
+    },
+  };
+  return { rpc, links, sent };
+}
+
+test('a shared space with the draft\'s name is not the draft', async () => {
+  const host = fakeHost([{ uuid: 'theirs', name: DRAFT_NAME, sharedUrl: 'neighbourhood://x' }]);
+  host.links.theirs!.push({ data: { source: 'eve', predicate: 't://say', target: 'literal:string:not%20mine' } });
+  assert.equal((await openPublicDraft(host.rpc)).uuid, 'mine');
+  await publishPublic(host.rpc, false);
+  assert.ok(!JSON.stringify(host.sent).includes('not%20mine'));
+});
+
+test('publish sends what was looked at, or nothing', async () => {
+  const host = fakeHost([]);
+  await openPublicDraft(host.rpc);
+  const looked = await reviewPublic(host.rpc);
+  host.links.mine!.push({ data: { source: 'did:me', predicate: 't://note', target: 'literal:string:private' } });
+  assert.equal(await publishPublic(host.rpc, looked.protect, looked.shown), SAYS.changed);
+  assert.equal(host.sent.length, 0);
+  const again = await reviewPublic(host.rpc);
+  assert.equal(await publishPublic(host.rpc, again.protect, again.shown), '');
+  assert.equal(host.sent.length, 1);
 });

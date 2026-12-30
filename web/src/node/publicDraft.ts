@@ -45,8 +45,9 @@ async function allOf(rpc: Ask, uuid: string): Promise<Held[]> {
 }
 
 async function findDraft(rpc: Ask): Promise<string | undefined> {
-  const rows = await rpc.call('perspective.all') as { uuid?: string; name?: string }[];
-  return (Array.isArray(rows) ? rows : []).find((r) => r.name === DRAFT_NAME)?.uuid;
+  const rows = await rpc.call('perspective.all') as { uuid?: string; name?: string; sharedUrl?: string | null }[];
+  // Only one of my own. In a shared one others write, and what they wrote would be published as mine.
+  return (Array.isArray(rows) ? rows : []).find((r) => r.name === DRAFT_NAME && !r.sharedUrl)?.uuid;
 }
 
 async function ensure(rpc: Ask): Promise<string> {
@@ -121,7 +122,11 @@ export interface PublicReview {
   protect: boolean;
   unsigned: boolean;
   tooBig: boolean;
+  /** What was looked at: publish sends this, or nothing. */
+  shown: string;
 }
+
+const shownOf = (links: readonly Held[]): string => JSON.stringify(links.map((l) => keyOf(l.data) + (l.proof?.signature ?? '')).sort());
 
 /** What publishing would do. If the public one changed, it is taken in and nothing is sent yet. */
 export async function reviewPublic(rpc: Ask): Promise<PublicReview> {
@@ -132,7 +137,7 @@ export async function reviewPublic(rpc: Ask): Promise<PublicReview> {
   if (!note || m.changed) {
     await apply(rpc, uuid, had, !note ? pub : m.links);
     await writeNote(rpc, uuid, await allOf(rpc, uuid), noteFor(pub, m.changed));
-    if (m.changed) return { merged: true, added: [], gone: [], protect: false, unsigned: false, tooBig: false };
+    if (m.changed) return { merged: true, added: [], gone: [], protect: false, unsigned: false, tooBig: false, shown: '' };
   }
   const now = content(!note || m.changed ? m.links : had);
   const d = diff(pub, now);
@@ -143,6 +148,7 @@ export async function reviewPublic(rpc: Ask): Promise<PublicReview> {
     protect: lostProtected(pub, now).length > 0,
     unsigned: unsigned(d.added).length > 0,
     tooBig: tooBig(now),
+    shown: shownOf(now),
   };
 }
 
@@ -150,7 +156,7 @@ export async function reviewPublic(rpc: Ask): Promise<PublicReview> {
  * Set the public perspective to the draft. A change that arrived meanwhile is taken in instead, and nothing is sent
  * until the person has seen it. A link the host needs is sent away only when `said` is true.
  */
-export async function publishPublic(rpc: Ask, said: boolean): Promise<string> {
+export async function publishPublic(rpc: Ask, said: boolean, shown?: string): Promise<string> {
   const uuid = await ensure(rpc);
   const [pub, had] = await Promise.all([live(rpc), allOf(rpc, uuid)]);
   const note = noteOf(had);
@@ -161,6 +167,7 @@ export async function publishPublic(rpc: Ask, said: boolean): Promise<string> {
     return SAYS.meanwhile;
   }
   const now = content(had);
+  if (shown !== undefined && shownOf(now) !== shown) return SAYS.changed;
   if (lostProtected(pub, now).length && !said) return SAYS.protect;
   if (tooBig(now)) return SAYS.tooBig;
   try {

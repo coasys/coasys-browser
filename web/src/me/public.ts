@@ -49,6 +49,8 @@ export const SAYS = {
   away: 'Throw them away',
   pictureOf: 'A picture',
   kept: 'The host did not keep it.',
+  everybody: 'Everybody will be able to read what is added.',
+  changed: 'The draft changed while you looked. Nothing was published. Press Publish to see it again.',
   missing: 'The draft place has not arrived yet.',
 } as const;
 

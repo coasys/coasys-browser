@@ -2973,7 +2973,7 @@ export class Levels {
     // The draft of what everybody can read is a place, and it is not one of the private places.
     const known = [...this.quiet].flatMap((source) => {
       const t = this.tree(`${source}|`);
-      if (t && (part(t, 'DRAFT') || textOf(t, 'NAME') === DRAFT_NAME)) return [];
+      if (t && (part(t, 'DRAFT') || (t[0] !== 'NEIGHBOURHOOD' && textOf(t, 'NAME') === DRAFT_NAME))) return [];
       return [{ id: `${source}|`, alone: t?.[0] !== 'NEIGHBOURHOOD', name: (t && textOf(t, 'NAME')) ?? '' }];
     });
     return known.sort((a, b) => Number(a.alone) - Number(b.alone) || a.name.localeCompare(b.name)).map((s) => s.id);

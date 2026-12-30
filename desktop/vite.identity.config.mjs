@@ -10,10 +10,10 @@ const wasm = await import('../web/src/wasm/engine_wasm.js');
 wasm.initSync({ module: readFileSync(at('../web/src/wasm/engine_wasm_bg.wasm')) });
 const engine = new wasm.Engine();
 const theme = (name) => { const { browser: _, ...t } = JSON.parse(engine.read(readFileSync(at(`../trees/themes/${name}.tree`), 'utf8'))); return t; };
-/** What We's screen says where one brings an identity back, for a screen on which nothing is ticked. Each has to be there: We may have changed it. */
+/** What We's screen says where one restores an ID, for a screen on which nothing is ticked. Each has to be there: We may have changed it. */
 const WORDS = [
   ['screens.ts', "title: 'Remove lost devices',", "title: 'Your other devices',"],
-  ['screens.ts', '`Select each device you lost or no longer use. Your master key is rotated, and this ${noun} gets the new one.`', '`They all stay, and get the new master key, unless you tick one. Tick only a device that is lost, stolen or not yours any more: it is locked out of your identity at once, and can not write as you again.`'],
+  ['screens.ts', '`Select each device you lost or no longer use. Your master key is rotated, and this ${noun} gets the new one.`', '`They all stay, and get the new master key, unless you tick one. Tick only a device that is lost, stolen or not yours any more. It is locked out of your ID at once, and can’t sign in as you again.`'],
   ['screens.ts', "'Say since when they were missing: anything from them that arrives from then on may no longer show as yours, even if it was made earlier.'", "'For a ticked one you can say since when it was missing: what arrives from it from then on may no longer show as yours.'"],
   ['window.ts', "'Missing since (leave empty for now)'", "'If you ticked one: missing since (empty means now)'"],
   ['window.ts', '`Remove ${t.label}`', '`Lock out ${t.label}`'],

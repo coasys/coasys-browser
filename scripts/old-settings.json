@@ -22,7 +22,7 @@
    {
     "source": "machine",
     "name": "Identity",
-    "label": "Your identity",
+    "label": "Your ID",
     "page": ""
    },
    {
@@ -124,7 +124,7 @@
    },
    "node|devices": {
     "heads": [
-     "Your identity",
+     "Your ID",
      "Copies",
      "Your other devices"
     ],
@@ -141,12 +141,12 @@
     "presses": [
      "Open",
      "Remove",
-     "Replace the master key",
-     "Bring one back",
+     "Replace master key",
+     "Restore your ID",
      "Save a copy of everything",
-     "Bring a copy back",
+     "Restore a copy",
      "Save the logs",
-     "Remove this computer from your identity"
+     "Remove this computer from your ID"
     ],
     "cards": [
      "Identity",

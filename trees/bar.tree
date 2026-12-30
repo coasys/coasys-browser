@@ -135,7 +135,7 @@ VIEW
             PROP ( NAME data-call, VALUE true )
             PROP ( NAME label, EXPR "zoom.call ? zoom.call.label : 'Call'" )
             PROP ( NAME title, VALUE <zoom/callWhy> )
-            PROP ( NAME styles, EXPR "zoom.call && zoom.call.live ? { borderRadius: '99px', boxShadow: '0 0 0 2px var(--we-role-accent), 0 0 18px color-mix(in oklab, var(--we-role-accent) 55%, transparent)' } : {}" )
+            PROP ( NAME styles, EXPR "zoom.call && zoom.call.no ? { opacity: '0.55' } : zoom.call && zoom.call.live ? { borderRadius: '99px', boxShadow: '0 0 0 2px var(--we-role-accent), 0 0 18px color-mix(in oklab, var(--we-role-accent) 55%, transparent)' } : {}" )
             ON ( EVENT click )
               DO ( CALL ( PROFILE zoom, NAME call ) )
             we:icon ( PROP ( NAME name, VALUE "phone" ) )

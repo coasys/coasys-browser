@@ -50,6 +50,24 @@ test('a node that was quick is judged as before, and one that was slow has as lo
   } finally { mock.timers.reset(); }
 });
 
+test('a question still out is not silence, and one that was answered is', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    const { ws, pongs } = open(50);
+    mock.timers.tick(50);
+    ws.dispatchEvent(said('message', '{"id":"1"}'));
+    ws.send('{"id":"q","type":"perspective.queryLinks","params":{}}');
+    mock.timers.tick(20_000);
+    ws.send(PING);
+    mock.timers.tick(3000);
+    assert.equal(pongs.length, 1, 'the large answer has not come back');
+    ws.dispatchEvent(said('message', '{"id":"q","result":[]}'));
+    ws.send(PING);
+    mock.timers.tick(3000);
+    assert.equal(pongs.length, 1, 'a quick line is judged as before once the question is answered');
+  } finally { mock.timers.reset(); }
+});
+
 test('nothing is made up when the node answers', () => {
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {

@@ -96,7 +96,7 @@ What is left: a view can show a picture from any address, and the server of that
 ### Calls
 
 A call is a record in the space, written like any other (`web/src/calls/call.ts`). Who is in it now is not a record: each page says that with signals of the link language (`web/src/ad4m/around.ts`). Sound and picture are not trees and do not go through the port.
-They go from person to person, or through the node when everybody is at it. The session for that is the one of the AD4M client (`web/src/ad4m/media.ts`). For the transcript each node writes down its own person,
+They go from person to person, or through the node when everybody in the call is at it. The session for that is the one of the AD4M client (`web/src/ad4m/media.ts`). For the transcript each node writes down its own person,
 and the lines are records again (`web/src/calls/transcript.ts`). → [docs/calls.md](docs/calls.md)
 
 ### What comes from WE, and what does not

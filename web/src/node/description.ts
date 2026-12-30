@@ -126,6 +126,8 @@ export const MAKE = { space: 'perspective.create', shapes: 'perspective.register
 
 /** What a space can carry a call with, and the read that says so. A call is offered to who may make one. */
 export const CARRIES: Record<string, string> = { signals: 'neighbourhood.hasTelepresence', relay: 'sfu.servesAllMembers' };
+/** Whether the host serves these agents, by their keys: a host since AD4M has it. It goes by who is in one call, `relay` above by all members. */
+export const SERVES = 'sfu.servesAgents';
 export const CALLS = 'sfu.callJoin';
 /** Where the node listens for the sound and pictures it passes on. */
 export const PASSES = 'sfu.status';

@@ -84,6 +84,10 @@ const OUTSIDE = 45_000;
 const HOW: Record<string, string> = { NEIGHBOURHOOD_CREATION_INITIATED: 'sharing', NEIGHBOURHOOD_JOIN_INITIATED: 'joining', LINK_LANGUAGE_FAILED_TO_INSTALL: 'broken', LINK_LANGUAGE_INSTALLED_BUT_NOT_SYNCED: 'coming', SYNCED: 'in-order' };
 /** Who is where in the space now. */
 const AROUND = 'around:';
+/** Behind it the keys of some agents: whether this node can pass on a call of theirs. */
+const SERVED = 'serves:';
+/** So long an answer holds before it is asked again. */
+const SERVED_FOR = 30_000;
 /** What was found in a call. */
 const FOUND = 'found:';
 const isDid = (address: string): boolean => address.startsWith('did:');
@@ -387,6 +391,7 @@ export class Ad4mSpace implements PageSource {
     }
     if (address === '' && ask && part(ask, 'LIMIT')?.[1] === 0) return part(ask, 'FACE') && this.lookFrom(), this.itself();
     if (address === AROUND) return this.everywhere();
+    if (address.startsWith(SERVED)) return this.served(address);
     this.looked = Date.now();
     if (this.staleShapes) this.loadShapes();
     if (address === '') return this.space();
@@ -2099,6 +2104,20 @@ export class Ad4mSpace implements PageSource {
       for (const r of this.records.values()) if (!r.tree) r.stale = true;
       for (const name of this.groups.keys()) this.log.push({ address: name });
     });
+  }
+
+  /** Those who were asked about, by the address of the question. */
+  private serving = new Map<string, { yes: boolean; at: number }>();
+  private served(address: string): Tree {
+    const had = this.serving.get(address);
+    if (this.writer && this.handle.sharedUrl && (!had || Date.now() - had.at > SERVED_FOR)) {
+      this.ask(address, async () => {
+        const yes = await this.writer!.serves(this.handle.uuid, JSON.parse(address.slice(SERVED.length)) as string[]);
+        this.serving.set(address, { yes, at: Date.now() });
+        this.log.push({ address });
+      });
+    }
+    return n('GROUP', null, n('NAME', address), had ? n('SERVED', had.yes) : pending);
   }
 
   private askCarries(): void {

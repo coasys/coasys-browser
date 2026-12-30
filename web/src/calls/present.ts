@@ -17,3 +17,14 @@ export function presentIn(call: Tree, list: string, started: string, look: (addr
   const there = refs(here);
   return { who: there.length || !ends || part(here, 'BEEN') || now - Date.parse(textOf(call, started) ?? '') > JUST ? there : listed, sure: true };
 }
+
+/**
+ * Everybody who is in one call, as far as anything says so: me, who is there (`presentIn`), who says that they are in it (`around`,
+ * the tree of who is where), and who is on its list without ever having said so: a client of another kind says nothing by signals.
+ * `heard` keeps who has said it: a list can be of who came, and they are not counted by it once they are gone.
+ */
+export function everybody(me: string, there: string[], listed: string[], around: Tree | null, id: string, heard: Set<string>): string[] {
+  const say = (around?.[3] ?? []).filter((w) => part(w, 'CALL')?.[1] === id).map((w) => String(w[1]));
+  for (const who of say) heard.add(who);
+  return [...new Set([me, ...there, ...listed.filter((d) => !heard.has(d)), ...say])].sort();
+}

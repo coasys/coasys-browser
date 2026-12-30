@@ -37,7 +37,7 @@ test('the words at the switch', () => {
   assert.equal(on.viaNo, '');
   const grey = wayWords('mesh', ['signals'], false);
   assert.equal(grey.viaFixed, true);
-  assert.match(grey.viaSays, /Only when everybody is at the same host/);
+  assert.match(grey.viaSays, /Only when everybody in the call is at the same host/);
   assert.equal(wayWords('mesh', ['signals', 'shut'], false).viaFixed, false);
   assert.match(wayWords('mesh', ['signals', 'shut'], false, 'mine').viaNo, /stays direct/);
   assert.equal(wayWords('relay', ['relay'], false).viaFixed, true);
@@ -52,6 +52,22 @@ test('the call bar says through the host, and why that line is grey', () => {
   }
   assert.ok(text, 'callbar.tree was not found from the unit');
   assert.equal(text.includes('Through the host'), true);
-  assert.equal(text.includes('Only when everybody is at the same host'), true);
+  assert.equal(text.includes('Only when everybody in the call is at the same host'), true);
   assert.equal(text.includes('Turn on relay'), false);
+});
+test('one from another host takes everybody to the direct way, and it stays so when they have left', () => {
+  const on = at('relay', 0);
+  // My node says that it does not serve all who are in the call now: I can not go through it.
+  const direct = together(on, [], false);
+  assert.deepEqual(direct, at('mesh', 0));
+  // They have gone, my node serves all again: nothing leads back by itself.
+  assert.deepEqual(together(direct, [direct], true), direct);
+  // Also from a choice of the node's way.
+  assert.deepEqual(together(at('relay', 2), [at('mesh', 0)], false), at('mesh', 2));
+});
+test('the switch is grey as long as the node does not serve everybody in the call', () => {
+  const grey = wayWords('mesh', ['signals', 'relay'], false, undefined, false);
+  assert.equal(grey.viaFixed, true);
+  assert.equal(grey.viaGrey, 'Only when everybody in the call is at the same host');
+  assert.equal(wayWords('mesh', ['signals', 'relay'], false, undefined, true).viaFixed, false);
 });

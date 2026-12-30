@@ -37,7 +37,7 @@ const BY_HAND = {
   ],
   X: [
     'runtime.addHcAgentInfos', 'runtime.hcAgentInfos', 'runtime.networkMetrics', 'runtime.openLink', 'runtime.unytReinstallDna', 'runtime.unytInitializeNetwork',
-    'sfu.ensureMembership', 'sfu.cascadeStatus', 'sfu.sfuPeerForNeighbourhood', 'sfu.sfuPeersForNeighbourhood', 'sfu.servesAllMembers',
+    'sfu.ensureMembership', 'sfu.cascadeStatus', 'sfu.sfuPeerForNeighbourhood', 'sfu.sfuPeersForNeighbourhood', 'sfu.servesAllMembers', 'sfu.servesAgents',
     'identity.inboxPut', 'identity.inboxAck', 'identity.inboxSealed', 'identity.keyOwner',
     'perspective.evaluateGetters', 'perspective.getSubjectData', 'perspective.subjectClassesOf', 'perspective.languageLog', 'perspective.publishSnapshot',
     'expression.getRaw', 'language.source',

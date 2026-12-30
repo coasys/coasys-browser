@@ -10,18 +10,18 @@ export function fakeMachine(): Machine {
   const secret: Param = { name: 'password', label: 'Password for this copy', type: 'string', secret: true, whatFor: 'At least 12 characters. Without it nobody can open the copy, and nobody can tell you what it was' };
   const things = (): Thing[] => [
     {
-      name: 'Identity', label: 'Your identity', oneLabel: 'identity', section: 'You', one: true, whatFor: 'Who you are on all your devices. Its words and keys are shown and typed in a window of its own, and never on this page',
+      name: 'Identity', label: 'Your ID', oneLabel: 'ID', section: 'You', one: true, whatFor: 'Who you are on all your devices. Its recovery phrase and keys are shown and typed in a window of its own, and never on this page',
       fields: [{ name: 'state', label: 'state' }, { name: 'did', label: 'address' }, { name: 'master', label: 'master key' }],
-      all: [{ id: '-', title: 'Your identity', values: { state: 'made', did: 'did:fake:me', master: 'kept here, sealed with your passphrase' }, deeds: [
-        { name: 'rotate-master', label: 'Replace the master key', run: async () => 'The identity window answered' },
-        { name: 'restore', label: 'Bring one back', whatFor: 'With the twelve words you wrote down', run: async () => 'Brought back' },
+      all: [{ id: '-', title: 'Your ID', values: { state: 'made', did: 'did:fake:me', master: 'kept here, sealed with your passphrase' }, deeds: [
+        { name: 'rotate-master', label: 'Replace master key', run: async () => 'The ID window answered' },
+        { name: 'restore', label: 'Restore your ID', whatFor: 'With the recovery phrase you wrote down', run: async () => 'Restored' },
       ] }],
     },
     {
       name: 'Person', label: 'You', oneLabel: 'person', section: 'You', one: true, whatFor: 'Who you are here',
       fields: [{ name: 'did', label: 'address' }, { name: 'holdsMaster', label: 'master key' }],
       all: [{ id: '-', title: 'You', values: { did: 'did:fake:me', holdsMaster: 'yes' }, deeds: [
-        { name: 'leave', label: 'Remove this computer from your identity', kind: 'delete', confirm: 'Remove this computer from your identity? It can not write in your name any more. What you wrote stays yours.', run: async () => 'This computer left your identity' },
+        { name: 'leave', label: 'Remove this computer from your ID', kind: 'delete', confirm: 'Remove this computer from your ID? It can’t write in your name any more. What you wrote stays yours.', run: async () => 'This computer left your ID' },
       ] }],
     },
     {
@@ -29,7 +29,7 @@ export function fakeMachine(): Machine {
       fields: [{ name: 'about', label: 'what it is' }],
       all: [{ id: '-', title: 'Copies', values: { about: 'One file, sealed with a password. It is the only way to have this agent on another computer, or again after the disk broke' }, deeds: [
         { name: 'save', label: 'Save a copy of everything', params: [{ name: 'file', label: 'Where', type: 'file', file: 'coasys-browser.copy' }, secret], confirm: 'Seal a copy of everything — your agent with its keys, your spaces and settings — into {file}?', run: async (v) => `Saved: ${String(v.file)}` },
-        { name: 'bring', label: 'Bring a copy back', params: [{ name: 'file', label: 'Which file', type: 'file', file: 'open' }, { ...secret, whatFor: 'The one it was saved with' }], confirm: 'Put this copy in the place of what is here now, sealed with {password}?', run: async () => 'Brought back' },
+        { name: 'bring', label: 'Restore a copy', params: [{ name: 'file', label: 'Which file', type: 'file', file: 'open' }, { ...secret, whatFor: 'The one it was saved with' }], confirm: 'Put this copy in the place of what is here now, sealed with {password}?', run: async () => 'Restored' },
         { name: 'logs', label: 'Save the logs', params: [{ name: 'file', label: 'Where', type: 'file', file: 'coasys-browser-logs.tar.gz' }], run: async (v) => `Saved: ${String(v.file)}` },
       ] }],
     },

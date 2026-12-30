@@ -1,17 +1,18 @@
 /**
- * The shapes a space of the Coasys app has today, as We's own code makes them: read from the checkout in `.we`, written to
+ * The shapes a space of the Coasys app has today, as We's own code makes them: read from a checkout of it, written to
  * `web/src/ad4m/coasys.json`. Only those somebody makes something of, and where things stand.
  *
  * And the social DNA of the Coasys app, to `web/src/ad4m/discussion.json`: its kinds compiled by We's compiler, the notes We
  * keeps at each (with ours in the same note: the colour, the word, what a call is read for), and its flows lowered to the
  * links We installs. So a space made here reads in We as one that We set up.
  *
- *   node scripts/coasys-shapes.mjs
+ *   WE_DIR=… node scripts/coasys-shapes.mjs      (`we-checkout.mjs`)
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { weCheckout } from './we-checkout.mjs';
 
 const KINDS = ['Topic', 'CollectionBlock', 'TextBlock', 'TaskBlock', 'EventBlock', 'LinkBlock', 'Relationship', 'Placement'];
 /** Ours, beside what We says of each: the word, the colour, and in which order a call's things are shown. 0: not looked for by itself. */
@@ -19,7 +20,7 @@ const OURS = {
   DiscussionTopic: { label: 'topic', colour: 265, first: 1 }, ActionItem: { label: 'action item', colour: 150, first: 2 }, AgendaItem: { label: 'agenda item', colour: 320, first: 3 },
   Question: { label: 'question', colour: 45, first: 4 }, Position: { label: 'statement', colour: 205, first: 0 },
 };
-const we = path.resolve(import.meta.dirname, '../.we');
+const we = weCheckout();
 const pnpm = path.join(we, 'node_modules/.pnpm');
 const esbuild = path.join(pnpm, readdirSync(pnpm).filter((d) => d.startsWith('esbuild@')).at(-1), 'node_modules/esbuild/bin/esbuild');
 const dir = mkdtempSync(path.join(tmpdir(), 'coasys-shapes-'));

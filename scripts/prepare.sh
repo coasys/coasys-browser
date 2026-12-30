@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The clean-machine steps that `scripts/netlify-build.sh` and `scripts/release.sh` share: build tools, Coasys Connect's
-# source, and We at its pin with the packages the page uses built. It is sourced, not run: it leaves PATH set, and an
+# source and the engine. It is sourced, not run: it leaves PATH set, and an
 # EXIT trap that removes its scratch folder. Pins are read from scripts/setup.sh and Cargo.lock.
 #
 #   AD4M_DIR   a checkout of coasys/ad4m with its JS packages built. Set, Connect is taken from there (and `vite.config.ts` takes
@@ -11,16 +11,12 @@ ROOT=$PWD
 export PATH="$HOME/.cargo/bin:$PATH"
 
 CONNECT=$(sed -n 's/^CONNECT=\([0-9a-f]*\)$/\1/p' scripts/setup.sh)
-WE_AT=$(sed -n 's/^AT=\([0-9a-f]*\)$/\1/p' scripts/setup.sh)
-WE_PACKAGES=$(sed -n "s/^WE_PACKAGES='\([a-z -]*\)'\$/\1/p" scripts/setup.sh)
 WBG=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,"",$3); print $3; exit}' Cargo.lock)
-[ -n "$CONNECT" ] && [ -n "$WE_AT" ] && [ -n "$WE_PACKAGES" ] && [ -n "$WBG" ] || { echo "could not read the pins" >&2; return 1; }
-WE_FILTERS=()
-for p in $WE_PACKAGES; do WE_FILTERS+=(--filter "@we/$p..."); done
+[ -n "$CONNECT" ] && [ -n "$WBG" ] || { echo "could not read the pins" >&2; return 1; }
 
-# Use the page's exact package manager even outside web/ (for the We build).
+# Use the page's exact package manager even outside web/: desktop/ names none.
 PNPM=$(node -p "require('./web/package.json').packageManager")
-# A file and no shell function: the scripts of We's packages call pnpm themselves.
+# A file and no shell function: the scripts that are called from here find it too.
 TOOLS=$(mktemp -d)
 trap 'rm -rf "$TOOLS"' EXIT
 mkdir "$TOOLS/bin"
@@ -90,14 +86,5 @@ if [ -z "${AD4M_DIR:-}" ] && [ ! -e .ad4m/connect-lib ]; then
   rm -rf "$T"
 fi
 
-# 3. We, at the pinned commit, with the packages the page uses built (`WE_PACKAGES` of setup.sh).
-if [ ! -e .we/package.json ]; then
-  mkdir -p .we
-  git -C .we init -q
-  git -C .we fetch -q --depth 1 https://github.com/coasys/we "$WE_AT"
-  git -C .we checkout -q --detach FETCH_HEAD
-  (cd .we && HUSKY=0 pnpm install --frozen-lockfile && pnpm "${WE_FILTERS[@]}" --workspace-concurrency=4 run build)
-fi
-
-# 4. The engine.
+# 3. The engine.
 scripts/engine.sh

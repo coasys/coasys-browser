@@ -1,5 +1,5 @@
 # Typecheck, unit tests, the page build, and the two checks that need only the served page.
-# coasys/we and coasys/ad4m are public; the pins are the ones in scripts/setup.sh.
+# coasys/ad4m is public; the pin of Coasys Connect is the one in scripts/setup.sh.
 # This private repo is checked out with the job's GITHUB_TOKEN. No repository secret.
 name: checks
 on:
@@ -52,40 +52,18 @@ jobs:
           mkdir -p "$HOME/.cargo/bin"
           install /tmp/wasm-bindgen "$HOME/.cargo/bin/wasm-bindgen"
 
-      # The built tree, at the pin in scripts/setup.sh. The runner's own cache: no secret, and the job stays read-only.
-      - name: We, kept
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .we
-          key: we-${{ runner.os }}-${{ hashFiles('scripts/setup.sh') }}
-
-      - name: Coasys Connect and We
+      - name: Coasys Connect
         run: |
           set -euo pipefail
-          # Public clones. scripts/setup.sh takes local checkouts; this is the path scripts/prepare.sh uses.
+          # A public clone. scripts/setup.sh takes a local one; this is the path scripts/prepare.sh uses.
           CONNECT=$(sed -n 's/^CONNECT=\([0-9a-f]*\)$/\1/p' scripts/setup.sh)
-          WE_AT=$(sed -n 's/^AT=\([0-9a-f]*\)$/\1/p' scripts/setup.sh)
-          WE_PACKAGES=$(sed -n "s/^WE_PACKAGES='\([a-z -]*\)'\$/\1/p" scripts/setup.sh)
-          WE_CHECK_PACKAGES=$(sed -n "s/^WE_CHECK_PACKAGES='\([a-z -]*\)'\$/\1/p" scripts/setup.sh)
-          [ -n "$CONNECT" ] && [ -n "$WE_AT" ] && [ -n "$WE_PACKAGES" ] && [ -n "$WE_CHECK_PACKAGES" ]
-          FILTERS=()
-          for p in $WE_PACKAGES $WE_CHECK_PACKAGES; do FILTERS+=(--filter "@we/$p..."); done
+          [ -n "$CONNECT" ]
           T=$(mktemp -d)
           git -C "$T" init -q
           git -C "$T" fetch -q --depth 1 https://github.com/coasys/ad4m "$CONNECT"
           mkdir -p .ad4m
           git -C "$T" archive "$CONNECT" connect-lib/src connect-lib/package.json connect-lib/LICENSE | tar x -C .ad4m
-          if [ "$(git -C .we rev-parse HEAD 2>/dev/null || true)" != "$WE_AT" ]; then
-            rm -rf .we
-            mkdir -p .we
-            git -C .we init -q
-            git -C .we fetch -q --depth 1 https://github.com/coasys/we "$WE_AT"
-            git -C .we checkout -q --detach FETCH_HEAD
-            (cd .we && HUSKY=0 pnpm install --frozen-lockfile &&
-              pnpm "${FILTERS[@]}" --workspace-concurrency=4 run build)
-          fi
 
-      # After We is there: one test compares the expression language with We's own examples.
       - name: Tests
         run: cargo test -q
 

@@ -8,6 +8,12 @@ importers:
 
   .:
     devDependencies:
+      '@we/themes':
+        specifier: npm:@coasys/we-themes@^0.1.0
+        version: '@coasys/we-themes@0.1.0'
+      '@we/tokens':
+        specifier: npm:@coasys/we-tokens@^0.1.0
+        version: '@coasys/we-tokens@0.1.0'
       electron:
         specifier: 44.10.1
         version: 44.10.1
@@ -25,6 +31,23 @@ importers:
         version: 5.1.2(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))
 
 packages:
+
+  '@coasys/we-design-types@0.1.0':
+    resolution: {integrity: sha512-Bpcj7em/1gVcFwb/Eauh6G/u6JPEvnBIJGQ3f4MSogUM9Gnh8S1JKDQTiY0EZIFt9N1r/faVOrhxtK8HZrD18w==}
+
+  '@coasys/we-design-utils@0.1.0':
+    resolution: {integrity: sha512-xS9CajJcZz0g7IAO1EoXsMQvFldSbQosQs8ahG5IU9cF9YfGKIRNRnDejy/O+7l7zpliFw3DWh9MzCSqV/6cGw==}
+    peerDependencies:
+      solid-js: ^1.9.18
+    peerDependenciesMeta:
+      solid-js:
+        optional: true
+
+  '@coasys/we-themes@0.1.0':
+    resolution: {integrity: sha512-D4C/TGvKTdDxtIa/ZcjfqNHPorl7EumLP3OZmKHXDhmItkzWlYYjs4bj5XZXQcf8a3tB57nCTu4AQQJNULshQA==}
+
+  '@coasys/we-tokens@0.1.0':
+    resolution: {integrity: sha512-MP8PLPbaw+AZDvEmMBtrZtl86fSZXlMB30ccyGWmD3AjUJG86axekhVZw7zIPx1xeDwa7YCPks74CWN3lyWNkw==}
 
   '@electron-internal/extract-zip@1.0.11':
     resolution: {integrity: sha512-CJnEAEpghOV29cBCQCLUptZOwW4ttzFuSvGsRHwSbbSb03C/mo5crmt8Q3dpS1AC2L/KtYS3I1R+DSAHaUzZjA==}
@@ -1448,6 +1471,24 @@ packages:
     engines: {node: '>=10'}
 
 snapshots:
+
+  '@coasys/we-design-types@0.1.0':
+    dependencies:
+      '@we/tokens': '@coasys/we-tokens@0.1.0'
+
+  '@coasys/we-design-utils@0.1.0':
+    dependencies:
+      '@we/design-types': '@coasys/we-design-types@0.1.0'
+      '@we/tokens': '@coasys/we-tokens@0.1.0'
+
+  '@coasys/we-themes@0.1.0':
+    dependencies:
+      '@we/design-utils': '@coasys/we-design-utils@0.1.0'
+      '@we/tokens': '@coasys/we-tokens@0.1.0'
+    transitivePeerDependencies:
+      - solid-js
+
+  '@coasys/we-tokens@0.1.0': {}
 
   '@electron-internal/extract-zip@1.0.11': {}
 

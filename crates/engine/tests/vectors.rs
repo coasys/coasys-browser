@@ -1,6 +1,5 @@
 //! We's recorded vectors against the expressions the engine runs: the copied `we-expr` and the
-//! engine's own functions. Needs the We checkout in `.we`; without it there is nothing to compare, which
-//! is an error where `CI` is set.
+//! engine's own functions. The cases are We's file, unchanged (`NOTICE.md`).
 use std::collections::BTreeMap;
 
 use serde_json::Value as Json;
@@ -16,21 +15,11 @@ impl Env for Fns {
     }
 }
 
-/// `None` only when there is no file and this is not CI. A file that can not be read as JSON is an error everywhere.
-fn vectors(name: &str) -> Option<Json> {
-    let path = format!("{}/../../.we/packages/schema-system/conformance/vectors/{name}.json", env!("CARGO_MANIFEST_DIR"));
-    match std::fs::read_to_string(&path) {
-        Ok(text) => Some(serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"))),
-        Err(e) if std::env::var_os("CI").is_some() => panic!("{path}: {e}. CI fetches We before it runs the tests."),
-        Err(_) => None,
-    }
-}
-
 /// How many of We's vectors pass, and for the rest, which function they are about. The floor is what
 /// passed when this was written: it says how far the copy is behind, and fails when it falls back.
 #[test]
 fn functions_agree_with_we() {
-    let Some(all) = vectors("functions") else { return };
+    let all: Json = serde_json::from_str(include_str!("vectors/functions.json")).unwrap();
     let (mut good, mut bad) = (0, BTreeMap::<String, usize>::new());
     for case in all["cases"].as_array().unwrap() {
         let f = case["fn"].as_str().unwrap();

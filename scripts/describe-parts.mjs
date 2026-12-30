@@ -1,19 +1,23 @@
 /**
  * Writes down what WE's parts take: web/src/components/libraries/we.parts.json, which is checked in.
  *
- *   node scripts/describe-parts.mjs            writes it, after a new pin of WE in scripts/setup.sh
+ *   node scripts/describe-parts.mjs            writes it, after another version of WE's packages in web/package.json
  *   node scripts/describe-parts.mjs --check    exit 1 when the file is not what WE's packages say
  *
- * The small elements come from WE's own list (3-primitives/custom-elements.json), which says what of an element is public. The larger
- * parts come from their TypeScript types. Which words a property can have is read from the types for both. The sentences about the
- * parts are ours and stand in `we.list.ts`.
+ * All of it is read from the packages as they are installed in `web`: what a part takes from their TypeScript types, and the places
+ * for children of an element from the code that draws them. The sentences about the parts are ours and stand in `we.list.ts`.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { chrome, chromium } from './lib.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const ts = createRequire(`${root}web/package.json`)('typescript');
-const design = `${root}.we/packages/design-system`;
+/** Where an installed package lies. `from`: the package that needs it, for one the page does not name itself. */
+const installed = (name, from = `${root}web`) => realpathSync(`${from}/node_modules/${name}`);
+const primitives = installed('@we/primitives');
 const OUT = `${root}web/src/components/libraries/we.parts.json`;
 /** Not for a view: only for looking for a fault in WE itself. */
 const LEFT_OUT = ['RerenderLog'];
@@ -21,18 +25,19 @@ const LEFT_OUT = ['RerenderLog'];
 const MOST = 24;
 
 const files = {
-  elements: `${design}/3-primitives/dist/types/solid/index.d.ts`,
-  components: `${design}/4-components/dist/solid/index.d.ts`,
-  blocks: `${root}.we/packages/block-system/frameworks/solid/dist/index.d.ts`,
-  design: `${design}/types/src/index.ts`,
-  words: `${design}/3-primitives/src/types.ts`,
+  elements: `${primitives}/dist/types/solid/index.d.ts`,
+  components: `${installed('@we/components')}/dist/solid/index.d.ts`,
+  blocks: `${installed('@we/block-solid')}/dist/index.d.ts`,
+  // Beside the package, where pnpm puts what it needs.
+  design: `${realpathSync(path.join(primitives, '../../@we/design-types'))}/dist/index.d.ts`,
+  words: `${primitives}/dist/types.ts`,
 };
 const program = ts.createProgram(Object.values(files), {
   target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, jsx: ts.JsxEmit.Preserve, jsxImportSource: 'solid-js',
   strict: true, noEmit: true, skipLibCheck: true, allowImportingTsExtensions: true, types: [],
 });
 const checker = program.getTypeChecker();
-const source = (f) => program.getSourceFile(f) ?? (() => { throw new Error(`not there: ${f}. Is WE built? scripts/setup.sh`); })();
+const source = (f) => program.getSourceFile(f) ?? (() => { throw new Error(`not there: ${f}. Is it installed? pnpm install in web/`); })();
 const exported = (f, name) => checker.getExportsOfModule(checker.getSymbolAtLocation(source(f))).find((s) => s.name === name);
 
 /** What a property is, in a word, and the words it can have. */
@@ -69,28 +74,50 @@ const UNSAID = {
 };
 const parts = {};
 const INTERNAL = /^_|El$|Element$/;
-/** In WE's list of events, and none: names of constants, fields of an event, and what parts tell each other. */
+/** In WE's types as events, and none: names of constants, fields of an event, and what parts tell each other. */
 const NO_EVENT = new Set(['name', 'event', 'spoken', 'table-row-variant', 'tab-select', 'tree-item-open', 'tree-item-select', 'we-drag-begin']);
-const intrinsic = (() => {
-  // `declare module 'solid-js'` of the list adds to Solid's own elements: one element's type is found by its key there.
-  const found = new Map();
-  const walk = (n) => { if (ts.isPropertySignature(n) && ts.isStringLiteral(n.name) && n.name.text.startsWith('we-')) found.set(n.name.text, checker.getTypeAtLocation(n)); else ts.forEachChild(n, walk); };
-  walk(source(files.elements));
-  return found;
-})();
-const manifest = JSON.parse(readFileSync(`${design}/3-primitives/custom-elements.json`, 'utf8'));
-for (const [d, file] of manifest.modules.flatMap((m) => m.declarations.map((d) => [d, m.path])).filter(([d]) => d.tagName)) {
-  const type = intrinsic.get(d.tagName);
-  if (!type) throw new Error(`${d.tagName} is in WE's list and not in its types`);
-  const typed = new Map(checker.getPropertiesOfType(type).map((p) => [p.name, p]));
-  const fields = d.members.filter((m) => m.kind === 'field' && !m.static && !m.inheritedFrom && !m.privacy && !m.readonly && !INTERNAL.test(m.name));
-  parts[d.tagName.slice(3)] = {
+/**
+ * What the elements say of themselves, asked in a page: the properties each has of its own (Lit keeps them, and which of them are its
+ * inner state), and the names of the places in the code that draws it.
+ */
+async function ask() {
+  const out = mkdtempSync(path.join(tmpdir(), 'parts-'));
+  writeFileSync(`${out}/in.js`, `import '${primitives}/dist/index.js';`);
+  const { build } = await import(createRequire(`${root}web/package.json`).resolve('vite'));
+  await build({ configFile: false, root: `${root}web`, logLevel: 'error', define: { 'process.env.NODE_ENV': '"production"' }, build: { outDir: out, emptyOutDir: false, minify: false, rolldownOptions: { input: `${out}/in.js`, output: { format: 'iife', entryFileNames: 'out.js', codeSplitting: false } } } });
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await browser.newPage();
+    await page.addScriptTag({ path: `${out}/out.js` });
+    return await page.evaluate((tags) => Object.fromEntries(tags.map((tag) => {
+      const it = customElements.get(tag);
+      const above = Object.getPrototypeOf(it).elementProperties ?? new Map();
+      const own = [...it.elementProperties].filter(([k, o]) => !o.state && above.get(k) !== o).map(([k]) => k);
+      // And those with a reading and a writing of their own, which Lit does not know.
+      const pairs = Object.entries(Object.getOwnPropertyDescriptors(it.prototype)).filter(([k, d]) => d.get && d.set && !it.elementProperties.has(k)).map(([k]) => k);
+      return [tag, { own: [...own, ...pairs], slots: [...new Set([...it.toString().matchAll(/<slot\b[^>]*\bname="([\w-]+)"/g)].map((m) => m[1]))] }];
+    })), [...elements.keys()]);
+  } finally {
+    await browser.close();
+    rmSync(out, { recursive: true });
+  }
+}
+const elements = new Map();
+// `declare module 'solid-js'` of the types adds to Solid's own elements: one element's type is found by its key there.
+(function walk(n) { if (ts.isPropertySignature(n) && ts.isStringLiteral(n.name) && n.name.text.startsWith('we-')) elements.set(n.name.text, checker.getTypeAtLocation(n)); else ts.forEachChild(n, walk); })(source(files.elements));
+const asked = await ask();
+for (const [tag, type] of elements) {
+  const typed = checker.getPropertiesOfType(type);
+  const { own, slots } = asked[tag];
+  const text = (p) => p.valueDeclaration.type.getText().replace(/import\('[^']*'\)\./g, '');
+  const mine = typed.filter((p) => own.includes(p.name) && !INTERNAL.test(p.name) && p.name !== 'styles' && !/^DesignSystemProps\b/.test(text(p)));
+  parts[tag.slice(3)] = {
     kind: 'element',
-    props: fields.map((m) => ({ name: m.name, ...(UNSAID[`${d.tagName.slice(3)}.${m.name}`] ?? (typed.has(m.name) ? named(typeOf(typed.get(m.name), files.elements), m.type?.text ?? '') : ofText(m.type?.text ?? 'string'))) })),
-    events: [...new Set((d.events ?? []).map((e) => e.name).filter((n) => n && !/^[A-Z_]+$/.test(n) && !NO_EVENT.has(n)))],
-    // The list does not name the places for children, so they are read where they are drawn. One file can have several elements.
-    slots: [...new Set([...readFileSync(`${design}/3-primitives/${file}`, 'utf8').matchAll(/<slot\b[^>]*\bname="([\w-]+)"/g)].map((m) => m[1]))],
-    design: [...typed.keys()].some((n) => design_.has(n) && !fields.some((m) => m.name === n)),
+    props: mine.map((p) => ({ name: p.name, ...(UNSAID[`${tag.slice(3)}.${p.name}`] ?? named(typeOf(p, files.elements), text(p))) })),
+    // What any element of a page sends has the type of the page's own event.
+    events: typed.filter((p) => p.name.startsWith('on:') && /\bCustomEvent\b/.test(text(p))).map((p) => p.name.slice(3)).filter((n) => !/^[A-Z_]+$/.test(n) && !NO_EVENT.has(n)),
+    slots,
+    design: typed.some((p) => design_.has(p.name) && !mine.includes(p)),
   };
 }
 

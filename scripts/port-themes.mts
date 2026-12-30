@@ -1,19 +1,21 @@
 /**
  * The two looks of the browser: Coasys Glow and its light side, as Coasys Core has them (coasys/we#880,
  * `packages/templates/cartridges/src/coasys-core/themes.ts`, by Josh Field). Written as theme trees, and to them the few
- * roles We has no word for: the colours of places, the sun, the ground. Run it with a We checkout that has that commit:
+ * roles We has no word for: the colours of places, the sun, the ground. By hand, with a clone of We that has that commit
+ * (`we-checkout.mjs`):
  *
- *   WE_REPO=/path/to/we WE_AT=2b6d9f20e .we/packages/templates/cartridges/node_modules/.bin/tsx scripts/port-themes.mts
+ *   WE_DIR=/path/to/we node scripts/port-themes.mts      (WE_AT=… for another commit)
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { entries, n, print, word } from './tree.mjs';
+import { weCheckout } from './we-checkout.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
-const { WE_REPO: repo, WE_AT: at = '2b6d9f20ef07f8efbd087e8236335277cb0eb409' } = process.env;
-if (!repo) throw new Error('WE_REPO names a clone of coasys/we');
+const repo = weCheckout();
+const at = process.env.WE_AT ?? '2b6d9f20ef07f8efbd087e8236335277cb0eb409';
 const dir = mkdtempSync(path.join(tmpdir(), 'glow-'));
 try {
   const src = 'packages/templates/cartridges/src';

@@ -10,7 +10,7 @@ A part of our own:
 Then every view has it as `coasys:Name`, it stands on the page "Components" in the examples, and the agent knows it. Other agents read of it in the documents a node of AD4M
 serves (`agent/docs.ts`, `scripts/agent-docs.mjs`), as soon as AD4M is moved to a commit of this repository that has it.
 
-A new pin of WE: node scripts/describe-parts.mjs writes libraries/we.parts.json again. A part that is new there needs a sentence, an
+A new version of WE's packages: node scripts/describe-parts.mjs writes libraries/we.parts.json again. A part that is new there needs a sentence, an
 example and a verdict in libraries/we.list.ts (the units say which).
 we.asks.ts has the questions for the parts a view from a space gets after a yes, theirs.tsx draws those of them that would lie over the browser.
 page.ts makes the page "Components", words.ts the list for the agent, say.ts writes the examples, around.ts lends parts there is only one of.

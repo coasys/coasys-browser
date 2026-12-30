@@ -51,10 +51,8 @@ Outputs, under the repo root (`out/` is not tracked):
 Windows is not built yet. Marvin is building a Windows executor (ad4m branch `ci/windows-executor`). An `electron-windows` target can be added to `release.sh`
 (its `TARGETS`, `needs_binaries`, and a `build_electron_windows` function) without changing anything above.
 
-The steps of a clean machine (Rust, wasm-bindgen, We at its pin, the engine) are `scripts/prepare.sh`, which `scripts/netlify-build.sh` uses too.
-A release builds only the We packages that the page and the program use (`WE_PACKAGES` in `scripts/setup.sh`; `calendar` is in it because the app shell's sources import it). `schema-shared`, `graph-layouts` and `graph-protocol` are not named there: the page does not import them, and the packages that still need them build them.
-We's template-kit, module-feed and template-cartridges are left out of a release. The units need them (template-cartridges writes `.we/bundles/*.bundle.json`),
-so `scripts/setup.sh` and `checks.yml` build `WE_CHECK_PACKAGES` as well.
+The steps of a clean machine (Rust, wasm-bindgen, Coasys Connect, the engine) are `scripts/prepare.sh`, which `scripts/netlify-build.sh` uses too.
+What comes from WE are npm packages (`@coasys/we-*`, at the versions in the two lockfiles), so a build needs the npm registry and no clone of WE: [we.md](we.md).
 
 `_redirects` is `/assets/* /404.html 404` and `/* /index.html 200`: a missing asset is a 404, and every other path is the page.
 

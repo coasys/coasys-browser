@@ -2493,6 +2493,7 @@ export class Ad4mSpace implements PageSource {
   /** The last word about each of the latest statements: whether it went. */
   private echoed = new Map<string, boolean>();
   private link = (link: LinkSeen): void => {
+    if (link.at && link.at > this.readFrom) this.readFrom = link.at;
     const judged = this.noteVerdict(link);
     // What I write in a shared space is told twice, by my node and again by the link language. The second time nothing is new.
     if (link.author && link.at) {
@@ -2515,7 +2516,8 @@ export class Ad4mSpace implements PageSource {
   private missed(): void {
     this.seen.all = true;
     this.seen.timer ||= setTimeout(this.lookAgain, this.pace());
-    this.askJudgements();
+    // What is already held stays. Only statements from the newest one on are read again.
+    this.askJudgements(this.readFrom || undefined);
   }
 
   /**
@@ -2529,6 +2531,8 @@ export class Ad4mSpace implements PageSource {
   private deviceOf = new Map<string, string>();
   private itemBot = new Map<string, Map<string, { bot?: string }>>();
   private judgedOnce = false;
+  /** The newest statement time already read. The next read after a gap starts there. */
+  private readFrom = '';
   /** The person, when the helper says this link is a bot. */
   private botPerson(link: LinkSeen): string | undefined {
     return authorOf(link, () => 'named').kind === 'bot' ? link.person!.trim() : undefined;
@@ -2607,13 +2611,17 @@ export class Ad4mSpace implements PageSource {
     this.tell();
   }
   /** Links already in the space. The model of a record does not carry the verdict, so it is read from the links. */
-  private askJudgements(): void {
+  private askJudgements(from?: string): void {
     const since = this.reader.since;
     if (!since) return;
+    const start = from || new Date(0).toISOString();
     const pull = (): void => {
-      void since(this.handle.uuid, new Date(0).toISOString()).then((links) => {
+      void since(this.handle.uuid, start).then((links) => {
         let changed = false;
-        for (const l of links) if (this.noteVerdict(l)) changed = true;
+        for (const l of links) {
+          if (l.at && l.at > this.readFrom) this.readFrom = l.at;
+          if (this.noteVerdict(l)) changed = true;
+        }
         if (changed) this.restamp();
       }).catch(() => {});
     };
@@ -2653,9 +2661,22 @@ export class Ad4mSpace implements PageSource {
     }
     if (this.spots && (all || links.some((l) => l.predicate.startsWith(SPOT_FIELD) || l.target === SPOT))) (this.spots.stale = true), this.log.push({ address: SPOTS });
     this.found?.heard(links, all);
-    // What was missed is asked for again, all of it.
-    if (this.lately && all) this.lately = undefined;
-    if (this.lately) this.log.push({ address: SINCE + this.lately.from });
+    // What was missed is asked from the newest statement already held, and that is kept.
+    if (this.lately && all) {
+      const held = this.lately;
+      let from = held.from;
+      for (const l of held.links.values()) if (l.at && l.at > from) from = l.at;
+      const read = this.reader.since;
+      if (read) void read(this.handle.uuid, from).then((list) => {
+        if (this.lately !== held) return;
+        for (const l of list) {
+          if (l.at && l.at > this.readFrom) this.readFrom = l.at;
+          held.links.set(keyOf(l), l);
+        }
+        held.turn++;
+        this.log.push({ address: SINCE + held.from });
+      }).catch(() => {});
+    } else if (this.lately) this.log.push({ address: SINCE + this.lately.from });
     if (this.quietRead && (all || links.some((l) => l.predicate === QUIET))) void this.readQuiet();
     if (this.groups && (all || links.some((l) => l.predicate === SPACE.type || l.predicate === this.form?.type[0] || this.talkFlags.has(l.predicate)))) this.askNews();
     if (this.dress && (all || links.some((l) => DRESSED.has(l.predicate) || l.predicate === SPACE.url))) (this.dress.stale = true), this.log.push({ address: '' });

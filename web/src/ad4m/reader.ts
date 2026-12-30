@@ -42,8 +42,8 @@ function guarded(allowed: Set<string>, opened: () => void, line: Line) {
       super(url);
       this.addEventListener('open', opened);
       trial.cut = () => this.close();
-      // What the executor says when it had to drop events of this line: the client then holds nothing for sure, and reads again.
-      line.again = () => this.dispatchEvent(new MessageEvent('message', { data: '{"type":"query-subscription-update","lagged":true}' }));
+      // The list of spaces is read again. `list` says this is not a line that dropped events.
+      line.again = () => this.dispatchEvent(new MessageEvent('message', { data: '{"type":"query-subscription-update","lagged":true,"list":true}' }));
       line.ask = (type, params) => new Promise((ok, no) => {
         const id = `past-${++asked}`;
         const end = (): void => { clearTimeout(late); this.removeEventListener('message', heard); };
@@ -238,7 +238,11 @@ export async function connect(url: string, token: string, patient = false): Prom
     if (!p) throw new Error('This perspective is gone');
     return p;
   };
-  ad4m.on('query-subscription-update', (e) => { if ((e as { lagged?: boolean }).lagged) gap(); });
+  ad4m.on('query-subscription-update', (e) => {
+    const one = e as { lagged?: boolean; list?: boolean };
+    // Reading the list again is not a lost line. A lagged mark from the host is.
+    if (one.lagged && !one.list) gap();
+  });
   const people = new Map<string, { profile?: Profile | null; tell: Set<(did: string) => void>; at: number; face?: string; said?: string; read?: number }>();
   const pictures = new Map<string, Promise<string | undefined>>();
   /** Only a language the executor has loaded already is asked: a picture installs nothing. */

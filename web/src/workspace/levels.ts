@@ -33,6 +33,7 @@ import { nameField, Board, ByTime, type Column, Fixed, Group, hangsOn, type Lens
 import { HEAD, node, page, part, textOf, type Tree } from '../engine/tree';
 import { DRAFT_NAME } from '../me/public';
 import { News } from './news';
+import { Pins, samePin, samePlace } from './pins';
 
 /** `data` is the canvas, `list` the same things as rows. */
 export type Mode = 'view' | 'data' | 'list' | 'raw';
@@ -211,6 +212,8 @@ export class Levels {
   private drawn = new Map<string, { lines: [string, string][]; kids: Map<string, { n?: number; beside: boolean; more: number }>; /** Those that stand under what somebody opened. */ under?: Set<string>; /** The ways of its lines, when it stands as a tree of all of it. */ map?: Drawing; ways?: Map<string, Spot[]>; right?: boolean; tops?: number; at?: Map<string, Spot>; why: Map<string, string>; folded: number; waits: number; items: Item[]; pins: Map<string, Pin>; all: number }>();
   /** What came while I was away, and who moved a thing. */
   private came: News;
+  /** What I put somewhere for all, until the space says so too. */
+  private held: Pins;
   /** Somebody else moved something, or something came: the change is one movement. */
   gliding = false;
   field: Field = WIDE;
@@ -271,6 +274,7 @@ export class Levels {
 
   constructor(private port: Port, private setting: Setting) {
     this.came = new News({ told: () => this.told() });
+    this.held = new Pins(ANSWER);
     for (const s of [...setting.sources, ...(setting.node ? [setting.node] : []), ...(setting.beneath ?? [])]) port.watch(s, this.changed);
   }
   private changed = (): void => {
@@ -2008,7 +2012,7 @@ export class Levels {
     const said = this.arrangeOf(source, address);
     const mine = this.mine(source, address);
     const { pins } = this.pinsAt(source, address, t);
-    for (const [i, p] of this.putting.get(id) ?? []) if (Date.now() > p.until || samePlace(p.pin, pins.get(i)) || !samePlace(p.had, pins.get(i))) this.putting.get(id)!.delete(i); else pins.set(i, JSON.parse(p.pin) as Pin);
+    this.held.cover(id, pins);
     const lines: [string, string][] = [];
     const kids = new Map<string, { n?: number; beside: boolean; more: number }>();
     const why = new Map<string, string>();
@@ -2360,11 +2364,7 @@ export class Levels {
     const said = this.arrangeOf(source, address);
     const { pins, by } = this.pinsAt(source, address, t);
     // Just put there: the space has not answered yet.
-    for (const [i, p] of this.putting.get(id) ?? []) {
-      // It says something else than before, and not what I said: somebody put it elsewhere since.
-      if (Date.now() > p.until || samePlace(p.pin, pins.get(i)) || !samePlace(p.had, pins.get(i))) this.putting.get(id)!.delete(i);
-      else pins.set(i, JSON.parse(p.pin) as Pin), by.delete(i);
-    }
+    this.held.cover(id, pins, by);
     const lines: [string, string][] = [];
     const kids = new Map<string, { n?: number; beside: boolean; more: number }>();
     const why = new Map<string, string>();
@@ -2759,8 +2759,6 @@ export class Levels {
     const { field, make, word, from } = split(id);
     return this.modeOf(level) === 'data' && !field && !make && word === undefined && !from && !id.includes('/!');
   }
-  /** By level: what I put somewhere for all, until the space says so too. */
-  private putting = new Map<string, Map<string, { pin: string; had?: string; until: number }>>();
   /** What hangs on an item, and on that: it goes where the item goes. */
   hangs(level: string, id: string): Set<string> {
     const lines = this.lines(level);
@@ -2797,7 +2795,7 @@ export class Levels {
     for (const [i, p] of spots) { const small = stood?.at.get(i)?.[2]; stood?.at.set(i, [p[0] / f.w, p[1] / f.h, ...(small ? [small] : [])] as Spot); }
     if (place) {
       const had = this.pinsAt(source, address, this.tree(level) ?? HEAD).pins.get(id);
-      this.putting.set(level, (this.putting.get(level) ?? new Map()).set(id, { pin: JSON.stringify(beside ? full : whole), ...(had ? { had: JSON.stringify(had) } : {}), until: Date.now() + ANSWER }));
+      this.held.hold(level, id, JSON.stringify(beside ? full : whole), had ? JSON.stringify(had) : undefined);
     }
     if (place) this.port.send(source, address, 'place', beside && 'by' in pin ? { node: item, beside: pin.by, angle: pin.angle, far: pin.far } : { node: item, ...whole });
     else this.keep(home ? '' : source, home ? level : address, (m) => {
@@ -2813,7 +2811,7 @@ export class Levels {
   letGo(level: string, id: string): void {
     const { source, address } = split(level);
     const item = split(id).address;
-    this.putting.get(level)?.delete(id);
+    this.held.drop(level, id);
     this.stood.get(level)?.at.delete(id);
     this.keep(source, address, (m) => { for (const k of Object.values(m.stood ?? {})) delete k.at[id]; });
     if (this.mine(source, address).pins?.[item]) this.keep(source, address, (m) => { delete m.pins![item]; });
@@ -2989,11 +2987,3 @@ const GLIDE = 320;
 /** One step bigger is so much. */
 const STEP = 0.08;
 const later = (a: string | undefined, b: string): boolean => Boolean(a) && new Date(a!).getTime() > new Date(b).getTime();
-/** The same place, as far as it can be kept: some keep whole numbers only. */
-function samePin(a: string | undefined, b: string): boolean {
-  if (a === undefined || a === b) return a === b;
-  const [p, q] = [JSON.parse(a), JSON.parse(b)] as Record<string, number | string>[];
-  return Object.keys(p).join() === Object.keys(q).join() && Object.entries(p).every(([k, v]) => v === q[k] || (typeof v === 'number' && Math.abs(v - Number(q[k])) < 0.005));
-}
-/** Nobody put it elsewhere since. */
-const samePlace = (was: string | undefined, now: Pin | undefined): boolean => (was === undefined || now === undefined ? was === undefined && now === undefined : samePin(was, JSON.stringify(now)));

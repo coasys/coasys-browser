@@ -12,7 +12,7 @@ const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
 const fresh = () => browser.newContext({ viewport: { width: 1600, height: 900 } });
-const KEYS = ['host', 'app', 'keys', 'profile', 'ai', 'apps', 'calls', 'backup', 'hosting', 'credits', 'languages', 'network', 'start', 'log', 'machine', 'more', 'look', 'shortcuts', 'kept'];
+const KEYS = ['host', 'app', 'keys', 'profile', 'ai', 'apps', 'calls', 'backup', 'hosting', 'credits', 'languages', 'network', 'start', 'log', 'machine', 'more', 'look', 'shortcuts', 'servers', 'kept'];
 const tools = (p) => {
   const main = p.page.locator('.layer[open] .sheet main');
   return {

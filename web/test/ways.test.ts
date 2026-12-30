@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { after, type Going, together, wayWords } from '../src/ways';
 
@@ -29,10 +30,28 @@ test('who can not go through the node takes the choice and stays, and then all d
   assert.deepEqual(together(on, [stays], true), stays);
 });
 test('the words at the switch', () => {
-  assert.deepEqual(wayWords('relay', ['signals', 'relay'], false), { via: true, viaFixed: false, viaSays: 'Through the node.', viaNo: '' });
-  assert.match(wayWords('mesh', ['signals'], false).viaSays, /Not everybody/);
-  assert.equal(wayWords('mesh', ['signals'], false).viaFixed, true);
+  const on = wayWords('relay', ['signals', 'relay'], false);
+  assert.equal(on.via, true);
+  assert.equal(on.viaFixed, false);
+  assert.equal(on.viaSays, 'Through the host.');
+  assert.equal(on.viaNo, '');
+  const grey = wayWords('mesh', ['signals'], false);
+  assert.equal(grey.viaFixed, true);
+  assert.match(grey.viaSays, /Only when everybody is at the same host/);
   assert.equal(wayWords('mesh', ['signals', 'shut'], false).viaFixed, false);
   assert.match(wayWords('mesh', ['signals', 'shut'], false, 'mine').viaNo, /stays direct/);
   assert.equal(wayWords('relay', ['relay'], false).viaFixed, true);
+  assert.match(wayWords('relay', ['relay'], false).viaSays, /no signals/);
+});
+test('the call bar says through the host, and why that line is grey', () => {
+  const here = new URL('.', import.meta.url);
+  let text = '';
+  for (const rel of ['../../../trees/callbar.tree', '../../../../trees/callbar.tree', '../../trees/callbar.tree']) {
+    const p = new URL(rel, here);
+    if (existsSync(p)) { text = readFileSync(p, 'utf8'); break; }
+  }
+  assert.ok(text, 'callbar.tree was not found from the unit');
+  assert.equal(text.includes('Through the host'), true);
+  assert.equal(text.includes('Only when everybody is at the same host'), true);
+  assert.equal(text.includes('Turn on relay'), false);
 });

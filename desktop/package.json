@@ -6,7 +6,7 @@
   "private": true,
   "type": "module",
   "main": "electron/main.js",
-  "desktopName": "org.coasys.browser.dev.desktop",
+  "desktopName": "org.coasys.app.dev.desktop",
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js"

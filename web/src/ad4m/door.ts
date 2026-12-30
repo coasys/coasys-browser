@@ -17,6 +17,7 @@ import { AI_BY_CONNECT, NO_AI } from '../node/byConnect';
 import { PopupSigner, type SignInRequest } from '@coasys/connect';
 
 import { APP, BEGIN } from '../brand';
+import { CONNECT } from '../universe';
 import { addPort, dropPort, pokeAll } from '../engine';
 import { onHostBack } from '../hostOpen';
 import { closeHosting, mountHosting } from '../node/hostSurface';
@@ -42,8 +43,8 @@ const NODE = 'node';
 const KEEP = 'ad4m';
 /** Which of the two was asked for, for a sign-in that left the page and comes back to it. */
 const ASKED = 'ad4m-asked';
-/** The page people sign in on: the test site for as long as coasys.id is not up. It has to know the address of this page. Set when the browser is built, never by an address: a link could name another. */
-const DOOR = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'dev.coasys.id';
+/** The page people sign in on: the identity site of the universe this browser is built for (`universe.ts`). It has to know the address of this page. Set when the browser is built, never by an address: a link could name another. */
+const DOOR = CONNECT;
 /** After so long without an answer it is said what the other window may be waiting for. */
 const QUIET = 15_000;
 /** After so long it is said that the node does not answer. */
@@ -110,7 +111,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
           <button type="button" name="yes">Connect to it</button><button type="button" name="no">No</button>
         </div>
         <div class="another" hidden>
-          <p>If coasys.id signs you in with the old ID again, first remove it from this browser at <a target="_blank" rel="noopener"></a>, then sign in here.</p>
+          <p>If <b class="door"></b> signs you in with the old ID again, first remove it from this browser at <a target="_blank" rel="noopener"></a>, then sign in here.</p>
           <div class="ways"><button type="button" name="signother" autofocus><b>${BEGIN}</b><span></span></button></div>
         </div>
         <output role="status"></output>
@@ -476,6 +477,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       const { url, kind } = then.another;
       const page = new URL('/me', /^https?:/.test(DOOR) ? DOOR : `https://${DOOR}`);
       Object.assign($<HTMLAnchorElement>('.another a'), { href: page.href, textContent: `${page.host}${page.pathname}` });
+      $('.another .door').textContent = page.host;
       $('.another span').textContent = `At ${nameOf(url)}`;
       $('.another').hidden = false;
       chooseId = true;

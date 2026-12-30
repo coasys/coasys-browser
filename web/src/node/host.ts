@@ -2,6 +2,7 @@
  * This node as a host for other people: how it stands now, in numbers and in sentences, where it can be reached, and the
  * link somebody is invited with. Each takes several calls of the executor; `own.ts` says how that is. Money is only read.
  */
+import { CONNECT } from '../universe';
 import type { Own } from './own';
 import type { RpcError } from './rpc';
 import { buildHostPicture } from './hostPicture';
@@ -10,7 +11,7 @@ type Row = Record<string, unknown>;
 /** Vite fills `import.meta.env` on the page. A check that loads this file has neither, and still runs. */
 const env = (import.meta as ImportMeta & { env?: { VITE_CONNECT?: string; VITE_PAGE?: string } }).env;
 /** The page where an invitation is opened: the one people sign in on. */
-const DOOR = env?.VITE_CONNECT ?? 'coasys.id';
+const DOOR = CONNECT;
 const doorAt = /^https?:/.test(DOOR) ? DOOR : `https://${DOOR}`;
 /** Where this browser runs as a page. The program tells it which node to go to. */
 const PAGE = env?.VITE_PAGE ?? 'http://127.0.0.1:4177';

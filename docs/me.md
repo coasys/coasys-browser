@@ -38,7 +38,7 @@ This page calls the first of them from Me, and the others only where their own s
 Then the call is left, the session is ended at the host, every tab of this browser is logged out, and the page is loaded anew. All that is kept in the browser goes, but for what belongs to the browser itself: light or dark and the theme, how one likes to read, the camera and microphone, and how panels and the call window lie (`web/src/logout.ts`).
 
 After either, one is on the first page of who is not signed in. "Use another Coasys ID" then opens the box over it, with "Continue with Coasys ID" at the same host. It sends
-`chooseId: true` to the sign-in page, which asks which ID once it can do that (identity-services#31); an older page does not read it. The page of coasys.id signs in with the ID the browser already holds: to take another one, remove the old one from the browser at `coasys.id/me` first.
+`chooseId: true` to the sign-in page, which asks which ID once it can do that (identity-services#31); an older page does not read it. The page of coasys.id signs in with the ID the browser already holds: to take another one, remove the old one from the browser at `/me` of that site first.
 
 ## What it can know
 
@@ -55,9 +55,9 @@ Behind it are two pages, one deep: signing in and recovery, and the profile fiel
 
 Adding a device, adding a bot, removing a device, replacing the master key, and entering the recovery phrase need the master key. When a Coasys ID is known, each of those is a button under "Keep it safe". The master key stays on the phone. This page does not hold it, and nothing typed on the Coasys ID page comes back here.
 
-The address is the Coasys ID page of this host's universe, when `runtime.info` names `universe.identityServices`. Otherwise it is the sign-in page this browser was built with (`VITE_CONNECT`, or dev.coasys.id). A path on that address is dropped. It is opened at the top, never in a frame.
+The address is the Coasys ID page of this host's universe, when `runtime.info` names `universe.identityServices`. Otherwise it is the sign-in page this browser was built with (`VITE_CONNECT`, or the Coasys ID site of the universe it was built for). A path on that address is dropped. It is opened at the top, never in a frame.
 
-A host's word is not enough, since anybody can run a host. Opened at once are `https://coasys.id`, `https://dev.coasys.id`, `https://staging.coasys.id` (`IDENTITY_PAGES` in `me/id.ts`) and the sign-in page, each as a whole origin. For any other one the panel says that this host names another Coasys ID page, shows its domain, warns against entering the recovery phrase there, and opens it only at a second press. Entering the recovery phrase is not offered then. This machine (`localhost`, `127.0.0.1`) counts in a dev build only.
+A host's word is not enough, since anybody can run a host. Opened at once is the Coasys ID site of the universe this page is built for (`IDENTITY_PAGES` in `me/id.ts`: one origin, which is also the sign-in page). The sites of the other universes are not in the build, and they are asked about like any other. For any other one the panel says that this host names another Coasys ID page, shows its domain, warns against entering the recovery phrase there, and opens it only at a second press. Entering the recovery phrase is not offered then. This machine (`localhost`, `127.0.0.1`) counts in a dev build only.
 
 - On a phone, the page opens, and this one reads the devices and their history again when you come back. A window the browser blocked leaves the address as a link.
 - On a computer, Me shows a code for that page, one sentence, and the words "or in the desktop app". How wide the window is does not decide this. What the browser says about the device does.

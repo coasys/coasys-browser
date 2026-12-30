@@ -27,6 +27,7 @@ import { icon } from './icon';
 import { door } from './ad4m/door';
 import { doorway } from './way';
 import { BEGIN } from './brand';
+import { CONNECT } from './universe';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
@@ -1301,7 +1302,7 @@ const newHost = (): void => {
   if (now === layers.host || now === layers.app) inSheet(now === layers.host ? 'host' : 'app', now.page, now.body);
 };
 /** The same host the sign-in page uses. A universe can name its own identity page: see `identityPage`. */
-const SIGN_IN = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'dev.coasys.id';
+const SIGN_IN = CONNECT;
 let meKnown: MeKnown = {};
 let meTicket = 0;
 /** Filled in once Me exists. A press never lands before that. */

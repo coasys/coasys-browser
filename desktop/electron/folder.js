@@ -1,6 +1,7 @@
 /**
- * The one folder everything of this app is in: `~/.coasys-browser-dev`. The node's data, its settings and logs, the key
- * and what the window keeps. Deleting it deletes all of it, but for the entry in the keyring.
+ * The one folder everything of this app is in, named by its universe (`universes.js`): `~/.coasys-browser-dev`,
+ * `~/.coasys-browser-staging` or `~/.coasys-browser`. The node's data, its settings and logs, the key
+ * and what the window keeps (Electron's `userData`, `window/`). Deleting it deletes all of it, but for the entry in the keyring.
  *
  * It has a mark of ours in it. A folder of that name without the mark was made by something else, and is never used.
  */
@@ -8,12 +9,13 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync
 import { homedir } from 'node:os';
 import path from 'node:path';
 
-export const NAME = '.coasys-browser-dev';
+import { universe as row } from './universes.js';
+
 const MARK = 'coasys-browser.json';
 
 /** `universe` is where the agent of this folder lives: that never changes, so a folder of another one is refused. */
 export function ownFolder(universe, home = homedir()) {
-  const root = path.join(home, NAME);
+  const root = path.join(home, row(universe).folder);
   const mark = path.join(root, MARK);
   const no = (why) => new Error(`${root} ${why}. This app uses only a folder it made itself. Move it away and start again.`);
   let is;

@@ -8,6 +8,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { zstdDecompressSync } from 'node:zlib';
 
+import { took } from './external.mjs';
+
+// A release: the executor AD4M built, from AD4M_EXECUTOR.
+if (took('AD4M_EXECUTOR', 'ad4m-executor')) process.exit(0);
 const here = (p) => new URL(`../${p}`, import.meta.url);
 const { commit, sha256 } = JSON.parse(readFileSync(here('executor.json'), 'utf8'));
 const [file, which] = [here('.executor/ad4m-executor'), here('.executor/commit')];

@@ -6,12 +6,14 @@ set -e
 cd "$(dirname "$0")"
 : "${MAC:?the Mac, as ssh knows it}" "${OUT:=/var/tmp/coasys-browser}"
 ./pack.sh
-NAME="Coasys-Browser-$(node -p "require('../package.json').version")-mac-arm64"
+# The universe (`COASYS_UNIVERSE`, development without it) names the app: `Coasys Dev.app`.
+PRODUCT=$(cd .. && node --input-type=module -e "import c from './electron-builder.config.js'; console.log(c.productName)")
+NAME="${PRODUCT// /-}-$(node -p "require('../package.json').version")-mac-arm64"
 AT=coasys-browser-build
 ssh "$MAC" "mkdir -p $AT"
-rsync -a --delete "../out-mac/mac-arm64/Coasys Browser.app" "$MAC:$AT/"
+rsync -a --delete "../out-mac/mac-arm64/$PRODUCT.app" "$MAC:$AT/"
 rsync -a finish.sh entitlements.plist "$MAC:$AT/"
-ssh "$MAC" "cd $AT && bash finish.sh 'Coasys Browser.app' entitlements.plist \$PWD/$NAME"
+ssh "$MAC" "cd $AT && bash finish.sh '$PRODUCT.app' entitlements.plist \$PWD/$NAME"
 mkdir -p "$OUT"
 rsync -a "$MAC:$AT/$NAME.zip" "$MAC:$AT/$NAME.dmg" "$MAC:$AT/$NAME.sha256" "$OUT/"
 (cd "$OUT" && sha256sum -c "$NAME.sha256" && chmod 644 "$NAME".*)

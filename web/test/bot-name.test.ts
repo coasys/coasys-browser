@@ -37,3 +37,13 @@ test('the signed-in host names its own did from its device profile', async () =>
   x.profiles.set('did:me', profile('Mira'));
   assert.equal(await nameAt(x, scid), 'Mira');
 });
+
+// Anybody who can write can name a field as they like. What a thing says about itself is not the host's verdict.
+test('fields of a space named like a verdict do not make anybody a bot', async () => {
+  const x = new Executor();
+  x.shapes = x.shapes.map((s) => (s.name !== 'Topic' ? s : { ...s, properties: [...s.properties, ...['BOT_OF', 'person', 'byBot', 'verdict'].map((name) => ({ path: `t://${name}`, name, writable: true, max_count: 1 }))] }));
+  x.rows.set('forged', { id: 'forged', cls: 't://Topic', title: 'Forged', author: 'did:key:alice', createdAt: '2026-01-01T00:00:00.000Z', BOT_OF: 'did:scid:coasys:1:eve', person: 'did:scid:coasys:1:eve', byBot: true, verdict: { kind: 'valid' } });
+  for (let i = 0; i < 60 && !textOf(x.space.open('forged')!, 'title'); i++) await wait(15);
+  assert.equal(textOf(x.space.open('forged')!, 'title'), 'Forged', 'the thing has been read');
+  assert.equal(textOf(x.space.open('forged')!, 'BOT_OF'), undefined);
+});

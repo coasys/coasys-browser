@@ -2174,14 +2174,13 @@ export class Ad4mSpace implements PageSource {
       const field = p.name;
       const value = field ? row[field] : undefined;
       // A fixed value only says which shape this is.
-      if (!field || p.has_value !== undefined || value === undefined || value === null || value === '') continue;
+      if (!field || field === 'BOT_OF' || p.has_value !== undefined || value === undefined || value === null || value === '') continue;
       if (isReference(p)) {
         if (Array.isArray(value)) tree[3].push(n('GROUP', null, n('NAME', field), n('COUNT', value.length), ...value.map((v) => ref('REF', String(v)))));
         else tree[3].push(ref(field, String(value)));
       } else if (Array.isArray(value)) tree[3].push(n(field, null, ...value.map((v) => n('VALUE', text(v)))));
       else tree[3].push(n(field, text(value)));
     }
-    this.fromRow(row);
     if (row.author) tree[3].push(n('BY', String(row.author)));
     if (row.createdAt) tree[3].push(n('AT', String(row.createdAt)));
     const owner = this.ofRecord(String(row.id), row.author ? String(row.author) : undefined);
@@ -2520,7 +2519,7 @@ export class Ad4mSpace implements PageSource {
   private botAt = new Map<string, string>();
   /** A person's did:scid, and a device did:key that speaks for them. Their name is on that key. */
   private deviceOf = new Map<string, string>();
-  private itemBot = new Map<string, Map<string, { bot?: string; saw: boolean }>>();
+  private itemBot = new Map<string, Map<string, { bot?: string }>>();
   private judgedOnce = false;
   /** The person, when the helper says this link is a bot. */
   private botPerson(link: LinkSeen): string | undefined {
@@ -2549,7 +2548,7 @@ export class Ad4mSpace implements PageSource {
     this.itemBot.set(link.source, items);
     const before = items.get(author);
     const person = this.botPerson(link);
-    const next = { bot: person || before?.bot, saw: true };
+    const next = { bot: person || before?.bot };
     items.set(author, next);
     let authorChanged = false;
     if (link.verdict.kind === 'valid') {
@@ -2567,7 +2566,7 @@ export class Ad4mSpace implements PageSource {
         }
       }
     }
-    return authorChanged || deviceChanged || before?.saw !== true || before?.bot !== next.bot;
+    return authorChanged || deviceChanged || before?.bot !== next.bot;
   }
   /** The person an item was written by a bot of, once a verdict for that item was seen. No verdict: nothing is invented. */
   private ofRecord(id: string, author: string | undefined): string | undefined {
@@ -2616,20 +2615,6 @@ export class Ad4mSpace implements PageSource {
       setTimeout(pull, 4000);
     }
   }
-  /** A row the host hydrated with the verdict of its earliest link. Today's host leaves these off the row. */
-  private fromRow(row: Row): void {
-    if (row.verdict == null && row.person == null && row.byBot == null) return;
-    const verdict = row.verdict && typeof row.verdict === 'object' ? row.verdict as { kind?: string; reason?: string } : undefined;
-    this.noteVerdict({
-      source: String(row.id), predicate: '', target: '',
-      ...(row.author ? { author: String(row.author) } : {}),
-      ...(row.createdAt ? { at: String(row.createdAt) } : {}),
-      ...(verdict?.kind ? { verdict: { kind: String(verdict.kind), ...(verdict.reason ? { reason: String(verdict.reason) } : {}) } } : {}),
-      ...(typeof row.person === 'string' && row.person.trim() ? { person: row.person.trim() } : {}),
-      ...(row.byBot === true ? { byBot: true } : {}),
-    });
-  }
-
   /**
    * What the new links can have changed is asked for again: the records they name, as far as somebody looks at
    * them, and the questions that one of these records may answer otherwise now.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Frame, type Spot, NEAR, SOURCE, clearOf, keptRect, marks, offerAt, offerFor, onScreen, placeOf, placeRect, shortOf, signAt, tidy, wantsLive } from '../src/map/mapviews';
+import { installDom } from '../../scripts/mini-dom.mjs';
+import { type Frame, type Spot, NEAR, PlaceViews, SOURCE, clearOf, keptRect, marks, offerAt, offerFor, onScreen, placeOf, placeRect, shortOf, signAt, tidy, wantsLive } from '../src/map/mapviews';
 
 const frame: Frame = { w: 1000, h: 800, top: 60 };
 const short = shortOf(frame);
@@ -106,6 +107,78 @@ test('an open view keeps its place, and is pushed only into the window', () => {
   const now = keptRect(was, low);
   const all = placeOf(low);
   assert.ok(now.x >= all.x && now.y >= all.y && now.x + now.w <= all.x + all.w && now.y + now.h <= all.y + all.h, JSON.stringify(now));
+});
+
+/**
+ * Enough of a page for `PlaceViews` to lay one box out. `again` is the next picture, as on the page, so a choice is
+ * drawn by the look that follows it.
+ */
+const layOut = (): { host: HTMLElement; views: PlaceViews; frame: Frame; id: string; place: string } => {
+  installDom();
+  if (typeof addEventListener !== 'function') globalThis.addEventListener = () => {};
+  globalThis.window = globalThis as unknown as Window & typeof globalThis;
+  globalThis.devicePixelRatio = 1;
+  globalThis.getComputedStyle = (() => ({ color: 'rgb(1, 1, 1)', getPropertyValue: () => '' })) as unknown as typeof getComputedStyle;
+  const proto = HTMLElement.prototype as HTMLElement & { style?: Record<string, string>; _style?: Record<string, string> };
+  if (!proto.toggleAttribute) proto.toggleAttribute = function (this: HTMLElement, name: string, force?: boolean) {
+    const on = force === undefined ? !this.hasAttribute(name) : force;
+    if (on) this.setAttribute(name, '');
+    else this.removeAttribute(name);
+    return on;
+  };
+  if (!Object.prototype.hasOwnProperty.call(proto, 'style')) Object.defineProperty(proto, 'style', { get() { return (this as HTMLElement & { _style?: Record<string, string> })._style ??= {}; } });
+  if (!Object.prototype.hasOwnProperty.call(proto, 'dataset')) Object.defineProperty(proto, 'dataset', {
+    get(this: HTMLElement) {
+      const el = this as HTMLElement & { _dataset?: Record<string, string> };
+      return el._dataset ??= new Proxy({} as Record<string, string>, {
+        get: (_, key) => { const v = el.getAttribute(`data-${String(key)}`); return v === null ? undefined : v; },
+        set: (_, key, value) => { el.setAttribute(`data-${String(key)}`, String(value)); return true; },
+      });
+    },
+  });
+  const real = document.createElement.bind(document);
+  document.createElement = ((tag: string) => {
+    const el = real(tag) as HTMLElement & { getContext?: () => object; width?: number; height?: number };
+    if (tag === 'canvas') el.getContext = () => ({ setTransform() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, fill() {}, fillStyle: '' });
+    return el;
+  }) as typeof document.createElement;
+  const frame: Frame = { w: 1000, h: 800, top: 60 };
+  const id = 'hall|t-roof';
+  const place = 'hall|';
+  const host = document.createElement('div');
+  const offer = (forId: string, view?: string) => ({ id: forId, view: view ?? 'record', name: 'Record', source: 'browser' as const, card: false });
+  const views = new PlaceViews(host, offer, () => ({ dispose() {}, setLive() {} }), () => {});
+  const opt = {
+    key: {},
+    n: 1,
+    moving: false,
+    held: place,
+    frame,
+    read: (_i: number, into: Spot) => { Object.assign(into, { id, x: 180, y: 400, r: 40, cx: 180, cy: 400, reach: 360, seen: 1 }); },
+  };
+  return { host, views, frame, id, place, look: () => views.look(opt) } as ReturnType<typeof layOut> & { look: () => void };
+};
+
+test('a view opened from a thing fills the page, and Back returns to the map where one was', () => {
+  const { host, views, frame, id, place, look } = layOut() as ReturnType<typeof layOut> & { look: () => void };
+  const circle = placeRect({ id, x: 180, y: 400, r: 40, cx: 180, cy: 400, reach: 360, seen: 1 }, frame);
+  const page = placeOf(frame);
+  assert.ok(circle.w < page.w - 100, 'the circle around the thing is the small frame');
+  views.choose(id, 'record');
+  look();
+  const box = host.querySelector<HTMLElement>(`.map-place[data-id="${id}"]`)!;
+  assert.equal(box.getAttribute('data-mode'), 'view');
+  assert.ok(Math.abs(parseFloat(box.style.width) - page.w) <= 1 && Math.abs(parseFloat(box.style.height) - page.h) <= 1, `the frame is ${box.style.width} by ${box.style.height}, the page is ${page.w} by ${page.h}`);
+  const back = box.querySelector<HTMLElement>('button[data-to=map]')!;
+  assert.equal(back.textContent, 'Back');
+  assert.equal(back.getAttribute('aria-label'), 'Back');
+  const where = place;
+  back.click();
+  look();
+  assert.equal(box.getAttribute('data-mode'), 'map', 'Back returns to the map');
+  assert.equal(views.viewing(id), undefined);
+  assert.equal(where, place, 'one is still in the same place');
+  assert.equal(host.querySelector('.map-place[data-held]'), null);
 });
 
 test('a sign stands on no word: it goes over what it would lie on, or is left out', () => {

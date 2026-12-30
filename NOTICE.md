@@ -6,8 +6,7 @@
   of the log names the folder the node's own log is in; the keeper takes a folder and the universe `local`; the window's scheme has our name. `desktop/electron/main.js` and `key.js` follow We's `main.js` in what
   they guard, and are written new.
 - `crates/we-expr`: see `NOTICE.md` there.
-- The identity window (`desktop/identity`) is built from We's `packages/identity-portal`, `@we/themes` and `@we/tokens` (MIT, as above), at the commit in
-  `scripts/setup.sh`. `web/src/ad4m/coasys.json` is made from We's own classes.
+- The identity window's screens are `desktop/identity/portal`, from coasys/we `packages/identity-portal` at `0e712f95e42fa90fca82027ca8384b94241f9deb` (the commit in `scripts/setup.sh`). MIT. Author: Josh Field. `csp.txt` is that file, unchanged. The window still uses `@we/themes` and `@we/tokens` from that commit (`vite.js` imports the built presets; the screen imports `@we/tokens/css`). Folded into that source: the sentences a person already sees when an ID is restored, the two email screens, and that no device starts ticked. `web/src/ad4m/coasys.json` is made from We's own classes.
 - `desktop/models.json` is taken from the model list of coasys/ad4m (CAL-1.0). The models themselves are not in the package: whoever chooses one downloads it from its publisher, under the licence shown there.
 - The package brings along `ad4m-custody` of coasys/ad4m (CAL-1.0), built from the commit in `desktop/executor.json`, unchanged. The Mac build's node is older, so `desktop/mac/executor.json` still names a `keeper`.
 - The package brings along the executor of coasys/ad4m (CAL-1.0), as AD4M's CI built it, at the commit in

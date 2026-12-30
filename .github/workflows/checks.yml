@@ -88,6 +88,11 @@ jobs:
               pnpm "${FILTERS[@]}" --workspace-concurrency=4 run build)
           fi
 
+      - name: Identity window
+        run: |
+          (cd desktop && pnpm install --frozen-lockfile)
+          node scripts/identity-tests.mjs
+
       - name: Engine
         run: scripts/engine.sh
 

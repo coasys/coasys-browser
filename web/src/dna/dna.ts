@@ -30,7 +30,10 @@ import { node as n, part, textOf, type Tree } from '../engine/tree';
 
 export const VIEWS = 'views:';
 /** A view is a page of text and not a program: more than this is refused, here and when it is read. */
-export const MOST = { text: 100_000, views: 60, name: 80, whatFor: 300, /** The sentence of a kind, which a model reads. */ hint: 2000, fields: 40, states: 20 };
+export const MOST = { text: 100_000, /** The nodes of one view. */ nodes: 4000, views: 60, name: 80, whatFor: 300, /** The sentence of a kind, which a model reads. */ hint: 2000, fields: 40, states: 20 };
+
+/** Kinds of place: a view for these would stand over a whole space, and only the browser's own may. */
+export const PLACES = ['*', 'PERSPECTIVE', 'NEIGHBOURHOOD', 'NODE', 'GROUP', 'RECORD', 'BAR', 'DESCRIPTION', 'person', 'view'];
 
 export interface Version { id: string; key: string; name: string; whatFor: string; version: number; /** Not there yet: undefined. */ body?: string; gone: boolean; /** A proposal: nothing shows it before somebody takes it. */ draft?: boolean; madeWith: string; by: string; at: string }
 export interface Kept { now: Version; /** Latest first. */ before: Version[] }

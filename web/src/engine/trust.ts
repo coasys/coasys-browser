@@ -296,6 +296,8 @@ export function askPerson(q: Question): Promise<Choice> {
 
 /** What “always” is, for a part of a view. */
 export const ALWAYS = '“Always” is only for this view in this place, on this device. A view that changed asks again. Take it back under About.';
+/** The same on the line, which has less room and may stand there more than once. */
+export const ALWAYS_SHORT = '“Always” is for this place and this device. Take it back under About.';
 /**
  * The same question as the line in the place of a part (`asked.tsx`), over everything: for when the page can not be sure that the
  * line was seen as it was drawn.

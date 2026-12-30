@@ -4,7 +4,7 @@ import type { Description, Property } from './registry';
 /** What of place and look is worth its words: the rest is there too, and seldom needed. */
 const OFTEN = ['tone', 'color', 'bg', 'border', 'r', 'p', 'px', 'py', 'm', 'gap', 'ax', 'ay', 'wrap', 'flex', 'width', 'height', 'minWidth', 'maxWidth', 'aspectRatio', 'fontWeight'];
 /** `gap 200` is a step of a scale, and the types do not say which steps there are. */
-const SCALES = 'gap, p, px, py, m and r take "100" to "700": 200 is small, 400 normal, 600 wide. width and height are CSS lengths. color is text, text-muted, accent-text, success-text, warning-text or danger-text; bg is page, surface, surface-sunken or surface-raised.';
+export const SCALES = 'gap, p, px, py, m and r take "100" to "700": 200 is small, 400 normal, 600 wide. width and height are CSS lengths. color is text, text-muted, accent-text, success-text, warning-text or danger-text; bg is page, surface, surface-sunken or surface-raised.';
 
 /** So many properties of one part are said. WE names the ones that matter first. */
 const MOST = 9;

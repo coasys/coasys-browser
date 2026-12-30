@@ -10,11 +10,11 @@ import { type JSX, Match, onCleanup, onMount, Switch, untrack } from 'solid-js';
 
 import { APP } from '../app/brand';
 import type { Answer, Answers, State } from './answers';
-import { ALWAYS, type Choice, type Wish } from './trust';
+import { ALWAYS_SHORT, type Choice, type Wish } from './trust';
 
 const CSS = `
 :host { all: initial !important; display: block !important; box-sizing: border-box !important; direction: ltr !important; unicode-bidi: isolate !important; min-width: min(220px, 100%) !important; max-width: 560px !important; contain: layout paint !important; isolation: isolate !important; padding: 11px 14px 12px !important; border: 1px solid var(--asks-line) !important; border-radius: 14px !important; background: var(--asks-surface) !important; color: var(--asks-text) !important; font: 13px/1.45 var(--asks-font) !important; }
-:host([data-asks='small']) { padding: 6px 8px 6px 14px !important; }
+:host([data-asks='small']) { min-width: 0 !important; padding: 6px 8px 6px 14px !important; }
 p { margin: 0; overflow-wrap: anywhere; }
 .who { margin-bottom: 3px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--asks-dim); }
 .end { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0 0; }
@@ -131,7 +131,7 @@ function Question(props: { wish: Wish; answer: Answer; pressed: () => void }): J
   const first = button('Allow once', 'do', yes('do'));
   row.append(first, button('Always for this view', 'always', yes('always')), button('No', 'no', () => say('no')));
   for (const b of row.children) b.setAttribute('aria-describedby', 'sentence');
-  root.append(make('p', 'who', `${APP} asks · not the view`), sentence, row, make('p', 'says', ALWAYS));
+  root.append(make('p', 'who', `${APP} asks · not the view`), sentence, row, make('p', 'says', ALWAYS_SHORT));
   takesFocus(host, first);
   onMount(() => tell(`${APP} asks: ${wish.sentence}`));
   return host;

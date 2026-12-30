@@ -69,6 +69,7 @@ that `WE_DIR` names; `scripts/we-checkout.mjs` says how to get one. No other scr
 | Documents are read before WE's block components get them | `web/src/engine/blocks.ts` | The components put addresses on frames, pictures and players as they are |
 | A component is wrapped in a `div` that takes no room | `web/src/engine/renderer.tsx` | So that it can be given to a slot of its parent |
 | Event names of a view are turned into Solid's property names | `web/src/engine/solidEvent.ts` | Solid's naming |
+| In a view from a space WE's overlays, its picture field and its sound are drawn by the browser, or given what the browser fetched | `web/src/components/libraries/theirs.tsx` | WE's go into the top layer, over the browser's own questions, and fetch any address as the page |
 | Addresses and styles that reach a part are filtered | `web/src/engine/safe.ts` | A view from a space is not trusted |
 | Two elements that fill themselves with points are told a size no larger than a large window | `web/src/components/libraries/we.ts` | On a map, a level further out is many times the window, and the page stood still |
 | WE's `RecordForm` shows a sentence where no program draws the form | `web/src/components/libraries/we.ts` | WE leaves the form to the program around it, and this browser has none for a view yet |

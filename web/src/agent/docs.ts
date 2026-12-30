@@ -22,15 +22,20 @@ const code = (text: string): string => `\`\`\`\n${text.trimEnd()}\n\`\`\``;
 /** The pictures and sounds of the examples are the page's own: written out they are long, and nobody else has them. */
 const example = (d: Description): string => d.example.replace(/data:image\/svg\+xml,[^"]*/g, 'https://example.org/picture.jpg').replaceAll('/examples/tone.wav', 'https://example.org/sound.mp3').replaceAll('/mark.svg', 'https://example.org/picture.svg');
 
+/** What the question of a part says that lies over the page. */
+const OPENS = /over this page|at the side of this page|beside its buttons/;
+
 function partPage(prefix: string, d: Description): string {
   const withheld = WITHHELD[d.name] ?? [];
   const properties = d.properties.filter((p) => !withheld.includes(p.name));
   if (d.trusted) return `# ${prefix}:${d.name}\n\n${d.about}\n\nOnly the views that come with the browser may use it. ${d.why} In a view of a space a sentence stands in its place.`;
+  const slots = d.slots.filter((s) => !withheld.includes(s));
   return [
-    `# ${prefix}:${d.name}`, d.about, ...(d.needs ? [`Needs: ${d.needs}`] : []),
+    `# ${prefix}:${d.name}`, d.about,
+    ...(d.asks ? [`Before it is shown the browser asks the person: “${d.asks}” The person may say no, and a sentence stands in its place then: let nothing depend on it. ${OPENS.test(d.asks) ? 'It opens only right after a press in the view, in a sheet of the browser that can always be closed.' : ''}`.trim()] : []), ...(d.needs ? [`Needs: ${d.needs}`] : []),
     ...(properties.length ? [`Properties:\n${properties.map(property).join('\n')}`] : []),
     ...(d.design ? [`It takes the properties for place and look too: ${see('components/look')}.`] : []),
-    `Events: ${[...new Set(['click', ...d.events])].join(', ')}.${d.slots.length ? ` Slots: ${d.slots.join(', ')}.` : ''}`,
+    `Events: ${[...new Set(['click', ...d.events])].join(', ')}.${slots.length ? ` Slots: ${slots.join(', ')}.` : ''}`,
     `Example:\n${code(example(d))}`,
   ].join('\n\n');
 }
@@ -142,7 +147,7 @@ const GROUPS: [first: string, topic: string, about: string][] = [
 ];
 const open = (list: Description[]): Description[][] => families(list).filter(([d]) => !d!.trusted);
 const inside = (more: Description[]): string => (more.length ? ` (with ${more.map((x) => x.name).join(', ')})` : '');
-const line = (prefix: string, [d, ...more]: Description[]): string => `- ${prefix}:${d!.name}${inside(more)}: ${d!.about}`;
+const line = (prefix: string, [d, ...more]: Description[]): string => `- ${prefix}:${d!.name}${inside(more)}${d!.asks ? ' (the person is asked)' : ''}: ${d!.about}`;
 const groups = GROUPS.map(([first, topic, about], i) => {
   const at = (name?: string): number => (name ? we.findIndex((d) => d.name === name) : we.length);
   return { topic, about, parts: open(we.slice(at(first), at(GROUPS[i + 1]?.[0]))) };
@@ -168,6 +173,8 @@ With USES ( PREFIX coasys, ADDRESS builtin:coasys ):
 ${open(coasys).map((f) => line('coasys', f)).join('\n')}
 
 With USES ( PREFIX html, ADDRESS builtin:html ), plain and without a look (${see('components/html')}): ${html.list().map((d) => d.name).join(', ')}.
+
+Before one of these is shown the browser asks the person, who may say no: ${we.filter((d) => d.asks).map((d) => d.name).join(', ')}. Use them only where nothing else will do.
 
 Only for views that come with the browser: ${shut.join(', ')}.
 

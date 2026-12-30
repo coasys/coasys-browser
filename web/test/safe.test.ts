@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nativeName, safe, safeAddress } from '../src/engine/safe';
+import { nativeName, placed, safe, safeAddress } from '../src/engine/safe';
 
 const HERE = 'http://127.0.0.1:4177/';
 
@@ -65,4 +65,11 @@ test('an address under any name of a component is looked at; words with a colon 
     for (const good of ['https://a.org/x.png', 'data:image/png;base64,AA', 'star', 'topic:edit', 'ad4m://self', 'data: five rows', 'file: the plan']) assert.equal(safe(name, good, HERE), good, `${name} ${good}`);
   }
   assert.deepEqual(safe('menu', [{ to: 'javascript:x', label: 'javascript: the good parts' }], HERE), [{ label: 'javascript: the good parts' }]);
+});
+
+test('no view names the colours the browser asks with, however it writes them', () => {
+  for (const name of ['--asks-text', '--ASKS-text', '--asksText', '-AsksText', '--asks-surface']) assert.equal(placed(name, 'red'), false, name);
+  assert.equal(safe('style', '--asks-text: red', HERE), undefined);
+  assert.deepEqual(safe('styles', { '--asks-text': 'red', color: 'red' }, HERE), { color: 'red' });
+  assert.ok(placed('--task-size', '1px'));
 });

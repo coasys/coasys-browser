@@ -3,6 +3,7 @@
  * renderer finds the part here and nowhere else. What a library is made of is known in its own file under `libraries/`: no WE here.
  */
 import type { JSX } from 'solid-js';
+import type { Wish } from '../engine/trust';
 
 /** One property of a part. `choices` are the words it can have; `open` when others are possible beside them. */
 export interface Property { name: string; type: string; choices?: string[]; open?: boolean }
@@ -21,12 +22,24 @@ export interface Description {
   /** Only views that come with the browser may use it, and why. */
   trusted?: true;
   why?: string;
+  /** A view from a space gets it when the person says yes to this. */
+  asks?: string;
+  /** Properties and places it has only for views that come with the browser. */
+  withheld?: string[];
   /** How it is used, as the body of a view. Its prefixes are `we`, `coasys` and `html`. */
   example: string;
 }
+type Given = Record<string, unknown>;
+/** What the person is asked for a part as a view uses it. `never`: it can not be had that way, and why. Nothing: there is nothing to ask. */
+export type Asks = (given: Given) => Wish | { never: string } | undefined;
 interface Common {
   trusted?: true;
   why?: string;
+  asks?: Asks;
+  /** What is drawn instead for a view from a space: a part that lies over the browser is drawn by the browser then (`theirs.tsx`). */
+  theirs?: Part;
+  /** What such a view can not say in another way. */
+  fixed?: (given: Given) => Given;
   /** Events as the part calls them: a tree may write them small. */
   events?: readonly string[];
   /** The names a view from a space may give it. Without this list all that `safe.ts` lets through. */

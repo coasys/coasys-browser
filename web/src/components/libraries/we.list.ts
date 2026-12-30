@@ -6,28 +6,22 @@
  */
 import type { Description, Property } from '../registry';
 import { it, on, opens, slot, text } from '../say';
+import { ASKS } from './we.asks';
 import made from './we.parts.json';
 
 interface Made { kind: string; props?: Property[]; events?: string[]; slots?: string[]; design?: boolean }
 const parts = made.parts as Record<string, Made>;
 
-/** What is wrong with it in the hands of somebody else. Then only views that come with the browser may use it. */
+/** Only views that come with the browser may use it, and why. What a person can say yes to is not here but in `we.asks.ts`. */
 export const TRUSTED: Record<string, string> = {
-  iframe: 'It loads a page of somebody else.',
-  modal: 'It lies over the whole browser.',
-  drawer: 'It lies over the whole browser.',
-  popover: 'It can open by itself over the whole browser.',
-  ImageLightbox: 'It lies over the whole browser.',
-  ToastContainer: 'It stands over the browser, where the browser itself says something.',
-  EditableImage: 'It opens a window over the browser, and fetches its picture itself.',
-  AudioVisualiser: 'It fetches its sound itself, and that can be asked of this machine too.',
-  CaptureBar: 'It can open the camera.',
-  CapturePad: 'It can open the camera.',
-  RecordForm: 'What is written in it would go into the place without a question.',
-  'location-picker': 'It asks a server for the map and tells it which place was pressed.',
+  ToastContainer: 'Nothing here sends messages to a view, so it would only show what is meant for somebody else.',
+  RecordForm: 'This browser has no form behind it, so there is nothing to say yes to.',
 };
-/** What a view from a space can not say, for that part would be over the browser with nobody pressing anything, or be dressed as a piece of it. */
-export const WITHHELD: Record<string, string[]> = { tooltip: ['open', 'styles', 'style'], BlockRenderer: ['rootClass'] };
+/** What a view from a space can not say, for that part would be over the browser with nobody pressing anything, be dressed as a piece of it, or have a right of the page. */
+export const WITHHELD: Record<string, string[]> = {
+  tooltip: ['open', 'styles', 'style'], BlockRenderer: ['rootClass'],
+  popover: ['open', 'trigger', 'placement'], modal: ['hideclosebutton', 'flush', 'close-button'], drawer: ['hideclosebutton', 'close-button'], iframe: ['allow', 'sandbox'], 'location-picker': ['inline'], CaptureBar: ['followKeyboard'],
+};
 /** They draw what somebody wrote as HTML: that stays in their own box. */
 export const HOLDS = ['html', 'markdown'];
 const NEEDS: Record<string, string> = {
@@ -156,7 +150,7 @@ export const shared: Property[] = Object.entries(made.shared as Record<string, O
 export const list: Description[] = Object.keys(SAID).filter((name) => all[name]).map((name) => {
   const { props = [], events = [], slots = [], design } = all[name]!;
   const [about, example] = SAID[name]!;
-  return { name, about, properties: props, ...(design ? { design } : {}), events, slots, ...(NEEDS[name] ? { needs: NEEDS[name] } : {}), ...(TRUSTED[name] ? { trusted: true as const, why: TRUSTED[name] } : {}), example };
+  return { name, about, properties: props, ...(design ? { design } : {}), events, slots, ...(NEEDS[name] ? { needs: NEEDS[name] } : {}), ...(TRUSTED[name] ? { trusted: true as const, why: TRUSTED[name] } : {}), ...(ASKS[name] ? { asks: ASKS[name].sentence } : {}), ...(WITHHELD[name] ? { withheld: WITHHELD[name] } : {}), example };
 });
 
 /** What any element of a page can have. */

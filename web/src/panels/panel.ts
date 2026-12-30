@@ -5,7 +5,7 @@
 import { SHOWN } from '../map/arrange';
 import type { About, Levels } from '../workspace/levels';
 import type { Plane } from '../workspace/plane';
-import type { Trust } from '../engine/trust';
+import { type Trust, viewName } from '../engine/trust';
 
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -118,7 +118,7 @@ export function allowed(trust: Trust, source: string | undefined, changed: () =>
     const b = el('button', '', 'Ask again');
     b.type = 'button';
     b.onclick = () => (trust.revoke(a), changed());
-    row.append(el('span', '', `${a.view}: ${a.short}`), b);
+    row.append(el('span', '', `${viewName(a.view)}: ${a.short}`), b);
     box.append(row);
   }
   return [box];

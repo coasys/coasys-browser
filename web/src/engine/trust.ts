@@ -32,7 +32,12 @@ export interface Said {
 export interface Piece { text: string; theirs?: boolean; address?: string }
 export interface Question extends Said { view: string; label: string; raw: Tree; /** The view came with the browser. */ own: boolean; /** The person asked for it themselves, on a page of the browser. */ plain?: boolean; /** Whose wish it is, when it is not a view's. */ by?: string }
 export type Choice = 'do' | 'always' | 'no';
-export interface Allowed { hash: string; view: string; name: string; space: string; short: string; at: string }
+export interface Allowed { hash: string; view: string; name: string; space: string; short: string; at: string; /** It is a part the view may show, and nothing it does. */ part?: true }
+/**
+ * What a view from a space wants before it gets a part that is not simply open (`components/libraries/we.asks.ts`). `name` is what an answer
+ * counts for: the part, and with it the server where there is one, for the sentence is about that one.
+ */
+export interface Wish { name: string; /** What it wants, and what follows from it. */ sentence: string; /** The same in a few words, for lists. */ short: string }
 type Open = (address: string) => Tree | null;
 
 // A text of somebody else inside a sentence of the browser: between signs that no such text can have, with its address.
@@ -46,6 +51,8 @@ const pieces = (s: string): Piece[] => s.split(/(\uE000[^\uE002]*\uE002)/).filte
 export const short = (a: string): string => (a.length > 26 ? `${a.slice(0, 14)}…${a.slice(-8)}` : a);
 const entries = (act: Tree): [string, Tree][] => (act[3][2]?.[3][0]?.[3] ?? []).map((e) => [String(e[3][0]?.[1] ?? ''), e[3][1] ?? n('VALUE')]);
 
+/** What a view is called by who made it. The page knows it by more than that (`views.ts`). */
+export const viewName = (id: string): string => /^“([^]*)” (?:\d+ )?\([^]*\)$/.exec(id)?.[1] ?? id;
 /** What a space is known by, whatever it is called here. */
 export const spaceOf = (home: Tree | null): string => (home && textOf(home, 'ADDRESS')) ?? (home?.[1] === null || !home ? 'this place' : String(home[1]));
 
@@ -196,14 +203,44 @@ export class Trust {
     return JSON.parse(this.store?.getItem(KEEP) ?? '[]') as Allowed[];
   }
   private save = (list: Allowed[]): void => this.store?.setItem(KEEP, JSON.stringify(list));
+  private heard = new Set<() => void>();
+  /** Something was taken back: who shows a part by such a word asks again. */
+  onRevoke(f: () => void): () => void {
+    this.heard.add(f);
+    return () => void this.heard.delete(f);
+  }
   revoke(a: Allowed): void {
-    this.save(this.list().filter((x) => !(x.hash === a.hash && x.name === a.name && x.space === a.space)));
+    this.save(this.list().filter((x) => !(x.hash === a.hash && x.name === a.name && x.space === a.space && x.part === a.part)));
+    for (const f of [...this.heard]) f();
+  }
+  /** Where a view stands: its text, and the place. */
+  private async at(view: string, source: string): Promise<{ hash: string; space: string }> {
+    return { hash: await (this.views.get(view)?.hash ?? ''), space: this.spaceOf(source) };
+  }
+  /** Whether a view may show a part here without a question. */
+  async mayShow(view: string, source: string, name: string): Promise<boolean> {
+    const { hash, space } = await this.at(view, source);
+    return Boolean(hash) && this.list().some((a) => a.part === true && a.hash === hash && a.name === name && a.space === space);
+  }
+  /** The person said “always” to a part: for this text of the view, in this place, on this device. */
+  async show(view: string, source: string, wish: Wish): Promise<void> {
+    const { hash, space } = await this.at(view, source);
+    if (!hash || await this.mayShow(view, source, wish.name)) return;
+    this.save([...this.list(), { hash, view, name: wish.name, space, short: wish.short, at: new Date().toISOString(), part: true }]);
+  }
+  /** A no is kept while the page is open, so that it is not asked at each way back to the view. */
+  private noes = new Set<string>();
+  async refused(view: string, source: string, name: string, now?: boolean): Promise<boolean> {
+    const { hash, space } = await this.at(view, source);
+    const key = JSON.stringify([hash, space, name]);
+    if (now !== undefined) this.noes[now ? 'add' : 'delete'](key);
+    return this.noes.has(key);
   }
   /** Whether an action of a view may go, and whether that was said once for always. Asks when nobody said so for just this. */
   async may(view: string, label: string, raw: Tree, open: Open, ask: (q: Question) => Promise<Choice>): Promise<{ yes: boolean; always: boolean; said: Said }> {
     const it = say(raw, open);
     const hash = await (this.views.get(view)?.hash ?? '');
-    const same = (a: Allowed) => a.hash === hash && a.name === it.name && a.space === it.space;
+    const same = (a: Allowed) => !a.part && a.hash === hash && a.name === it.name && a.space === it.space;
     if (hash && !it.each && !this.own(view) && this.list().some(same)) return { yes: true, always: true, said: it };
     const choice = await ask({ ...it, view, label, raw, own: this.own(view) });
     if (choice === 'always' && hash && !it.each) this.save([...this.list().filter((a) => !same(a)), { hash, view, name: it.name, space: it.space, short: it.short, at: new Date().toISOString() }]);
@@ -254,6 +291,45 @@ export function askPerson(q: Question): Promise<Choice> {
     box.addEventListener('cancel', () => end('no'));
     box.showModal();
     no.focus();
+  });
+}
+
+/** What “always” is, for a part of a view. */
+export const ALWAYS = '“Always” is only for this view in this place, on this device. A view that changed asks again. Take it back under About.';
+/** The same on the line, which has less room and may stand there more than once. */
+export const ALWAYS_SHORT = '“Always” is for this place and this device. Take it back under About.';
+/**
+ * The same question as the line in the place of a part (`asked.tsx`), over everything: for when the page can not be sure that the
+ * line was seen as it was drawn.
+ */
+export function askPart(view: string, wish: Wish): Promise<Choice> {
+  const box = document.createElement('dialog');
+  box.className = 'trust';
+  box.setAttribute('aria-label', `${APP} asks`);
+  const p = (cls: string, ...inner: (string | Node)[]) => { const e = document.createElement('p'); e.className = cls; e.append(...inner); box.append(e); };
+  const name = document.createElement('q');
+  name.textContent = clip(plainly(viewName(view)), 80);
+  p('who', `${APP} asks · not the view`);
+  p('sentence', wish.sentence);
+  p('says', 'The view is ', name, '.');
+  const row = document.createElement('div');
+  row.className = 'end';
+  box.append(row);
+  p('says', ALWAYS);
+  document.body.append(box);
+  return new Promise((done) => {
+    const end = (c: Choice) => (box.remove(), done(c));
+    for (const [text, c] of [['Allow once', 'do'], ['Always for this view', 'always'], ['No', 'no']] as const) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.name = c;
+      b.textContent = text;
+      b.onclick = (e) => e.isTrusted && end(c);
+      row.append(b);
+    }
+    box.addEventListener('cancel', () => end('no'));
+    box.showModal();
+    (row.lastElementChild as HTMLElement).focus();
   });
 }
 

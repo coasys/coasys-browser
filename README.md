@@ -88,7 +88,7 @@ People can put a view into a space, for everybody there. So a view can be from a
 - **It is a tree, not code.** An event names steps the engine knows.
 - **It has no way out.** It can ask the port of its own place, and nothing else.
 - **Some things no view may do**, not even one of ours: money, keys, rights, deleting a space, installing something. The engine refuses them (`guard.rs`).
-- **For the rest the person is asked**, in the words of the browser and not of the view (`trust.ts`).
+- **For the rest the person is asked**, in the words of the browser and not of the view (`trust.ts`). Also before a part of it lies over the page, loads something from elsewhere, or opens the camera (`asked.tsx`).
 - **On the screen it stays in its frame.** Elements, addresses and styles are looked at one by one (`web/src/engine/safe.ts`). The content policy of the page lets in no code from elsewhere (`web/index.html`).
 
 What is left: a view can show a picture from any address, and the server of that picture sees that somebody looks. → [docs/kinds-and-views.md](docs/kinds-and-views.md)

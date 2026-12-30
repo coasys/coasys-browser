@@ -184,6 +184,10 @@ i[data-sign='leaf']::after { content: ''; position: absolute; inset: 12%; backgr
 /* A view at its place: a sign on the canvas, and from near a button at its upper edge: the view, and once that is open the way back to the map. That of the place one is in
    has none: it is chosen at the top. The box is the same wall as
    `.rect` in `plane.css`: `safe.ts` counts on it. What is in it is never seen or pressed outside of it, nor over the switch that says whose it is. */
+/* Layers over the map that only hold others: what they hold is seen, and they are not there themselves. Else they would lie over every view, and nobody could
+   say of a line in one that it is in plain sight (`asked.tsx`). */
+.map-takes, .map-places, .call-people, .maybes, .others, .strings, .ties { visibility: hidden; }
+:where(.map-takes, .map-places, .call-people, .maybes, .others, .strings, .ties) > :where(*) { visibility: visible; }
 .map-signs { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
 .map-places { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 .map-place { position: absolute; left: 0; top: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }

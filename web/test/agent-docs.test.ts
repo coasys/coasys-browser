@@ -28,10 +28,16 @@ test('each part that a view from a space may have has a page, and the others say
     assert.ok(text?.includes(`# ${prefix}:${d.name}\n`), d.name);
     assert.equal(/Only the views that come with the browser may use it/.test(text), Boolean(d.trusted), d.name);
     if (d.trusted) continue;
-    assert.equal(said.match(new RegExp(`^- ${prefix}:${d.name}(: | \\(with )|^- .*\\(with [^)]*\\b${d.name}\\b[^)]*\\): `, 'gm'))?.length, 1, `${d.name} stands in one group`);
+    assert.equal(said.match(new RegExp(`^- ${prefix}:${d.name}(: | \\(with | \\(the person)|^- .*\\(with [^)]*\\b${d.name}\\b[^)]*\\)( \\(the person is asked\\))?: `, 'gm'))?.length, 1, `${d.name} stands in one group`);
     assert.match(page.get('components')!, new RegExp(`[ :]${d.name}(?![\\w-])`), d.name);
   }
-  assert.ok(!said.includes('- we:iframe'));
+  for (const d of we.filter((x) => x.asks)) {
+    assert.ok(said.includes(`- we:${d.name} (the person is asked): `), d.name);
+    assert.ok(page.get(`components/we:${d.name}`)!.includes(`“${d.asks}”`), d.name);
+  }
+  assert.match(page.get('components/we:modal')!, /only right after a press/);
+  assert.doesNotMatch(page.get('components/we:iframe')!, /right after a press|allow:/);
+  assert.ok(!said.includes('- we:ToastContainer'));
   assert.equal(page.get('components/we:table-cell'), page.get('components/we:table'));
   for (const d of html.list()) assert.ok(page.get('components/html')!.includes(`html:${d.name}:`), d.name);
 });

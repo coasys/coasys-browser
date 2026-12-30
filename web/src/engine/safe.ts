@@ -30,6 +30,8 @@ export function placed(name: string, value: unknown): boolean {
   if (key === 'position' || key === 'pos') return text !== 'fixed' && !text.includes('(');
   if (key === 'zindex' || key === 'z') return text === '' || text === 'auto' || (/^\d+$/.test(text) && Number(text) <= 10);
   if (key === 'cursor') return text === '' || CURSORS.test(text);
+  // The colours the browser's own line in a view is drawn with (`asked.tsx`), however the name comes to be written.
+  if (/^--asks/i.test(name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)) || /^--asks/i.test(name)) return false;
   return !['popover', 'popovertarget', 'inert', 'viewtransitionname', 'anchorname', 'positionanchor'].includes(key);
 }
 /** The same for a style written as one text. */

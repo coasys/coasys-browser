@@ -5,7 +5,7 @@
 What a place is made of, who may change it, and why a view from a space can do no harm. File names without a folder are in `web/src`.
 
 1. [What a view is](#what-a-view-is)
-2. [What it is made of](#what-it-is-made-of) and [what a view can not do](#what-a-view-can-not-do)
+2. [What it is made of](#what-it-is-made-of) and [what a view can not do](#what-a-view-can-not-do), and the [parts the person is asked about](#parts-the-person-is-asked-about)
 3. [What a button does](#what-a-button-does)
 4. [What a place is](#what-a-place-is)
 5. [Views in a space](#views-in-a-space)
@@ -42,13 +42,40 @@ Each wall stands by itself.
 | Some actions the engine refuses to every view, also to the browser's own | `crates/engine/src/guard.rs` |
 | For the others the browser asks the person, in its own words, when the view is not from the browser | `trust.ts`, `ask` in `engine.ts` |
 | It can not use an element that runs or loads something, and it can not give one an address that is code, or a style that lies over the browser | `components/libraries/html.ts`, `safe.ts` |
-| Some parts of the libraries are only for views that come with the browser (`trusted`): those that lie over it, load a page, can open the camera, ask a server themselves or change a place. Another view gets a line with the reason in their place, and of all other parts only the properties that are described | `components/libraries/we.list.ts`, `coasys.list.ts` |
+| A part of the libraries that lies over the browser, loads something from elsewhere, or opens the camera or a file comes to it only when the person says yes; see [Parts the person is asked about](#parts-the-person-is-asked-about). A few parts it can not have at all (`trusted`), and reads why. Of all parts it can say only the properties that are described | `we.asks.ts`, `we.list.ts` and `coasys.list.ts` in `components/libraries` |
 | What somebody wrote with WE's editor is read before WE's components get it | `blocks.ts` |
 | It may use up only so many steps: 20 million for one expression, 60 million in one go. Then that part is left out, and the page says so | `STEPS` in `session.rs` |
 | One from a space has 4,000 nodes at most, and may not be for a whole space, a person or the bar | `views.ts` |
 | Code comes from the page alone, by the content policy of the page | `web/index.html` |
 
 The preview server sends that policy as a header too, with `frame-ancestors 'none'`: whoever serves the page elsewhere has to do the same (`web/vite.config.ts`; `netlify.toml` does).
+
+### Parts the person is asked about
+
+In the place of such a part stands a line of the browser's: what the view wants, what follows from it, and "Allow once", "Always for this view", "No" (`asked.tsx`).
+Before the yes the part is not made, so nothing of it is loaded or drawn. One answer counts for all of the same part in that view (`answers.ts`). For a film or a sound it counts for
+the server that the sentence names.
+
+- **Once** is as long as the view is there. **Always** is for this text of the view, in this place, on this device: a view that changed asks again, and it is taken back under About. **No** leaves
+  a small line that can be pressed again.
+- **The view can not press it.** The line has a root of its own, so no style, colour or label of the view reaches it. A yes on it counts only when the page is sure that it was seen as it is drawn:
+  nothing over it, not faded, not shrunk, and for half a second at the same spot. Chromium can say that (`IntersectionObserver` with `trackVisibility`). When it says no, and in every other
+  browser, the same question comes once more as a dialog over everything.
+- **What lies over the page is the browser's own sheet** (`over.tsx`, `components/libraries/theirs.tsx`), and not WE's part, which would go into the top layer. Its head says which view it is
+  from and has "Close"; the view is cut off below that. It stands between the bar and the line at the bottom, under every question and sentence of the browser. Esc closes it, whatever the view does.
+- **It opens after a press in that view**, one for each press. One that wants to be open from the beginning waits behind a line with "Open".
+
+| Part | What is asked for | After a yes |
+|---|---|---|
+| `modal`, `drawer`, `popover`, `ImageLightbox` | to lie over the page | in the browser's sheet |
+| `EditableImage` | a picture from this device | it is cut in the browser's sheet. The view gets no file, only word that there is one |
+| `iframe` | a film from YouTube or Vimeo; others the policy of the page does not let in, so nobody is asked | in its box, without rights of the page |
+| `AudioVisualiser` | a sound from another server | the page fetches it, only by `https`, not from this machine, and not where that server sends it on to |
+| `location-picker` | a map from OpenStreetMap | in its box, and not over the page |
+| `CaptureBar`, `CapturePad` | the camera and files | as it is. The view gets no picture, sound or file |
+
+Refused as before: `ToastContainer` (nothing sends messages to a view), `RecordForm` (there is no form behind it), `coasys:DnaMap` (it changes what a place is made of), `coasys:CallMedia` and
+`coasys:CallConnection` (they live in the window of a call).
 
 One thing is left: pictures may come from any address with TLS. So a view, or a record with a picture, tells the server of that picture that somebody looks. And a text
 written with WE's editor can show a player of YouTube or Vimeo: the policy allows frames from these two.

@@ -80,6 +80,7 @@ VIEW
                 we:Row
                   PROP ( NAME gap, VALUE "200" )
                   PROP ( NAME ay, VALUE "center" )
+                  PROP ( NAME data-bot, VALUE <line/bot> )
                   we:button
                     PROP ( NAME variant, VALUE "bare" )
                     PROP ( NAME title, VALUE <line/did> )
@@ -184,6 +185,7 @@ VIEW
                     we:Row
                       PROP ( NAME gap, VALUE "200" )
                       PROP ( NAME ay, VALUE "center" )
+                      PROP ( NAME data-bot, VALUE <line/bot> )
                       # The name is what somebody says about themselves. Who it is, is one press away, and in the title.
                       we:button
                         PROP ( NAME variant, VALUE "bare" )

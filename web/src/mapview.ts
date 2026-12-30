@@ -8,6 +8,7 @@
  * inside goes from its place in the whole to the one it has in there. Where it is goes by the camera alone, so there is no cut when one
  * arrives. In a thing with nothing on it the level that is in it comes, the same as from any other arrangement.
  */
+import { botMark, botWords } from './botof';
 import { words } from './names';
 import { icon } from './icon';
 import { split, type Door, type Drawing, type Levels } from './levels';
@@ -1618,7 +1619,11 @@ export class MapView {
     const foot = el('span', 'm');
     if (label.state) foot.append(el('span', 'st', label.state));
     if (m.below[i]) foot.append(el('span', 'in', `${m.below[i]} inside`));
-    else if (label.by) foot.append(el('span', 'in', label.by.name));
+    else if (label.by) {
+      const by = el('span', 'in', label.by.name);
+      if (label.by.ofName) by.append(botMark(label.by.ofName));
+      foot.append(by);
+    }
     if (this.isBox(m, i)) {
       const st = m.worked[i] && !this.settled(m, i) ? this.world.standing(it.id) : undefined;
       e.append(...(st ? [lamp(st)] : []), el('b', '', it.name));
@@ -1760,7 +1765,7 @@ export class MapView {
         const it = this.level!.map.things[i]!;
         const n = this.level!.map.below[i]!;
         const label = this.world.label(it.id);
-        this.tip.replaceChildren(el('span', 'k', label.word ?? ''), el('b', '', it.name), el('span', 'in', [label.state, n ? `${n} inside` : label.by?.name].filter(Boolean).join(' · ')));
+        this.tip.replaceChildren(el('span', 'k', label.word ?? ''), el('b', '', it.name), el('span', 'in', [label.state, n ? `${n} inside` : label.by ? `${label.by.name}${label.by.ofName ? `, ${botWords(label.by.ofName)}` : ''}` : ''].filter(Boolean).join(' · ')));
         this.tip.dataset.tint = tintOf(it.tint);
       }
     }

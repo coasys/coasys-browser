@@ -111,7 +111,7 @@ export function compare(a: Tree, b: Tree, s: Sort, named?: (address: string) => 
   const n = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
   return s.down ? -n : n;
 }
-const NOT_TEXT = ['OF', 'BY', 'AT', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'SENDING', 'RUN', 'PLACES', 'PROOF', 'HERE', 'PICTURE', 'ALIKE'];
+const NOT_TEXT = ['OF', 'BY', 'AT', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'SENDING', 'RUN', 'PLACES', 'PROOF', 'HERE', 'PICTURE', 'ALIKE', 'BOT_OF'];
 /** Whether a thing fits, as far as it can be told from the thing itself. */
 export function fits(t: Tree, s: Sift, whose?: Whose): boolean {
   if (s.who && whose?.(t) !== s.who) return false;

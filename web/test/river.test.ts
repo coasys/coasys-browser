@@ -27,6 +27,16 @@ const whole = (dna: Dna, w: number, what: string) => {
   return d;
 };
 
+test('one module on a wide page still names every state', () => {
+  // DnaMap draws one module narrower than the river box, then the picture grows to the window. 1360 is that box on a 1440 page.
+  const box = 1360;
+  const big = Math.min(1.5, Math.max(1, box / 900));
+  const w = Math.max(600, box / big);
+  const dna = sets('today').find((s) => s.key === 'affairs')!.dna;
+  const said = riverOf(dna, w).words.filter((t) => t.spot === 'state').map((t) => t.text);
+  for (const f of dna.flows) for (const state of f.states) assert.ok(said.includes(state), `${state} is missing at width ${Math.round(w)}`);
+});
+
 test('every set is drawn whole, with and without what its maker says of it, and twice the same', () => {
   for (const way of ['today', 'author'] as const) for (const s of sets(way)) {
     const d = whole(s.dna, 1360, `${way} ${s.key}`);

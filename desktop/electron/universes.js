@@ -2,8 +2,9 @@
  * The universes this browser is built for, in one table. The web build (`web/vite.config.ts`, `web/src/universe.ts`), the
  * desktop app (`main.js`, `folder.js`) and its package (`electron-builder.config.js`) all read this file and no other.
  *
- * A build is for exactly one universe, fixed when it is built. No two share a data folder, an app id or an identity site,
- * and none shares them with the We app (`org.coasys.app*`, `~/.coasys`, `~/.ad4m-*`).
+ * A build is for exactly one universe, fixed when it is built. No two share a data folder, an app id or an identity site.
+ * The app ids are the We app's (`org.coasys.app*`), so an install replaces the We app of the same universe. The data
+ * folders are not the We app's (`~/.coasys*`, `~/.ad4m-*`): the browser starts empty.
  *
  * `local` is for developers and checks only (`COASYS_BROWSER_UNIVERSE=local` on an unpackaged app). It is not a release.
  * It keeps the folder of `development`: the mark in the folder says which of the two made it, and the other is refused.

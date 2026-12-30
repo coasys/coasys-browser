@@ -17,8 +17,10 @@ AT=0e712f95e42fa90fca82027ca8384b94241f9deb
 # app-shell's sources need (`@we-src/functions`) and that was built only as a dependency of template-cartridges. The groups
 # template-kit, module-feed and template-cartridges are not in a release build: the page does not import them. The units do
 # (template-cartridges writes `.we/bundles/*.bundle.json`), so setup.sh and checks.yml build `WE_CHECK_PACKAGES` as well.
+# schema-shared is not named: the page imports theme presets from @we/themes, and module-shared still builds schema-shared.
+# graph-layouts and graph-protocol are not direct dependencies of the page; graph-solid still builds them.
 # scripts/prepare.sh and checks.yml read these two lines.
-WE_PACKAGES='graph-solid themes components schema-shared block-solid module-shared calendar'
+WE_PACKAGES='graph-solid themes components block-solid module-shared calendar'
 WE_CHECK_PACKAGES='template-kit module-feed template-cartridges'
 : "${WE_REPO:?set WE_REPO to a local clone of coasys/we}"
 git -C "$WE_REPO" worktree add --detach "$PWD/.we" "$AT"

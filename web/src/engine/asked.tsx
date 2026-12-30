@@ -24,7 +24,7 @@ p { margin: 0; overflow-wrap: anywhere; }
 button { box-sizing: border-box; min-height: 30px; padding: 0 13px; border-radius: 15px; border: 1px solid var(--asks-line); background: var(--asks-surface); color: var(--asks-text); font: 600 12.5px/1.2 var(--asks-font); cursor: pointer; }
 button:hover { border-color: var(--asks-strong); background: var(--asks-raised); }
 button:focus-visible { outline: 2px solid var(--asks-focus); outline-offset: 2px; }
-@media (pointer: coarse) { button { min-height: 40px; border-radius: 20px; padding: 0 16px; } }
+@media (pointer: coarse) { button { min-height: 40px; border-radius: 20px; padding: 0 12px; } }
 `;
 let sheet: CSSStyleSheet | undefined;
 /** What would tell the view around it of a press, or make that one of its own. A label of the view finds no button in a root that is not its own. */
@@ -88,7 +88,7 @@ class Seen {
     if (!this.since) return false;
     this.still();
     const zoom = (this.el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
-    return performance.now() - this.since >= STOOD && zoom >= 0.99 && this.el.getBoundingClientRect().width >= 200;
+    return performance.now() - this.since >= STOOD && zoom >= 0.99 && this.el.getBoundingClientRect().width >= 180;
   }
   end(): void {
     this.look?.disconnect();
@@ -119,7 +119,9 @@ const takesFocus = (host: HTMLElement, b: HTMLElement): void => {
 function Question(props: { wish: Wish; answer: Answer; pressed: () => void }): JSX.Element {
   const { host, root } = rooted('question');
   const { wish, answer } = props;
-  const seen = new Seen(host);
+  // The words and the buttons, and not the edge: something that only touches that would count as over it, by a piece of a pixel.
+  const inside = make('div');
+  const seen = new Seen(inside);
   onCleanup(() => seen.end());
   const say = (choice: Choice) => { if (choice !== 'no') props.pressed(); answer.answer(wish, choice); };
   const yes = (choice: Choice) => () => (seen.plain ? say(choice) : void answer.ask(wish).then(say));
@@ -131,7 +133,8 @@ function Question(props: { wish: Wish; answer: Answer; pressed: () => void }): J
   const first = button('Allow once', 'do', yes('do'));
   row.append(first, button('Always for this view', 'always', yes('always')), button('No', 'no', () => say('no')));
   for (const b of row.children) b.setAttribute('aria-describedby', 'sentence');
-  root.append(make('p', 'who', `${APP} asks · not the view`), sentence, row, make('p', 'says', ALWAYS_SHORT));
+  inside.append(make('p', 'who', `${APP} asks · not the view`), sentence, row, make('p', 'says', ALWAYS_SHORT));
+  root.append(inside);
   takesFocus(host, first);
   onMount(() => tell(`${APP} asks: ${wish.sentence}`));
   return host;

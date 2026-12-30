@@ -75,7 +75,8 @@ test('the person sees what they wrote, and not what the page put before it', () 
   const here = { place: 'P', at: 'Plants', kinds: [], views: [] };
   const first = message('Add plants', here, []);
   assert.deepEqual(said(first), { text: 'Add plants', check: false });
-  assert.ok(first.includes('EACH') && first.length < 20_000, String(first.length));
+  // The parts of the libraries are nearly half of it.
+  assert.ok(first.includes('EACH') && first.length < 25_000, String(first.length));
   const turn = (who: 'person' | 'agent', text: string) => ({ id: '', who, text, state: 'done' as const });
   assert.ok(message('smaller', here, [turn('person', first), turn('agent', 'ok')]).length < 400);
   // The node lets the beginning of a long history go: before that it is said again.

@@ -13,10 +13,17 @@ if [ ! -e .ad4m/connect-lib ]; then
 fi
 [ -e .we/package.json ] && exit 0
 AT=0e712f95e42fa90fca82027ca8384b94241f9deb
+# The We packages that web/ and desktop/ use, with what they need built (`@we/<name>...`). `calendar` is one that
+# app-shell's sources need (`@we-src/functions`) and that was built only as a dependency of template-cartridges. The groups
+# template-kit, module-feed and template-cartridges are not in a release build: the page does not import them. The units do
+# (template-cartridges writes `.we/bundles/*.bundle.json`), so setup.sh and checks.yml build `WE_CHECK_PACKAGES` as well.
+# scripts/prepare.sh and checks.yml read these two lines.
+WE_PACKAGES='graph-solid themes components schema-shared block-solid module-shared calendar'
+WE_CHECK_PACKAGES='template-kit module-feed template-cartridges'
 : "${WE_REPO:?set WE_REPO to a local clone of coasys/we}"
 git -C "$WE_REPO" worktree add --detach "$PWD/.we" "$AT"
 cd .we
 HUSKY=0 pnpm install --no-frozen-lockfile
-pnpm --filter '@we/graph-solid...' --filter '@we/themes...' --filter '@we/components...' --filter '@we/schema-shared...' \
-  --filter '@we/block-solid...' --filter '@we/module-shared...' --filter '@we/template-kit...' --filter '@we/module-feed...' \
-  --filter '@we/template-cartridges...' --workspace-concurrency=4 run build
+FILTERS=()
+for p in $WE_PACKAGES $WE_CHECK_PACKAGES; do FILTERS+=(--filter "@we/$p..."); done
+pnpm "${FILTERS[@]}" --workspace-concurrency=4 run build

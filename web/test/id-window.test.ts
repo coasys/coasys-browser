@@ -13,10 +13,12 @@ const named = (identityServices: string, dev = false) => identityPage({ identity
 const OWN = { origin: 'https://dev.coasys.id', known: true };
 
 test('the identity pages there are, opened at once; without a name, the sign-in page', () => {
-  assert.deepEqual(IDENTITY_PAGES, ['https://coasys.id', 'https://dev.coasys.id', 'https://staging.coasys.id']);
+  // A unit test is built for `development`: its identity site is the only one known. The sites of the other universes are not.
+  assert.deepEqual(IDENTITY_PAGES, ['https://dev.coasys.id']);
   for (const origin of IDENTITY_PAGES) assert.deepEqual(named(`${origin}/me/extra`), { origin, known: true });
-  assert.deepEqual(named('https://coasys.id:443'), { origin: 'https://coasys.id', known: true });
-  assert.deepEqual(named('HTTPS://Coasys.ID'), { origin: 'https://coasys.id', known: true });
+  assert.deepEqual(named('https://dev.coasys.id:443'), { origin: 'https://dev.coasys.id', known: true });
+  assert.deepEqual(named('HTTPS://Dev.Coasys.ID'), { origin: 'https://dev.coasys.id', known: true });
+  for (const other of ['https://coasys.id', 'https://staging.coasys.id']) assert.deepEqual(named(other), { origin: other, known: false });
   assert.deepEqual(identityPage(undefined, SIGN), OWN);
   assert.deepEqual(identityPage({ identityServices: '' }, SIGN), OWN);
   // The page this browser was built to sign in on is not a host's choice.

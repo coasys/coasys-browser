@@ -21,8 +21,8 @@ as soon as the sign-in page gave it, so a reload stays connected, and a node tha
 forgets it in every tab and ends it at the node. Nothing of it is in `localStorage`: it goes with the
 tab, and a session that is not renewed ends within an hour. What stays on the device is the address of the last host and the kind of access (`ad4m-host`):
 then the same button is enough, with the name of that host under it and "Use a certain host" for another one, since the sign-in page is told the host and asks nothing the person has approved before in this browser. "Log out" forgets
-it, and so does "Change host" on My host. The page people sign in on is `dev.coasys.id` while coasys.id is not up; `VITE_CONNECT` sets
-another one when the page is built. It has to allow the address this page is served from. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
+it, and so does "Change host" on My host. The page people sign in on is the identity site of the universe the page is built for (`dev.coasys.id`, `staging.coasys.id` or
+`coasys.id`: [docs/releases.md](releases.md)); `VITE_CONNECT` sets another one when the page is built. The sites of the other universes are not known pages. It has to allow the address this page is served from. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
 bar at once, and the page asks before it connects: whoever made the link chose the node.
 A node takes the token of its socket in the address only. So where a connection fails, the browser's own line about it in its console
 shows the token; the page itself writes it nowhere.
@@ -122,7 +122,7 @@ The sign-in page has to allow it in its own policy too.
 `desktop/` is a small Electron host: the page of `web/`, and an executor that runs while the window is open. `desktop/pack.sh` makes one
 AppImage. The executor is the one AD4M's CI built for the commit in `desktop/executor.json`, taken only with the sum that stands there.
 
-- **One folder**, `~/.coasys-browser-dev`, with a mark in it. A folder without that mark, or for another universe, is refused (`folder.js`).
+- **One folder** for the universe the program is built for: `~/.coasys-browser-dev` (development), `~/.coasys-browser-staging` or `~/.coasys-browser` (production). It has a mark in it. A folder without that mark, or for another universe, is refused (`folder.js`). Electron's own data (`userData`, `sessionData`) is the folder `window` inside it, in every universe, as it was in v0.2.0-dev.1. Nothing is shared between universes, or with the We app (`org.coasys.app*`, `~/.coasys`, `~/.ad4m-*`).
 - **The first time** a person is led through a few steps (`guide.ts`): who they are, their name and picture, an AI of their own. The steps are a tree of the
   machine (`GUIDE` at `machine|Setup`), and what is on a step is a place like any other. Each can be skipped, and is in Me or My host later.
 - **The ID** is made, restored or linked in a window of its own (`desktop/identity`, We's `identity-portal`), with its own session, scheme and preload.
@@ -137,7 +137,8 @@ AppImage. The executor is the one AD4M's CI built for the commit in `desktop/exe
   window is closed, and when the program dies. One that ends by itself is started again three times; then the page shows its last lines.
 - **The page** comes from the package at `coasys-browser://app/`, sandboxed, with the content policy of the web build. It stays where it is; links
   to the web and to mail go to the browser of the system. It is given `window.coasysHost` and nothing else (`web/src/machine/host.ts`).
-- Universe `development`; `COASYS_BROWSER_UNIVERSE=local` for checks.
+- The universe of a packed program is the one it was built for (`universe` in its package.json, written by `electron-builder.config.js`); the environment can not change it. Run from source it is `development`, and `COASYS_BROWSER_UNIVERSE=local` (or another universe) is for checks. It is passed to the executor and to the keeper as `--universe`; AD4M accepts that flag with the universe a release executor is sealed to (`rust-executor/src/init.rs`, `select_universe`), and says so on stderr for production.
+- A release brings the executor and the keeper it is given (`AD4M_EXECUTOR`, `AD4M_CUSTODY`), and its version is the executor's version (`executorVersion` in its package.json): see [docs/releases.md](releases.md).
 
 A new space can begin with the shapes and flows of a tree (`BEGINNINGS` in `scenario.ts`, written by `ad4m/dna.ts`), or with those of the Coasys app
 as We makes them (`scripts/coasys-shapes.mjs`): that one is offered first, and "State of affairs" can be taken beside it with one press.

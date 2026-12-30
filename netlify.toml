@@ -6,9 +6,11 @@
 
 [build.environment]
   NODE_VERSION = "22"
-  # Where this page is served, and the sign-in page (docs/node.md, "Your own AD4M spaces"). VITE_CONNECT unset: dev.coasys.id.
+  # The universe of this site (desktop/electron/universes.js): its sign-in page is dev.coasys.id. Staging and production are not built
+  # here: coasys/ad4m builds them with scripts/release.sh (docs/releases.md).
+  COASYS_UNIVERSE = "development"
+  # This site is served at app.coasys.app, and not at the page of its universe (dev.coasys.app).
   VITE_PAGE = "https://app.coasys.app"
-  VITE_CONNECT = "dev.coasys.id"
   # The page asks for the right "artificial intelligence": the sign-in page takes it since identity-services#17. "no" would leave it out.
   VITE_CONNECT_AI = "yes"
 

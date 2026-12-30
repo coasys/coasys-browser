@@ -27,8 +27,8 @@ test('a link with only the place leads to the place itself', () => {
 test('a link for others begins with this page only where they can open it', () => {
   const page = (url: string) => { const u = new URL(url); return pageFor({ protocol: u.protocol, hostname: u.hostname, origin: u.origin, pathname: u.pathname }); };
   assert.equal(page('https://places.example.org/browser/'), 'https://places.example.org/browser/');
-  for (const own of ['http://127.0.0.1:4177/', 'http://localhost:5173/', 'http://[::1]:4177/', 'coasys-browser://app/']) assert.equal(page(own), 'https://app.coasys.app/', own);
-  assert.equal(pageFor(undefined), 'https://app.coasys.app/');
+  for (const own of ['http://127.0.0.1:4177/', 'http://localhost:5173/', 'http://[::1]:4177/', 'coasys-browser://app/']) assert.equal(page(own), 'https://dev.coasys.app/', own);
+  assert.equal(pageFor(undefined), 'https://dev.coasys.app/');
 });
 
 test('what is pasted to join with is the link or the address itself', () => {

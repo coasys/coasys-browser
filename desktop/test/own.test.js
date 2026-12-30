@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { NAME, ownFolder } from '../electron/folder.js';
+import { ownFolder } from '../electron/folder.js';
+
+const NAME = '.coasys-browser-dev';
 import { bring, save } from '../electron/copy.js';
 import { keyringOnBus, passphrase } from '../electron/key.js';
 import { cleanEnv } from '../electron/node.js';

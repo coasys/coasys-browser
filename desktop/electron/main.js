@@ -19,15 +19,22 @@ import { devices, MAC, macMenu } from './mac.js';
 import { Models } from './models.js';
 import { Node } from './node.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './we/identityWindow.js';
+import { runningUniverse, universe } from './universes.js';
 import { handleFromWindow } from './we/ipcSender.js';
 
 const HERE = import.meta.dirname;
 const packed = (name, else_) => (app.isPackaged ? path.join(process.resourcesPath, name) : path.join(HERE, '..', else_));
 const PAGE = packed('page', '../web/dist');
 const EXECUTOR = packed('ad4m-executor', '.executor/ad4m-executor');
-const { commit, version } = JSON.parse(readFileSync(path.join(HERE, '..', 'executor.json'), 'utf8'));
-/** Where neighbourhoods are looked for. `local` is for tests: nothing leaves the machine. */
-const UNIVERSE = process.env.COASYS_BROWSER_UNIVERSE === 'local' ? 'local' : 'development';
+const pack = JSON.parse(readFileSync(path.join(HERE, '..', 'package.json'), 'utf8'));
+/** A release brings the executor of its own version (`executorVersion`, written when it is packed): that one is not the one of `executor.json`. */
+const { commit, version: pinned } = JSON.parse(readFileSync(path.join(HERE, '..', 'executor.json'), 'utf8'));
+const version = pack.executorVersion ?? pinned;
+/**
+ * Where neighbourhoods are looked for. A packaged app has the universe it was built for, and the environment can not change it.
+ * From source it is `COASYS_BROWSER_UNIVERSE`, or `development`; `local` is for tests: nothing leaves the machine.
+ */
+const UNIVERSE = runningUniverse({ packaged: app.isPackaged, stamped: pack.universe, env: process.env });
 /** For checks: an identity store on this machine. Only in the universe `local`. */
 const extra = UNIVERSE === 'local' && process.env.COASYS_BROWSER_STORE ? { AD4M_IDENTITY_STORE_URL: process.env.COASYS_BROWSER_STORE.split(' ')[0], AD4M_IDENTITY_STORE_KEYS: process.env.COASYS_BROWSER_STORE.split(' ')[1] } : {};
 const ORIGIN = 'coasys-browser://app';
@@ -41,7 +48,9 @@ try {
   app.exit(1);
   throw e;
 }
-app.setName('Coasys Browser');
+// The name keys the system keyring's entry for `safeStorage` (`key.js`). Development keeps the name of v0.2.0-dev.1, whose installs
+// have their passphrase sealed under it; staging and production have a keyring entry of their own.
+app.setName(UNIVERSE === 'development' || UNIVERSE === 'local' ? 'Coasys Browser' : universe(UNIVERSE).product);
 app.setPath('userData', folder.window);
 app.setPath('sessionData', folder.window);
 if (process.platform === 'linux' && !app.commandLine.hasSwitch('password-store') && keyringOnBus()) app.commandLine.appendSwitch('password-store', 'gnome-libsecret');

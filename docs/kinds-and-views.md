@@ -5,7 +5,7 @@
 What a place is made of, who may change it, and why a view from a space can do no harm. File names without a folder are in `web/src`.
 
 1. [What a view is](#what-a-view-is)
-2. [What a view can not do](#what-a-view-can-not-do)
+2. [What it is made of](#what-it-is-made-of) and [what a view can not do](#what-a-view-can-not-do)
 3. [What a button does](#what-a-button-does)
 4. [What a place is](#what-a-place-is)
 5. [Views in a space](#views-in-a-space)
@@ -24,6 +24,13 @@ text, and there is no code in it. `trees/examples/books.tree` is a short one.
 
 A view can come from three places: from this browser, from a space, or from me alone (kept on this device). Only the first is trusted.
 
+## What it is made of
+
+A view takes its parts from libraries, by address (`USES ( PREFIX we, ADDRESS builtin:we )`): `builtin:we`, `builtin:coasys` (ours; `builtin:browser` is its name from before) and
+`builtin:html`. They are registered in `components/libraries`, and the renderer knows only `components/registry.ts`. Each part has a description: a sentence, its properties
+with their types and choices, its events and slots, and an example. The page "Components" in the examples is made from these and shows every part in the theme that is on. The agent's
+list of parts is made from them too (`components/words.ts`). How to add one of our own: `components/README.md`.
+
 ## What a view can not do
 
 Each wall stands by itself.
@@ -34,7 +41,8 @@ Each wall stands by itself.
 | It has no way to AD4M and none to the web: it can only ask the port of its own place, and call the few functions the page lends it | `crates/engine/src/session.rs` |
 | Some actions the engine refuses to every view, also to the browser's own | `crates/engine/src/guard.rs` |
 | For the others the browser asks the person, in its own words, when the view is not from the browser | `trust.ts`, `ask` in `engine.ts` |
-| It can not use an element that runs or loads something, and it can not give one an address that is code, or a style that lies over the browser | `NATIVE` in `renderer.tsx`, `safe.ts` |
+| It can not use an element that runs or loads something, and it can not give one an address that is code, or a style that lies over the browser | `components/libraries/html.ts`, `safe.ts` |
+| Some parts of the libraries are only for views that come with the browser (`trusted`): those that lie over it, load a page, can open the camera, ask a server themselves or change a place. Another view gets a line with the reason in their place, and of all other parts only the properties that are described | `components/libraries/we.list.ts`, `coasys.list.ts` |
 | What somebody wrote with WE's editor is read before WE's components get it | `blocks.ts` |
 | It may use up only so many steps: 20 million for one expression, 60 million in one go. Then that part is left out, and the page says so | `STEPS` in `session.rs` |
 | One from a space has 4,000 nodes at most, and may not be for a whole space, a person or the bar | `views.ts` |

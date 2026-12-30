@@ -25,7 +25,7 @@ VIEW
             IF
               TEST <book/cover>
               THEN
-                we:image ( PROP ( NAME src, VALUE <book/cover> ), PROP ( NAME alt, VALUE <book/title> ), PROP ( NAME width, VALUE "100%" ), PROP ( NAME ratio, VALUE "4/3" ) )
+                we:image ( PROP ( NAME src, VALUE <book/cover> ), PROP ( NAME alt, VALUE <book/title> ), PROP ( NAME width, VALUE "100%" ), PROP ( NAME aspectRatio, VALUE "4/3" ) )
             we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT <book/title> )
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT <book/shelf> )
             IF

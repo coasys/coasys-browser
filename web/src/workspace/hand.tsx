@@ -1,8 +1,8 @@
 /** Stage (a): frames mounted by hand, to measure the plane before the interpreter exists. */
-import { Column, Grid, Row } from '@we/components/solid';
 import { createSignal, For, onCleanup } from 'solid-js';
 import { render } from 'solid-js/web';
 
+import { Column, Grid, Row } from '../components/libraries/we';
 import { Forest, type GraphLink, type GraphRecord } from '../map/graph';
 import { ring } from '../map/pack';
 import type { Content, World } from './plane';

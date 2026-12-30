@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Ad4mSpace } from '../src/ad4m/space';
-import { offered } from '../src/can';
-import { part, textOf } from '../src/tree';
+import { offered } from '../src/engine/can';
+import { part, textOf } from '../src/engine/tree';
 
 test('a shared space without kinds says why, and they are there when the node could check who wrote them', async () => {
   let ready = false;

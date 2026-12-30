@@ -31,8 +31,8 @@ const { existsSync, mkdirSync } = require('node:fs');
     source = source.replace('  GROUP\n', '    SHAPE\n      NAME AiSetup\n      LABEL "AI snapshot"\n      ONE\n      PROPERTY ( NAME settings, TYPE json, FIXED )\n  GROUP\n');
     source += '\n  GROUP\n    OF AiSetup\n    RECORD ai-settings\n      settings ' + JSON.stringify(JSON.stringify(settings)) + '\n';
     const provideSource = async raw => {
-      const { MemorySpace } = await import('/src/memory.ts');
-      const { addPort, pokeAll, engine } = await import('/src/engine.ts');
+      const { MemorySpace } = await import('/src/workspace/memory.ts');
+      const { addPort, pokeAll, engine } = await import('/src/engine/engine.ts');
       const memory = new MemorySpace(JSON.parse(engine.tree(raw)), () => pokeAll('node'));
       addPort('node', {
         open(address, ask) {
@@ -67,7 +67,7 @@ const { existsSync, mkdirSync } = require('node:fs');
     await host.getByText('· 1 model uses it', { exact: true }).waitFor();
     await shot(page, 'tree-models-mock');
     await page.evaluate(async () => {
-      const { Hands } = await import('/src/hands.ts');
+      const { Hands } = await import('/src/workspace/hands.ts');
       const hands = new Hands({ listeners: { path: new Set(), states: new Set() } }, {});
       const id = 'Endpoint/e/!settingsEdit';
       const params = [{ name: 'baseUrl', type: 'string', label: 'Address', options: [] }];

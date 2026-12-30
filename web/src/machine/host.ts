@@ -2,7 +2,7 @@
  * The program this page runs in, when it is the desktop app (`desktop/`): it carries a node of its own. What it gives is
  * in `window.coasysHost` (`desktop/electron/preload.cjs`) and nowhere else. In a web page there is none.
  */
-import { APP } from '../brand';
+import { APP } from '../app/brand';
 import type { Deed, Fact, Machine, One, Param, Step, Thing } from './index';
 import { identityGuide, NO_IDENTITY_STORE, noIdentityStore } from './store';
 

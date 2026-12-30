@@ -4,7 +4,7 @@
  * picture, the name and a line, goes to `does`, which says how that went.
  */
 import { el, layer, press } from './layer';
-import { icon } from '../icon';
+import { icon } from '../appearance/icon';
 import { chooser } from './picture';
 import { KEY_ACTS, KEYS, openTop, type KeyAct } from './id';
 import { qrSvg } from './qr';

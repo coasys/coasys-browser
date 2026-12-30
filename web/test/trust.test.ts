@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MemorySpace } from '../src/memory';
-import { node as n, type Tree } from '../src/tree';
-import { type Choice, type Question, say, Trust, together } from '../src/trust';
+import { MemorySpace } from '../src/workspace/memory';
+import { node as n, type Tree } from '../src/engine/tree';
+import { type Choice, type Question, say, Trust, together } from '../src/engine/trust';
 import { data, tree } from './text';
 
 const hall = () => { const s = new MemorySpace(tree(data('hall'))); return (a: string) => s.open(a); };

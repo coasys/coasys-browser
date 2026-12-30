@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { offered } from '../src/can';
+import { offered } from '../src/engine/can';
 import { READS } from '../src/node/own';
 import type { Rpc } from '../src/node/rpc';
 import { NodeSource } from '../src/node/source';
-import { textOf } from '../src/tree';
+import { textOf } from '../src/engine/tree';
 
 test('Connected apps follows live App records without AI permission or private grant fields', async () => {
   const grant = { requestId: 'notes', revoked: true, token: 'not-for-display',

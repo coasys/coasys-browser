@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 const describe = (_name: string, fn: () => void) => fn();
 
-import { MIN_STRIP_TILE_PX, solveStrip, STRIP_MAX } from '../src/own/strip.ts';
+import { MIN_STRIP_TILE_PX, solveStrip, STRIP_MAX } from '../src/calls/strip.ts';
 
 const eq = (actual: unknown, expected: unknown): void => {
   const norm = (v: unknown): unknown => Array.isArray(v) ? v.map(norm) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, norm(x)])) : v;

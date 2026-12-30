@@ -1,5 +1,5 @@
 /**
- * The universes this browser is built for, in one table. The web build (`web/vite.config.ts`, `web/src/universe.ts`), the
+ * The universes this browser is built for, in one table. The web build (`web/vite.config.ts`, `web/src/app/universe.ts`), the
  * desktop app (`main.js`, `folder.js`) and its package (`electron-builder.config.js`) all read this file and no other.
  *
  * A build is for exactly one universe, fixed when it is built. No two share a data folder, an app id or an identity site.

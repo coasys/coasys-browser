@@ -5,7 +5,7 @@ No universe shares data with another, or with an installed We app.
 
 ## The universes
 
-One table, `desktop/electron/universes.js`, which the web build (`web/vite.config.ts`, `web/src/universe.ts`), the desktop program
+One table, `desktop/electron/universes.js`, which the web build (`web/vite.config.ts`, `web/src/app/universe.ts`), the desktop program
 (`main.js`, `folder.js`) and its package (`electron-builder.config.js`) all read:
 
 | universe | product name | desktop appId | data folder | identity site (`VITE_CONNECT`) | page (`VITE_PAGE`) |

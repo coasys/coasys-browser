@@ -7,13 +7,13 @@
  */
 import { Literal, type ModelQuery, SHACLFlow, SHACLShape } from '@coasys/ad4m';
 
-import { type Facts, factsIn, type FlowChange, numbered } from '../dna';
+import { type Facts, factsIn, type FlowChange, numbered } from '../dna/dna';
 import { dressWaiting, recordOf, targets } from './dress';
 import { DNA, MAKE } from '../node/description';
 import { linkLanguage } from '../node/links';
 import type { Rpc } from '../node/rpc';
-import { part, textOf, type Tree } from '../tree';
-import { readsIn, type Reads } from '../stages';
+import { part, textOf, type Tree } from '../engine/tree';
+import { readsIn, type Reads } from '../kinds/stages';
 import coasys from './coasys.json';
 import discussion from './discussion.json';
 import { ENTRY, FLOW_MANY, FLOW_READS, FLOW_SAYS } from './flows';

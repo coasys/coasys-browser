@@ -129,9 +129,9 @@ test('native key errors are masked and endpoint detection refreshes the tree dat
   assert.match(result.settings.aiDetectedEndpoints[0].label, /Ollama at localhost:11434/);
 });
 
-async function withNode(run: (source: import('../src/node/source').NodeSource, f: ReturnType<typeof fixture>, act: (address: string, action: string, values?: Record<string, unknown>) => import('../src/tree').Tree, settle: () => Promise<void>) => Promise<void>) {
+async function withNode(run: (source: import('../src/node/source').NodeSource, f: ReturnType<typeof fixture>, act: (address: string, action: string, values?: Record<string, unknown>) => import('../src/engine/tree').Tree, settle: () => Promise<void>) => Promise<void>) {
   const { NodeSource } = await import('../src/node/source');
-  const { node: n } = await import('../src/tree');
+  const { node: n } = await import('../src/engine/tree');
   const f = fixture();
   const was = globalThis.WebSocket;
   class Socket {
@@ -161,8 +161,8 @@ async function withNode(run: (source: import('../src/node/source').NodeSource, f
 test('server wizard after a refused move: yes clears the key at the saved address, no omits it', () =>
   withNode(async (source, f, act, settle) => {
     // Run the real wizard against the socket; only its DOM and plane are stand-ins.
-    const { Hands } = await import('../src/hands');
-    const { offered, went } = await import('../src/can');
+    const { Hands } = await import('../src/workspace/hands');
+    const { offered, went } = await import('../src/engine/can');
     class Element {
       children: Element[] = [];
       textContent = '';
@@ -228,7 +228,7 @@ test('server wizard after a refused move: yes clears the key at the saved addres
 
 test('native node port marks endpoint secrets and forwards AI CRUD/default deeds', () =>
   withNode(async (source, f, act, settle) => {
-    const { node: n, part, textOf } = await import('../src/tree');
+    const { node: n, part, textOf } = await import('../src/engine/tree');
     const group = source.open('Endpoint')!;
     const add = part(group, 'CAN')![3].find(a => textOf(a, 'NAME') === 'add')!;
     const key = part(add, 'PARAMS')![3].find(p => textOf(p, 'NAME') === 'apiKey')!;
@@ -278,7 +278,7 @@ test('native model edits use its server id as an empty display-name default', as
 
 test('model and server edits restore saved fields, not add defaults or a stored key', async () => {
   const { NodeSource } = await import('../src/node/source');
-  const { offered } = await import('../src/can');
+  const { offered } = await import('../src/engine/can');
   const f = fixture();
   const was = globalThis.WebSocket;
   class Socket {

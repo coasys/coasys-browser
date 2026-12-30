@@ -11,7 +11,7 @@
  * `@we/tokens` stay allowed: the window still wears them.
  *
  * Build-time reads stay allowed, and only in a build file (`vite.js` or a `*.config.*` file): a
- * specifier that ends in `web/src/brand.ts`, or one that names the wasm engine (`web/src/wasm/engine_wasm`).
+ * specifier that ends in `web/src/app/brand.ts`, or one that names the wasm engine (`web/src/wasm/engine_wasm`).
  * A screen that imports either still fails. The host reads the brand and the engine while it builds the
  * window (`desktop/vite.identity.config.mjs`, outside this tree). This exception is what keeps that read
  * allowed if it moves into `desktop/identity`.
@@ -45,7 +45,7 @@ export function refusedSpecifier(file, spec) {
   const tree = spec.includes('/trees/') || spec.startsWith('trees/') || spec.endsWith('.tree');
   const view = VIEW.test(spec);
   if (!page && !tree && !view) return null;
-  const brand = spec.endsWith('web/src/brand.ts');
+  const brand = spec.endsWith('web/src/app/brand.ts');
   const engine = spec.includes('web/src/wasm/engine_wasm');
   if (page && !tree && !view && isBuild(file) && (brand || engine)) return null;
   const what = [
@@ -234,9 +234,9 @@ function self() {
   pass('desktop/identity/portal/src/window.ts', "import '@we/tokens/css';\nimport '@we/themes/presets';\nel.textContent = name;\n");
   pass('desktop/identity/portal/src/window.ts', "// no `innerHTML`, and document.write stays out\n/* el.innerHTML = name */\nconst s = '.innerHTML';\n");
   pass('desktop/identity/portal/src/devices.test.ts', "expect(source).not.toMatch(/\\.(innerHTML|outerHTML|insertAdjacentHTML)\\b|document\\.write\\(/);\n");
-  pass('desktop/identity/portal/vite.js', "import { APP } from '../../web/src/brand.ts';\nconst wasm = await import('../../web/src/wasm/engine_wasm.js');\n");
-  pass('desktop/identity/portal/vite.config.mjs', "import { APP } from '../../web/src/brand.ts';\n");
-  fail('desktop/identity/portal/src/screens.ts', "import { APP } from '../../web/src/brand.ts';\n", /the page/);
+  pass('desktop/identity/portal/vite.js', "import { APP } from '../../web/src/app/brand.ts';\nconst wasm = await import('../../web/src/wasm/engine_wasm.js');\n");
+  pass('desktop/identity/portal/vite.config.mjs', "import { APP } from '../../web/src/app/brand.ts';\n");
+  fail('desktop/identity/portal/src/screens.ts', "import { APP } from '../../web/src/app/brand.ts';\n", /the page/);
   pass('desktop/identity/main.ts', "// do not import web/src or a tree\nimport { run } from './portal/src/index.ts';\n");
   if (bad) process.exit(1);
   console.log('identity-walls --self: an import of the page, a tree or a view is refused, and so is HTML from a string. The brand, the engine, @we/themes and @we/tokens stay.');

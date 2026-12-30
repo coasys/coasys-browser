@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ASKING, Devices, type DeviceAccess } from '../src/devices';
+import { ASKING, Devices, type DeviceAccess } from '../src/calls/devices';
 
 class Track extends EventTarget {
   enabled = true;

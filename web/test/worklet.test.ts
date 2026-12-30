@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 const describe = (_name: string, fn: () => void) => fn();
 
-import { WORKLET_NAME, WORKLET_SOURCE } from '../src/own/workletSource.ts';
+import { WORKLET_NAME, WORKLET_SOURCE } from '../src/calls/workletSource.ts';
 
 const eq = (actual: unknown, expected: unknown): void => {
   const norm = (v: unknown): unknown => Array.isArray(v) ? v.map(norm) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, norm(x)])) : v;

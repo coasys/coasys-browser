@@ -7,8 +7,8 @@
  *   "Identity"      GROUP ( RECORD Identity/- … )      what else the program carries: a `Thing`, one or a list
  *   "Setup"         GUIDE ( STEP ( AT "machine|Identity", … ) … )      what a person is led through the first time
  */
-import { Log } from '../log';
-import { type Change, node as n, type PageSource, part, textOf, type Tree } from '../tree';
+import { Log } from '../engine/log';
+import { type Change, node as n, type PageSource, part, textOf, type Tree } from '../engine/tree';
 
 /** What else a machine can say about itself, in the words it has for it. */
 export interface Fact { name: string; label: string; whatFor: string; value: string }

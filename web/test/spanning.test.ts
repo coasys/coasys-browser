@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 const describe = (_name: string, fn: () => void) => fn();
 
-import { spanningForest } from '../src/own/spanningForest.ts';
+import { spanningForest } from '../src/map/spanningForest.ts';
 
 const eq = (actual: unknown, expected: unknown): void => {
   const norm = (v: unknown): unknown => Array.isArray(v) ? v.map(norm) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, norm(x)])) : v;

@@ -1,6 +1,6 @@
 /** How a view looks, very small: out of the tree it is made of. A row stands beside each other, a column under each other, and a list is there three times. */
 import { For } from 'solid-js';
-import type { Tree } from '../tree';
+import type { Tree } from '../engine/tree';
 
 export interface Bit { x: number; y: number; w: number; h: number; as: 'line' | 'head' | 'picture' | 'button' | 'card' }
 const [W, H] = [120, 76];

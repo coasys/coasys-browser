@@ -12,12 +12,12 @@
 - The package brings along the executor of coasys/ad4m (CAL-1.0), as AD4M's CI built it, at the commit in
   `desktop/executor.json`, unchanged.
 - Pieces of coasys/we at `0e712f95e42fa90fca82027ca8384b94241f9deb` (the commit in `scripts/setup.sh`), MIT, unchanged apart from where they are imported. Copyright: James Weir and the contributors of We, Coasys. That repository has no file with the text of the licence, so there is none here.
-  - `web/src/own/strip.ts` from `packages/module-system/call/src/strip.ts`
-  - `web/src/own/vad.ts` from `packages/module-system/transcribe/src/vad.ts`
-  - `web/src/own/workletSource.ts` from `packages/module-system/transcribe/src/workletSource.ts` (`speech.js` is built from it)
-  - `web/src/own/tiling.ts` from `packages/design-system/utils/src/tiling.ts`
-  - `web/src/own/treeLayout.ts` from `packages/graph-system/layouts/src/deterministic.ts` (`treeLayout` and what it calls), with the types it reads from `packages/graph-system/protocol/src/layout.ts`
-  - `web/src/own/spanningForest.ts` from `packages/schema-system/shared/src/spanningForest.ts`
+  - `web/src/calls/strip.ts` from `packages/module-system/call/src/strip.ts`
+  - `web/src/calls/vad.ts` from `packages/module-system/transcribe/src/vad.ts`
+  - `web/src/calls/workletSource.ts` from `packages/module-system/transcribe/src/workletSource.ts` (`speech.js` is built from it)
+  - `web/src/calls/tiling.ts` from `packages/design-system/utils/src/tiling.ts`
+  - `web/src/map/treeLayout.ts` from `packages/graph-system/layouts/src/deterministic.ts` (`treeLayout` and what it calls), with the types it reads from `packages/graph-system/protocol/src/layout.ts`
+  - `web/src/map/spanningForest.ts` from `packages/schema-system/shared/src/spanningForest.ts`
   Their tests are in `web/test/strip.test.ts`, `worklet.test.ts`, `tiling.test.ts`, `tree.test.ts` and `spanning.test.ts`.
   - `web/src/node/ai.ts` joins the functions the page uses from `packages/backend-system/ad4m/src/modelAdminAdapter.ts`, `packages/app-shell/src/shared/stores/runtime/aiModelDraft.ts` and `packages/app-shell/src/shared/stores/runtime/localAiView.ts`, same commit and licence. It does not import a type of `@we/backend-shared`. `shown` reads the host's answers straight into the sentences those files produced. `web/test/ai-shown.test.ts` keeps the outputs recorded from We before that.
 - The icons are those of Phosphor, `@phosphor-icons/core` 2.1.1, all of them, unchanged but for the wrapper of each drawing. They are in the page of the web and in the package:

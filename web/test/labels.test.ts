@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { insideOf, kindLabel, kindOf, labelOf, Offers, type Shape } from '../src/shapes';
-import { textOf } from '../src/tree';
+import { insideOf, kindLabel, kindOf, labelOf, Offers, type Shape } from '../src/kinds/shapes';
+import { textOf } from '../src/engine/tree';
 
 const shape = (name: string, label?: string): Shape => ({ name, cls: `we://${name}`, label, parents: [], abstract: false, properties: [{ path: 'we://title', name: 'title', datatype: 'xsd#string', writable: true, max_count: 1 }] });
 const all = (...s: Shape[]) => new Map(s.map((x) => [x.name, x]));

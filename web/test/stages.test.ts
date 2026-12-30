@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { SHACLFlow } from '@coasys/ad4m';
 import { bundleDna } from '../src/ad4m/dna';
-import { bringing, factsIn, moreOf, ofBundle } from '../src/dna';
-import { offered } from '../src/can';
-import { MemorySpace } from '../src/memory';
-import { type Below, byPerson, lacks, placed, readsOf, standingIn, wayTo } from '../src/stages';
-import type { Flow, Run } from '../src/shapes';
-import { node as n, part, textOf, type Tree } from '../src/tree';
+import { bringing, factsIn, moreOf, ofBundle } from '../src/dna/dna';
+import { offered } from '../src/engine/can';
+import { MemorySpace } from '../src/workspace/memory';
+import { type Below, byPerson, lacks, placed, readsOf, standingIn, wayTo } from '../src/kinds/stages';
+import type { Flow, Run } from '../src/kinds/shapes';
+import { node as n, part, textOf, type Tree } from '../src/engine/tree';
 import { act } from './executor';
 import { tree } from './text';
 

@@ -8,6 +8,6 @@ A part of our own:
    say so in `needs` and draw a sentence without it. If it can lie over the browser, load a page, use the camera or change a place, it is `trusted`, with the reason.
 Then every view has it as `coasys:Name`, it stands on the page "Components" in the examples, and the agent knows it.
 
-A new pin of WE: node scripts/describe-parts.mjs writes libraries/we.parts.json again. A part that is new there needs a sentence, an
+A new version of WE's packages: node scripts/describe-parts.mjs writes libraries/we.parts.json again. A part that is new there needs a sentence, an
 example and a verdict in libraries/we.list.ts (the units say which).
 page.ts makes the page "Components", words.ts the list for the agent, say.ts writes the examples, around.ts lends parts there is only one of.

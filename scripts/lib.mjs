@@ -13,7 +13,7 @@ export const base = `http://127.0.0.1:${process.env.PORT}`;
 export const ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream=device-count=2', '--use-fake-ui-for-media-stream'];
 // The four arrangements and the levels for kinds from before, which most of the checks are about. The one map for all is `check-one-way.mjs`.
 export const OLD = () => { try { localStorage.setItem('ways', 'old'); } catch { /* A frame without a store of its own. */ } };
-const chrome = [process.env.CHROME, '/usr/bin/chromium', '/opt/google/chrome/google-chrome'].find((p) => p && existsSync(p));
+export const chrome = [process.env.CHROME, '/usr/bin/chromium', '/opt/google/chrome/google-chrome'].find((p) => p && existsSync(p));
 export const launch = async () => {
   port();
   const browser = await chromium.launch({ executablePath: chrome, args: ARGS });

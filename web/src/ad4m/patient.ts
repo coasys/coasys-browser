@@ -36,9 +36,7 @@ export const patient = (Base: typeof WebSocket) =>
     }
     override send(data: string): void {
       super.send(data);
-      const ping = data === '{"type":"ping"}';
-      if (!ping) this.owed++;
-      if (!ping) return;
+      if (data !== '{"type":"ping"}') return void this.owed++;
       const { since, owed } = this;
       setTimeout(() => {
         const most = owed > 0 || !this.heard ? MOST : Math.min(MOST, TIMES * this.longest);

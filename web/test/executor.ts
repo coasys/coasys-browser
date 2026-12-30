@@ -99,6 +99,7 @@ export class Executor {
       since: async (_uuid, from) => (this.sinceFrom.push(from), this.judged),
       watch: (_, seen) => (this.seen.add(seen), () => this.seen.delete(seen)),
       onGap: (missed) => (this.gaps.add(missed), () => this.gaps.delete(missed)),
+      onRefused: () => () => {},
       again: () => {},
       renew: () => {},
       close: () => {},
@@ -171,7 +172,7 @@ export class Executor {
   /** Somebody changed a shape. */
   link(l: LinkSeen): void { for (const f of this.seen) f(l); }
   shape(): void { for (const f of this.seen) f({ source: 't://TopicShape', predicate: 'sh://property', target: 't://p' }); }
-  gap(): void { for (const f of this.gaps) f(); }
+  gap(away = 0): void { for (const f of this.gaps) f(away); }
 }
 
 export const settle = (ms = 30): Promise<void> => new Promise((r) => setTimeout(r, ms));

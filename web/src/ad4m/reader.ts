@@ -33,7 +33,7 @@ export const traffic = { sent: {} as Record<string, number>, stopped: [] as stri
 export const trial = { write: undefined as undefined | (() => Promise<unknown>), cut: () => {} };
 
 /** The line as it is now. */
-interface Line { again?: () => void; /** One question past what the client keeps. */ ask?: (type: string, params: object) => Promise<unknown> }
+interface Line { /** When the node last sent something. */ heard?: number; again?: () => void; /** One question past what the client keeps. */ ask?: (type: string, params: object) => Promise<unknown> }
 let asked = 0;
 /** A WebSocket that sends only messages of the given types. */
 function guarded(allowed: Set<string>, opened: () => void, line: Line) {
@@ -41,6 +41,7 @@ function guarded(allowed: Set<string>, opened: () => void, line: Line) {
     constructor(url: string) {
       super(url);
       this.addEventListener('open', opened);
+      this.addEventListener('message', (e) => { if (e.isTrusted) line.heard = Date.now(); });
       trial.cut = () => this.close();
       // The list of spaces is read again. `list` says this is not a line that dropped events.
       line.again = () => this.dispatchEvent(new MessageEvent('message', { data: '{"type":"query-subscription-update","lagged":true,"list":true}' }));
@@ -137,8 +138,10 @@ export interface Reader {
   since(uuid: string, from: string): Promise<LinkSeen[]>;
   /** Links of a perspective that came or went. */
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
-  /** Changes may have been missed: the connection was lost and is back. */
-  onGap(missed: () => void): () => void;
+  /** Changes may have been missed: the connection was lost and is back. `away`: so long, in ms, nothing was heard of the node. */
+  onGap(missed: (away: number) => void): () => void;
+  /** The node closed a line for the token. No other line is opened till `renew`. */
+  onRefused(refused: (why: string) => void): () => void;
   /** Something is missing here: what is held is read again. */
   again(): void;
   /** The session was renewed: the next line opens with this token. */
@@ -206,13 +209,14 @@ export function nameIn(links: Said[], url: string): string | undefined {
 
 /** `patient`: the node is known and only slow. It is waited for as long as its line holds, and not begun again from the start each time. */
 export async function connect(url: string, token: string, patient = false): Promise<Reader> {
-  const gaps = new Set<() => void>();
-  const gap = () => gaps.forEach((f) => f());
+  const gaps = new Set<(away: number) => void>();
+  const gap = (away: number) => gaps.forEach((f) => f(away));
   let before = false;
   const line: Line = {};
   const ad4m = client(url, token, READS, () => {
-    // After the client's own handler, which asks for its events again first.
-    if (before) setTimeout(gap);
+    // After the client's own handler, which asks for its events again first. How long it was is taken now, before the new line is heard.
+    const away = line.heard ? Date.now() - line.heard : 0;
+    if (before) setTimeout(gap, 0, away);
     before = true;
   }, line);
   const refused = new Promise<never>((_, no) => ad4m.onAuthFailed((why) => no(new Error(why))));
@@ -241,7 +245,7 @@ export async function connect(url: string, token: string, patient = false): Prom
   ad4m.on('query-subscription-update', (e) => {
     const one = e as { lagged?: boolean; list?: boolean };
     // Reading the list again is not a lost line. A lagged mark from the host is.
-    if (one.lagged && !one.list) gap();
+    if (one.lagged && !one.list) gap(0);
   });
   const people = new Map<string, { profile?: Profile | null; tell: Set<(did: string) => void>; at: number; face?: string; said?: string; read?: number }>();
   const pictures = new Map<string, Promise<string | undefined>>();
@@ -397,6 +401,7 @@ export async function connect(url: string, token: string, patient = false): Prom
       return () => stop.forEach((f) => f());
     },
     onGap: (missed) => (gaps.add(missed), () => gaps.delete(missed)),
+    onRefused: (refused) => ad4m.onAuthFailed(refused),
     again: () => line.again?.(),
     renew: (token) => ad4m.setToken(token),
     close: () => ad4m.close(),

@@ -13,6 +13,11 @@ import { ANSWERED, CHANNEL, COLLECTION, HOME, LINE, MESSAGE, TYPED } from './we'
 
 /** So many of the last lines of each kind are looked at for what is new. */
 const LATELY = 60;
+/** Away longer than this, all is read again: only that shows what was taken away meanwhile. */
+export const LONG_AWAY = 5 * 60_000;
+/** Each statement has its author's time, by their clock, and it may come late. So a short gap is read from this long before it. */
+export const SLACK = 5 * 60_000;
+export const beforeGap = (away: number): string => new Date(Date.now() - away - SLACK).toISOString();
 
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
 const pending = n('PENDING');
@@ -102,21 +107,35 @@ export class Lately {
     // A thing that somebody put somewhere for the first time: its spot says which thing it is of.
     if (!l.gone && l.predicate === `${SPOT_FIELD}thing`) held.spots.set(l.source, l.target);
   }
-  /** A gap keeps what was held and reads on from the newest statement. The address of what is still held, when a gap did not just ask. */
-  missed(all: boolean): string | undefined {
+  /**
+   * `away`: so long nothing was heard of the node, when that is why all is looked at again. What was held stays on the page while
+   * it is caught up. The address of what is still held, when nothing was missed.
+   */
+  missed(away?: number): string | undefined {
     const held = this.lately;
-    if (held && all) {
-      let from = held.from;
-      for (const l of held.links.values()) if (l.at && l.at > from) from = l.at;
-      void this.need.linksSince(from).then((list) => {
-        if (this.lately !== held) return;
-        for (const l of list) held.links.set(keyOf(l), l);
-        held.turn++;
-        this.need.logged(SINCE + held.from);
-      }).catch(() => {});
-      return undefined;
-    }
+    if (held && away !== undefined) return void this.catchUp(held, away);
     return held ? SINCE + held.from : undefined;
+  }
+  /** After a short gap what was made since is read. After a long one all of it, and what is not there any more goes. */
+  private catchUp(held: NonNullable<Lately['lately']>, away: number): void {
+    const full = away > LONG_AWAY;
+    const before = full ? [...held.links.keys()] : [];
+    const from = full ? held.from : [held.from, beforeGap(away)].sort()[1]!;
+    void this.need.linksSince(from).then((list) => {
+      if (this.lately !== held) return;
+      if (full) {
+        const there = new Set(list.map(keyOf));
+        for (const key of before) if (!there.has(key)) held.links.delete(key);
+      }
+      for (const l of list) this.heard(l);
+      held.turn++;
+      this.need.logged(SINCE + held.from);
+    }, () => {
+      // What could not be caught up is not kept: whoever asks next reads all of it.
+      if (this.lately !== held) return;
+      this.lately = undefined;
+      this.need.logged(SINCE + held.from);
+    });
   }
   /** Something since a time is held. */
   holding(): boolean {

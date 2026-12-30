@@ -119,8 +119,8 @@ ok('A: the node has one guest', (await rpc(d, 'host.tenants')).length === 1);
 await r.page.close();
 
 // ---- B: the same ID in the program ----
-await d.locator('[data-act="Bring one back"]').first().waitFor();
-const back = await ceremony(desk.app, d, 'Bring one back', { words, shot: (box, i) => shots && box.screenshot({ path: `${shots}/b-id-${i}.png` }).catch(() => {}) });
+await d.locator('[data-act="Restore your ID"]').first().waitFor();
+const back = await ceremony(desk.app, d, 'Restore your ID', { words, shot: (box, i) => shots && box.screenshot({ path: `${shots}/b-id-${i}.png` }).catch(() => {}) });
 const status = await until(async () => { const s = await rpc(d, 'identity.status'); return s.did && s; });
 ok(`B: the 12 words bring the ID into the program: ${back.seen.join(' > ')}`, Boolean(status), await rpc(d, 'identity.status'));
 r = await signIn('b1');

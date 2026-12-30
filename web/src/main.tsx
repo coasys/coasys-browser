@@ -1540,10 +1540,11 @@ function tell(): void {
   const id = plane.current;
   if (shown === world) coverWindow(world, (t) => world.theme(t), plane.currentPath, map.opened);
   const c = plane.counts();
+  const call = shown === world ? called.button(callPlace()) : null;
   bar.session.provide('zoom', {
     path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })),
-    call: shown === world ? called.button(callPlace()) : null,
-    callWhy: called.why,
+    call,
+    callWhy: call?.no || called.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined,
     behind: Boolean(flip.at),
     about: docked(id),

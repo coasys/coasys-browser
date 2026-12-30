@@ -22,6 +22,9 @@ export const chosen = (kind: Kind, id?: string): string => { if (id !== undefine
 /** Makes the call send this, or nothing. It fails when that is not sure. */
 export type Send = (kind: Kind, track: MediaStreamTrack | null) => Promise<void>;
 const NAMES = { audio: 'microphone', video: 'camera' };
+/** So long the browser may take to give them before it is said that it asks. */
+const ASKS = 2500;
+export const ASKING = 'Your browser is waiting for your answer: allow the microphone and camera, mostly at the top of this window.';
 
 /** The chosen one, or another when it is not there today. */
 const wish = (kind: Kind): MediaTrackConstraints | boolean => { const id = globalThis.localStorage ? chosen(kind) : ''; return id ? { deviceId: { ideal: id } } : true; };
@@ -100,8 +103,12 @@ export class Devices {
     track.stop();
   }
 
+  /** The browser has not given them yet, nor said no: it may be asking the person, and nobody knows for how long. */
+  asks = false;
   /** Both, or the one there is. */
   start(): Promise<void> {
+    this.asks = true;
+    const late = setTimeout(() => { if (!this.over) this.say(ASKING), this.changed(); }, ASKS);
     return this.turn(async () => {
       // Together, so that the browser asks the person once.
       const both = await this.ask({ audio: wish('audio'), video: wish('video') }).catch(() => []);
@@ -112,9 +119,15 @@ export class Devices {
         if (kind === 'video') this.state.camera = 'on';
         else (this.state.mic = this.muted ? 'muted' : 'on'), (track.enabled = !this.muted);
       }
+      this.answered(late);
       if (!this.microphone && !this.picture && !this.over) this.say('No microphone and no camera: you can hear and see the others.');
       await this.list();
     });
+  }
+  private answered(late: ReturnType<typeof setTimeout>): void {
+    this.asks = false;
+    clearTimeout(late);
+    if (this.state.note === ASKING) this.say('');
   }
   /** What the call begins with: nothing that is off. */
   outgoing(): MediaStream {

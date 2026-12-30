@@ -19,8 +19,8 @@ export const KEYS: Record<KeyAct, KeySpec> = {
   'add-bot': { path: '/me#bot', label: 'Add a bot', sentence: 'Scan this with your phone to add a bot.', step: 'add-bot' },
   // `#remove` takes this id off the phone that opens it. Removing another device is the list.
   remove: { path: '/me', label: 'Remove a device', sentence: 'Scan this with your phone to remove a device.', step: 'unlink' },
-  replace: { path: '/restore#change', label: 'Replace the master key', sentence: 'Scan this with your phone to replace the master key.', step: 'rotate-master' },
-  phrase: { path: '/restore#list', label: 'Check the recovery phrase', sentence: 'Scan this with your phone to check the recovery phrase.' },
+  replace: { path: '/restore#change', label: 'Replace master key', sentence: 'Scan this with your phone to replace your master key.', step: 'rotate-master' },
+  phrase: { path: '/restore#list', label: 'Enter recovery phrase', sentence: 'Scan this with your phone to enter your recovery phrase.' },
 };
 
 export interface HandHints {

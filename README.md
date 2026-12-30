@@ -107,7 +107,7 @@ and the lines are records again (`web/src/transcript.ts`). → [docs/calls.md](d
 | The expression language: `crates/we-expr` is a copy in Rust, with one change (its `NOTICE.md`) | Its renderer, and its JSON templates at run time |
 | Three templates, turned into trees by a script (`trees/ported`, `scripts/port.mts`) | |
 | The names of some kinds, for chat, calls and goals, so that both programs read the same records (`web/src/ad4m/we.ts`, `trees/bundles`) | The map, the home, the page around a place |
-| In the desktop program: how the executor is started, and the window for the identity (`desktop/electron/we`) | |
+| In the desktop program: how the executor is started, and the window for the ID (`desktop/electron/we`) | |
 
 ## Work on it
 

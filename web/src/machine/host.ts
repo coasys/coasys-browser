@@ -119,20 +119,20 @@ export class Host implements Machine {
     const { person: p, phase } = this.now;
     const master = p?.holdsMaster;
     const deeds = !p || p.blocked ? [] : !p.did ? [
-      this.step('create', p.pending ? 'Finish making your identity' : 'Make a new identity', 'Twelve words are shown once, to write on paper. Then a page of Coasys ID opens in your browser and checks your email address'),
-      this.step('show-code', 'Link this computer', 'For an identity in the Coasys app on another computer: that app scans a code from here. If your identity is in the browser of your phone, this does not work yet: take “Bring one back”'),
-      this.step('restore', 'Bring one back', 'With the twelve words you wrote down'),
+      this.step('create', p.pending ? 'Finish making your ID' : 'Make a new ID', 'Your recovery phrase is shown once, to write on paper. Then a page of Coasys ID opens in your browser and checks your email address'),
+      this.step('show-code', 'Link this computer', 'On your phone, open Coasys ID, tap Add a device and scan the code shown here. A computer with your ID in the Coasys app scans it the same way'),
+      this.step('restore', 'Restore your ID', 'With the recovery phrase you wrote down'),
     ] : [
       ...(p.masterWaiting ? [this.step('take-master', 'Take the master key that was sent here')] : []),
       ...(p.unsent ? [this.step('retry-send', 'Send the master key again')] : []),
-      ...(master ? [this.step('scan-device', 'Link another device'), this.step('add-device', 'Link a server, with an address'), this.step('add-bot', 'Link a bot'), this.step('rotate-master', 'Replace the master key'), this.step('remove-master', 'Remove the master key from here', '', {}, 'delete')] : [this.step('ask-master', 'Ask another device for the master key')]),
+      ...(master ? [this.step('scan-device', 'Link another device'), this.step('add-device', 'Link a host, with an address'), this.step('add-bot', 'Link a bot'), this.step('rotate-master', 'Replace master key'), this.step('remove-master', 'Remove the master key from here', '', {}, 'delete')] : [this.step('ask-master', 'Ask another device for the master key')]),
     ];
     return {
-      name: 'Identity', label: 'Your identity', oneLabel: 'identity', section: 'You', one: true, whatFor: 'Who you are on all your devices. Its words and keys are shown and typed in a window of its own, and never on this page',
+      name: 'Identity', label: 'Your ID', oneLabel: 'ID', section: 'You', one: true, whatFor: 'Who you are on all your devices. Its recovery phrase and keys are shown and typed in a window of its own, and never on this page',
       fields: [{ name: 'state', label: 'state' }, { name: 'did', label: 'address', whatFor: 'The same on all your devices' }, { name: 'master', label: 'master key', whatFor: 'It links and removes your devices' }, { name: 'warning', label: 'to know' }],
       why: phase !== 'running' ? 'It is known when the host runs' : undefined,
-      all: phase === 'running' && p ? [{ id: '-', title: 'Your identity', deeds, values: {
-        state: p.did ? 'made' : p.blocked ? 'not possible now' : p.pending ? 'begun and not finished' : 'none yet: this computer speaks only for itself', did: p.did ?? undefined,
+      all: phase === 'running' && p ? [{ id: '-', title: 'Your ID', deeds, values: {
+        state: p.did ? 'made' : p.blocked ? 'not possible now' : p.pending ? 'begun and not finished' : 'none yet. This computer speaks only for itself', did: p.did ?? undefined,
         master: p.did ? (master ? 'kept here, sealed with your passphrase' : 'on another device') : undefined,
         warning: noIdentityStore(p.blocked) ? NO_IDENTITY_STORE : (p.blocked ?? (p.encMismatch ? 'This computer lost the key that opens what your other devices send it. Lock it out from another device, and link it again' : undefined)),
       } }] : undefined,
@@ -140,9 +140,9 @@ export class Host implements Machine {
   }
   private devices(): Thing {
     const p = this.now.person;
-    return { name: 'Device', label: 'Your devices', oneLabel: 'device', section: 'You', whatFor: 'Everything that acts as you. Each has a key of its own', fields: [{ name: 'key', label: 'number' }, { name: 'kind', label: 'kind' }, { name: 'master', label: 'master key' }],
+    return { name: 'Device', label: 'Your devices', oneLabel: 'device', section: 'You', whatFor: 'Each has a key of its own', fields: [{ name: 'key', label: 'number' }, { name: 'kind', label: 'kind' }, { name: 'master', label: 'master key' }],
       all: (p?.devices ?? []).map((d): One => ({ id: d.keyId, title: d.name || d.keyId, values: { key: d.keyId, kind: typeof d.kind === 'string' ? d.kind : undefined, master: d.holdsMaster === true ? 'has it' : d.holdsMaster === 'offered' ? 'was sent to it' : 'has it not' }, deeds: p?.holdsMaster ? [
-        this.step('rename', 'Give it another name', '', { keyId: d.keyId }), this.step('unlink', 'Remove it', 'It signs nothing new. What it did stays yours', { keyId: d.keyId }, 'delete'), this.step('revoke', 'It is lost or stolen', 'What it does from a time you choose is not trusted', { keyId: d.keyId }, 'delete')] : [] })) };
+        this.step('rename', 'Give it another name', '', { keyId: d.keyId }), this.step('unlink', 'Remove it', 'It signs nothing new. What it did stays yours', { keyId: d.keyId }, 'delete'), this.step('revoke', 'Lock it out', 'For a lost or stolen device. What it does from a time you choose is not trusted', { keyId: d.keyId }, 'delete')] : [] })) };
   }
   private requests(): Thing {
     return { name: 'Request', label: 'Your devices ask', oneLabel: 'question', section: 'You', urgent: 'Another device of yours asks for something', whatFor: 'What another device of yours wants from this one', fields: [{ name: 'kind', label: 'what' }, { name: 'code', label: 'code', whatFor: 'The other device shows the same' }],
@@ -153,14 +153,14 @@ export class Host implements Machine {
     const day = new Date().toISOString().slice(0, 10);
     return { name: 'Copy', label: 'Copies', oneLabel: 'copy', whatFor: 'A copy of everything of this app: your agent with its keys, your spaces, your settings. Without the models, which can be downloaded again', one: true, fields: [{ name: 'about', label: 'what it is' }],
       all: [{ id: '-', title: 'Copies', values: { about: 'One file, sealed with a password. It is the only way to have this agent on another computer, or again after the disk broke' }, deeds: [
-        { name: 'save', label: 'Save a copy of everything', params: [{ name: 'file', label: 'Where', type: 'file', file: `coasys-browser-${day}.copy` }, secret], confirm: 'Seal a copy of everything — your agent with its keys, your spaces and settings — into {file}? It opens only with the password you give it here.', run: async (v) => (sure(await this.bridge.saveCopy(String(v.file), String(v.password))), `Saved: ${String(v.file)}`) },
-        { name: 'bring', label: 'Bring a copy back', params: [{ name: 'file', label: 'Which file', type: 'file', file: 'open' }, { ...secret, whatFor: 'The one it was saved with' }], confirm: 'Put this copy in the place of what is here now? This app starts again with it. What is here now is kept in a folder beside.', run: async (v) => void sure(await this.bridge.bringCopy(String(v.file), String(v.password))) },
+        { name: 'save', label: 'Save a copy of everything', params: [{ name: 'file', label: 'Where', type: 'file', file: `coasys-browser-${day}.copy` }, secret], confirm: 'Seal a copy of everything into {file}? It holds your agent with its keys, your spaces and settings. It opens only with the password you give it here.', run: async (v) => (sure(await this.bridge.saveCopy(String(v.file), String(v.password))), `Saved: ${String(v.file)}`) },
+        { name: 'bring', label: 'Restore a copy', params: [{ name: 'file', label: 'Which file', type: 'file', file: 'open' }, { ...secret, whatFor: 'The one it was saved with' }], confirm: 'Put this copy in the place of what is here now? This app starts again with it. What is here now is kept in a folder beside.', run: async (v) => void sure(await this.bridge.bringCopy(String(v.file), String(v.password))) },
         { name: 'logs', label: 'Save the logs', whatFor: 'To give to somebody who looks for a fault', params: [{ name: 'file', label: 'Where', type: 'file', file: `coasys-browser-logs-${day}.tar.gz` }], run: async (v) => (sure(await this.bridge.saveLogs(String(v.file))), `Saved: ${String(v.file)}. Names of spaces and addresses can stand in them`) },
       ] }] };
   }
   things = (): Thing[] => [this.identity(), ...(this.now.person?.did ? [this.devices()] : []), ...(this.now.person?.requests?.length ? [this.requests()] : []), this.copies()];
   steps = (): Step[] => [
-    { name: 'who', label: 'Who are you?', then: '|Profile/-', thenDone: 'name', whatFor: identityGuide(this.now.person?.blocked, 'Without an identity you can begin at once: make spaces, share them with a link, join others, write and call. With one your devices are one person, and you can sign in to this host from a web page. You can make it later, behind your picture, in the settings under “Your identity”: what you made before stays yours.'), at: 'machine|Identity/-', deeds: ['create', 'show-code', 'restore', 'take-master'], done: 'did', skip: 'Begin without one' },
+    { name: 'who', label: 'Who are you?', then: '|Profile/-', thenDone: 'name', whatFor: identityGuide(this.now.person?.blocked, 'You can begin without an ID. Make spaces, share them with a link, join others, write and call. With an ID, all your devices sign in as you, and you can sign in to this host from a web page. You can make one later, behind your picture, in the settings under “Your ID”. What you made before stays yours.'), at: 'machine|Identity/-', deeds: ['create', 'show-code', 'restore', 'take-master'], done: 'did', skip: 'Begin without one' },
     { name: 'name', label: 'What shall others call you?', whatFor: 'Your name and picture are shown beside what you write in shared spaces. Both can be changed at any time.', at: '|Profile/-', done: 'name', skip: 'Later' },
     { name: 'ai', label: 'An AI of your own?', whatFor: 'A model can run on this computer: what you write to it stays here. Nothing is downloaded before you press the button.', at: '|LocalAi/-', deeds: ['choose', 'install', 'cancel', 'start'], done: 'state', when: ['running', 'stopped', 'downloading', 'starting'], skip: 'Not now' },
   ];

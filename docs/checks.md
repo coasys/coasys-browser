@@ -34,7 +34,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
     node scripts/check-harm-parts.mjs                             # of these only the parts of the libraries, in a view from a space
     node scripts/check-components.mjs [folder]                    # every part of every library draws, in three themes, with pictures
-    node scripts/describe-parts.mjs --check                       # what we say that WE's parts take is what its packages say
+    node scripts/describe-parts.mjs --check                       # what we say that WE's parts take is what its packages say (needs Chrome)
     WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all
     node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
     node scripts/check-switch.mjs                                 # the switch at the top, the column under the tools, the last line of a call: nothing lies on anything, in four sizes
@@ -83,12 +83,12 @@ Separate people, two executors and a link server that carries signals between th
 
     AD4M_WORLD=… AD4M_TOOLS=… AD4M_LINKS=… LINK_BUNDLE=… node scripts/people-world.mjs start
     AD4M_WORLD=… node scripts/check-people.mjs                    # names, invitations, calls between four people
-    AD4M_WORLD=… node scripts/check-newplace.mjs                  # the set of the Coasys app, read back with We's own code; two people at two nodes
+    AD4M_WORLD=… WE_DIR=… node scripts/check-newplace.mjs         # the set of the Coasys app, read back with We's own code; two people at two nodes
     AD4M_WORLD=… node scripts/check-stays.mjs                     # what two people made stays on the map of both: after a call, a set, a kind, a flow, a broken line
     AD4M_WORLD=… LINK_BUNDLE=… node scripts/check-linklang.mjs     # over what a place is shared: the cards, a made-up language, the server's address, sealed links
     AD4M_WORLD=… AD4M_LINKS=… node scripts/check-shared.mjs        # how a perspective is shared: the sign, its page, the log without secrets; the link server is stopped and comes back; the lights at home
     AD4M_WORLD=… AD4M_TOOLS=… PDIFF=… AD4M_PORT=… node scripts/holo-world.mjs start    # two executors with Holochain and nothing outside this computer: a perspective over it, to look at
-    AD4M_WORLD=… LINK_BUNDLE=… node scripts/check-placelook.mjs    # how a place looks, by two people at two nodes, read back with We's Space
+    AD4M_WORLD=… LINK_BUNDLE=… WE_DIR=… node scripts/check-placelook.mjs    # how a place looks, by two people at two nodes, read back with We's Space
     AD4M_WORLD=… node scripts/check-plan.mjs                      # an empty place, a set, a goal and what is below it, how it stands, a call: by two people at two nodes
     AD4M_WORLD=… node scripts/check-around.mjs                    # who is where, pointers, follow
     AD4M_WORLD=… node scripts/world-coasys.mjs                    # one more space, with the shapes of the Coasys app

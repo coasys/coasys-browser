@@ -204,6 +204,8 @@ export class Outline {
   private opened = new Set<string>();
   /** The chosen thing last brought into view. A later scroll is left alone. */
   private seen?: string;
+  /** The chosen thing the last draw was for. The watch asks this, not `seen`: a thing with no row is never seen. */
+  private drawnFor?: string;
   private lines: TreeRow[] = [];
   private spots: Spot[] = [];
   private mark: Mark[] = [];
@@ -268,6 +270,7 @@ export class Outline {
   private draw(): void {
     if (!this.on || !this.board) return;
     this.fresh = true;
+    this.drawnFor = this.plane.chosen;
     // Whose they are is asked for by name more often than by anything else.
     const text = this.field.value.trim().toLowerCase();
     const who = text.length > 1 && !this.board.sift.by ? this.world.authors(this.id).filter((p) => p.label.toLowerCase().includes(text)).slice(0, 3) : [];
@@ -294,7 +297,7 @@ export class Outline {
       this.watch = 0;
       if (!this.on) return;
       // A thing chosen on the map opens here too, without anyone painting the bar again.
-      if (this.plane.chosen !== this.seen) this.draw();
+      if (this.plane.chosen !== this.drawnFor) this.draw();
       this.watch = requestAnimationFrame(loop);
     };
     this.watch = requestAnimationFrame(loop);

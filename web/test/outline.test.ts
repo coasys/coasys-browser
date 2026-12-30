@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { MESSAGE } from '../src/ad4m/we';
 import { type Drawing, Levels } from '../src/levels';
 import { MemorySpace } from '../src/memory';
-import { leftOut, type Spot, rowsOf, type TreeRow, windowOf } from '../src/outline';
+import { leftOut, Outline, type Spot, rowsOf, type TreeRow, windowOf } from '../src/outline';
 import { node as n, type Tree } from '../src/tree';
 import { tree } from './text';
 
@@ -163,4 +163,20 @@ test('a thousand things stay a short list, and a window draws only what is in si
   assert.ok(rootMs < 100, `roots took ${rootMs.toFixed(2)} ms`);
   const mid = windowOf(all.length, 400 * 32, 320);
   assert.ok(mid.first > 100 && mid.last < 900 && mid.last - mid.first < 30);
+});
+
+test('a chosen thing with no row does not have the outline drawn again in every frame', () => {
+  const frames: (() => void)[] = [];
+  const was = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = ((f: () => void) => frames.push(f)) as typeof requestAnimationFrame;
+  try {
+    let draws = 0;
+    // Chosen on the map, but a filter leaves it out, so `seen` is never set to it.
+    const o = Object.assign(Object.create(Outline.prototype), { on: true, watch: 0, plane: { chosen: 'gone' }, draw(this: { drawnFor?: string }) { draws++; this.drawnFor = 'gone'; } });
+    o.arm();
+    for (let i = 0; i < 5; i++) frames.shift()!();
+    assert.equal(draws, 1);
+  } finally {
+    globalThis.requestAnimationFrame = was;
+  }
 });

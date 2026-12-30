@@ -4,7 +4,7 @@
  * role for (the colours of places, the sun, the ground) is under `browser` in the same tree, and becomes a role like the others.
  * A theme that says nothing of these has them from its own page and from the side of Glow it is like (`browserRoles`).
  */
-import { applyThemeVars, clearThemeVars } from '@we/schema-shared';
+import { applyThemeVars, clearThemeVars } from '@we/themes/presets';
 
 import { display } from './display';
 

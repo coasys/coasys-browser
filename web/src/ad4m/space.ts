@@ -195,7 +195,7 @@ export class Ad4mSpace implements PageSource {
   private unsure = new Map<string, { id: string; lost: boolean; going?: Promise<unknown> }>();
   private log = new Log();
   private unwatch?: () => void;
-  private seen = { links: [] as LinkSeen[], all: false, timer: 0 as unknown as ReturnType<typeof setTimeout> | 0 };
+  private seen = { links: [] as LinkSeen[], all: false, /** So long the node was not heard, when all is looked at again for that. */ away: 0, timer: 0 as unknown as ReturnType<typeof setTimeout> | 0 };
   private looked = Date.now();
   private swept = Date.now();
   private offGap: () => void;
@@ -213,7 +213,7 @@ export class Ad4mSpace implements PageSource {
       order: (kind) => this.groups?.get(kind)?.shape.properties.map((p) => p.name ?? '') ?? [],
     });
     // Another person's client may have written while this one was away.
-    this.offGap = reader.onGap(() => { if (this.unwatch) this.missed(); this.lookOf.onGap(); });
+    this.offGap = reader.onGap((away) => { if (this.unwatch) this.missed(away); this.lookOf.onGap(); });
     this.roomKey = new RoomKey({
       shared: () => this.handle.sharedUrl,
       uuid: () => this.handle.uuid,
@@ -2291,10 +2291,11 @@ export class Ad4mSpace implements PageSource {
   };
   private lookedAgain = 0;
   private pace = (): number => (Date.now() - this.lookedAgain > 5 * TOGETHER ? FIRST : TOGETHER);
-  private missed(): void {
+  private missed(away: number): void {
     this.seen.all = true;
+    this.seen.away = Math.max(this.seen.away, away);
     this.seen.timer ||= setTimeout(this.lookAgain, this.pace());
-    this.bots.askJudgements();
+    this.bots.askJudgements(away);
   }
 
   /** Who a key writes as. The maps live on `bots`. */
@@ -2305,8 +2306,8 @@ export class Ad4mSpace implements PageSource {
    * them, and the questions that one of these records may answer otherwise now.
    */
   private lookAgain = (): void => {
-    const { links, all } = this.seen;
-    this.seen = { links: [], all: false, timer: 0 };
+    const { links, all, away } = this.seen;
+    this.seen = { links: [], all: false, away: 0, timer: 0 };
     this.lookedAgain = Date.now();
     const failed = all && this.problems.size > 0;
     // Otherwise each problem has its own time: a busy space would ask for it again with every change.
@@ -2331,7 +2332,7 @@ export class Ad4mSpace implements PageSource {
     if (this.spots && (all || links.some((l) => l.predicate.startsWith(SPOT_FIELD) || l.target === SPOT))) (this.spots.stale = true), this.log.push({ address: SPOTS });
     this.found?.heard(links, all);
     // What was missed is asked for again, all of it.
-    const sinceAt = this.latelyOf.missed(all);
+    const sinceAt = this.latelyOf.missed(all ? away : undefined);
     if (sinceAt) this.log.push({ address: sinceAt });
     if (this.quietRead && (all || links.some((l) => l.predicate === QUIET))) void this.readQuiet();
     if (this.groups && (all || links.some((l) => l.predicate === SPACE.type || l.predicate === this.form?.type[0] || this.latelyOf.hears(l.predicate)))) this.latelyOf.ask();

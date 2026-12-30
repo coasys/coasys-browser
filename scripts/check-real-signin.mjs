@@ -105,7 +105,7 @@ try {
 
     // ---- the session ended at the node ----
     await p.page.evaluate(() => void window.node.rpc.call('user.logout', {}).catch(() => {}));
-    ok('a session that ended: it is said, with one button for the same host', (await p.until((h) => /Your session ended/.test(document.querySelector('.ad4m output').textContent) && document.querySelector('.ad4m dialog').open && document.querySelector('.ad4m button[name=again]').innerText.includes(h), at, 15_000)), await box(p));
+    ok('a session that ended: it is said, with one button for the same host', (await p.until((h) => /Your session ended/.test(document.querySelector('.ad4m output').textContent) && document.querySelector('.ad4m > .quiet:not([hidden]) button[name=continue]') && document.querySelector('.ad4m button[name=again]').textContent.includes(h), at, 15_000)), await box(p));
     await p.shot('2-ended');
     await p.page.locator('.ad4m button[name=again]').click();
     ok('one press and one is in again', (await isIn(p)) && opened.length === 2, await box(p));

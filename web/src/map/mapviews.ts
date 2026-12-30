@@ -1,7 +1,8 @@
 /**
- * A view at the place of a thing on the map. From far, a small sign that a view exists. Close enough to be inside the
- * thing, a button at the upper edge: the view, or back to the map, and where that view comes from. For the place one is in
- * there is none: that is the switch at the top (`viewswitch.ts`). The view itself is mounted when it is chosen. Mounting it on the way would be the engine's whole view, on a frame the turn still needs.
+ * A view at the place of a thing on the map. Close enough to be inside the thing, a button at the upper edge: the view,
+ * or back to the map, and where that view comes from. Once the view is open it fills the page. Nothing is drawn above a
+ * thing to say a view exists: the panel of the thing says the name, and whose it is. For the place one is in there is none
+ * of that button: that is the switch at the top (`viewswitch.ts`). The view itself is mounted when it is chosen. Mounting it on the way would be the engine's whole view, on a frame the turn still needs.
  * Which things, and at which size, is pure. The page mounts only what is in view and close enough, and only once the
  * camera has stopped, so a wheel through thousands of things does not mount a view on the way.
  * Mounting goes through the same mount the level uses. A view of a space is still asked about (`trust.ts`); nothing here trusts it.
@@ -11,6 +12,11 @@
 export type Source = 'kind' | 'space' | 'browser';
 /** The words the browser already has for the three. */
 export const SOURCE: Record<Source, string> = { kind: "the kind's", space: "the space's", browser: "the browser's" };
+
+/** What the panel of a thing says for each view: the name, and whose it is. */
+export function viewFact(offers: readonly { name: string; source: Source }[]): string[] {
+  return offers.map((o) => `${o.name}, ${SOURCE[o.source]}`);
+}
 
 export interface Offer {
   id: string;
@@ -125,32 +131,13 @@ export function keptRect(was: Rect, frame: Frame): Rect {
 }
 const roomy = (rect: Rect): boolean => rect.w >= ROOM.w && rect.h >= ROOM.h;
 
-/** A sign just above the thing, kept inside the window. */
-export function signAt(spot: Spot, frame: Frame): { x: number; y: number } {
-  return { x: Math.max(10, Math.min(frame.w - 10, spot.x)), y: Math.max(frame.top + 10, Math.min(frame.h - 10, spot.y - spot.r - 8)) };
-}
-
-/** A sign is this far round its middle. */
-const SIGN = 5;
-/** Where words and cards stand, as left, top, right, bottom. A sign stands on none of them: over what it would lie on, or nowhere. */
-export function clearOf(signs: Mark[], words: readonly (readonly [number, number, number, number])[], top: number): Mark[] {
-  const on = (x: number, y: number) => words.find((q) => x + SIGN > q[0] && x - SIGN < q[2] && y + SIGN > q[1] && y - SIGN < q[3]);
-  return signs.flatMap((s) => {
-    const under = on(s.x, s.y);
-    if (!under) return [s];
-    const y = under[1] - SIGN - 2;
-    return y - SIGN < top || on(s.x, y) ? [] : [{ ...s, y }];
-  });
-}
-
 /**
- * Signs for what has a view and is on the screen, and the live view for what one is inside.
- * `was` is what was live last picture. `held` is the place one is in: it has its own switch, and is not also a sign.
+ * The live view for what one is inside. Nothing is drawn above a thing: that it has a view is said in its panel.
+ * `was` is what was live last picture. `held` is the place one is in: it has its own switch.
  * `open`: those whose view is open. Of two whose switches would lie on each other the one that is open has its own, or else the smaller:
- * that is the one that is in the other, and one is nearer to it.
+ * that is the one that is in the other, and one is nearer to it. `signs` stays empty: the map draws no mark for a view.
  */
 export function marks(has: (id: string) => boolean, spots: Spot[], frame: Frame, was: ReadonlySet<string>, held?: string, open: ReadonlySet<string> = new Set()): { signs: Mark[]; live: Live[] } {
-  const signs: Mark[] = [];
   const candidates: { spot: Spot; rect: Rect; keep: boolean }[] = [];
   for (const spot of spots) {
     if (spot.id === held || !onScreen(spot, frame)) continue;
@@ -159,28 +146,24 @@ export function marks(has: (id: string) => boolean, spots: Spot[], frame: Frame,
     const keep = was.has(spot.id);
     const rect = placeRect(spot, frame);
     if (wantsLive(keep, spot.reach, frame) && roomy(rect)) candidates.push({ spot, rect, keep });
-    else if (spot.r >= 5) signs.push({ id: spot.id, ...signAt(spot, frame) });
   }
   const free: typeof candidates = [];
   for (const c of [...candidates].sort((a, b) => Number(open.has(b.spot.id)) - Number(open.has(a.spot.id)) || a.spot.reach - b.spot.reach || (a.spot.id < b.spot.id ? -1 : 1))) if (!free.some((f) => onIt(f.rect, c.rect))) free.push(c);
   free.sort((a, b) => Number(b.keep) - Number(a.keep) || b.spot.reach - a.spot.reach || (a.spot.id < b.spot.id ? -1 : 1));
   const live = free.slice(0, MOST).map((c) => ({ id: c.spot.id, rect: c.rect }));
-  const ids = new Set(live.map((l) => l.id));
-  for (const c of candidates) if (!ids.has(c.spot.id) && c.spot.r >= 5) signs.push({ id: c.spot.id, ...signAt(c.spot, frame) });
-  return { signs, live };
+  return { signs: [], live };
 }
 
 /**
- * The signs and the live views on a map. Signs are drawn, not pieces of the page. A view is mounted only while it is
- * live and the camera is still, and the one that was live stays while one is still inside it.
+ * The live views on a map. A view is mounted only while it is live and the camera is still, and the one that was live
+ * stays while one is still inside it. Nothing is drawn above a thing for a view.
  *
- * A view that is open stays open, whatever the camera, the window or the data do: somebody may be writing in it. It goes when Map is
- * pressed, when one goes to another place, or when it stops working.
+ * A view that is open stays open, whatever the camera, the window or the data do: somebody may be writing in it. One
+ * opened from a thing fills the page. It goes when Back is pressed, when one goes to another place, or when it stops
+ * working. The place one is in goes when Map is pressed at the top.
  */
 export class PlaceViews {
   private root = document.createElement('div');
-  private signs = document.createElement('canvas');
-  private ctx = this.signs.getContext('2d')!;
   private known = new Map<string, Offer | undefined>();
   private boxes = new Map<string, HTMLElement>();
   /** `asked`: the view that was chosen. The one that is drawn is another when that one does not work. */
@@ -197,11 +180,6 @@ export class PlaceViews {
   private key?: object;
   private left = ASK;
   private pending = false;
-  private ink = '';
-  private w = 0;
-  private h = 0;
-  /** Signs are wiped for a wheel, and drawn again once the camera has been still. */
-  private parked = false;
   private since = 0;
   /** Somebody chose a view, or the map: with the next picture at rest it is there. */
   private pressed = false;
@@ -209,9 +187,7 @@ export class PlaceViews {
 
   constructor(host: HTMLElement, private readOffer: (id: string, /** This one, where it still is there. */ view?: string) => Offer | undefined, private mount: (offer: Offer, el: HTMLElement, /** It does not work, and there may be another one. */ broke: () => void) => Mounted, private again: () => void) {
     this.root.className = 'map-places';
-    this.signs.className = 'map-signs';
-    this.signs.setAttribute('aria-hidden', 'true');
-    host.append(this.signs, this.root);
+    host.append(this.root);
     addEventListener('dblclick', this.halt, true);
     this.root.addEventListener('pointerdown', this.halt);
     this.root.addEventListener('click', this.halt);
@@ -244,10 +220,6 @@ export class PlaceViews {
     this.pressed = true;
     this.again();
   }
-  /** Another theme: the signs are drawn in its colour. */
-  recolour(): void {
-    this.ink = '';
-  }
   /** Whether one is open at this place: then it stays also while the map is read once more. */
   stays(place: string): boolean {
     return this.open && this.here === place;
@@ -255,7 +227,6 @@ export class PlaceViews {
 
   clear(): void {
     if (!this.key && !this.boxes.size) return;
-    this.paint([]);
     for (const id of [...this.boxes.keys()]) this.drop(id);
     this.was.clear();
     this.known.clear();
@@ -268,7 +239,7 @@ export class PlaceViews {
    * One picture. `held` is the place one is in. `read` fills the same spot each time: nothing is kept of it here
    * until the thing is on the screen and large enough to be asked about.
    */
-  look(opt: { key: object; n: number; read: (i: number, into: Spot) => void; frame: Frame; moving: boolean; held?: string; /** So much at the left is taken by the tools: the view of the place one is in, which stays, begins beside them. */ aside?: number; /** What no sign stands on. */ words?: () => [number, number, number, number][] }): void {
+  look(opt: { key: object; n: number; read: (i: number, into: Spot) => void; frame: Frame; moving: boolean; held?: string; /** So much at the left is taken by the tools: the view of the place one is in, which stays, begins beside them. */ aside?: number }): void {
     if (opt.key !== this.key) { this.known.clear(); this.was.clear(); this.key = opt.key; }
     // One is at another place: what was open is closed at once, as the view of any level one leaves. One that is gone into stays.
     if (opt.held !== this.here) {
@@ -280,7 +251,6 @@ export class PlaceViews {
     if (opt.moving) {
       this.since = 0;
       if (this.due) { clearTimeout(this.due); this.due = 0; }
-      if (!this.parked) { this.paint([]); this.parked = true; }
       return;
     }
     if (this.pressed) this.pressed = false, this.since = -REST;
@@ -291,11 +261,8 @@ export class PlaceViews {
     }
     if (performance.now() - this.since < REST) return;
     const open = new Set(this.mounted.keys());
-    this.parked = false;
     this.left = ASK;
     this.pending = false;
-    this.w = opt.frame.w;
-    this.h = opt.frame.h;
     const back = shortOf(opt.frame) * NEAR.back;
     this.used = 0;
     for (let i = 0; i < opt.n; i++) {
@@ -310,17 +277,17 @@ export class PlaceViews {
     if (whole) of.live = of.live.filter((l) => open.has(l.id));
     const near = new Set(of.live.map((l) => l.id));
     for (const id of open) if (id !== opt.held && !near.has(id)) of.live.push({ id, rect: keptRect(this.stood.get(id) ?? placeOf(opt.frame), opt.frame) });
+    // A view opened from a thing fills the page: the free part under the bar, the same part the place one is in uses.
+    const page = placeOf({ ...opt.frame, left: (opt.frame.left ?? 0) + (opt.aside ?? 0) });
+    for (const item of of.live) if (this.chosen.has(item.id)) item.rect = page;
     // Nor does a switch stand on a view that is open.
     const over = of.live.filter((l) => open.has(l.id));
     of.live = of.live.filter((l) => open.has(l.id) || !over.some((o) => under(l.rect, o.rect)));
     this.was = new Set(of.live.map((l) => l.id));
-    const waiting: Mark[] = [];
-    if (opt.moving) for (const item of of.live) if (!this.mounted.has(item.id)) waiting.push({ id: item.id, x: item.rect.x + 16, y: item.rect.y + 16 });
-    this.paint([...clearOf(of.signs, opt.words?.() ?? [], opt.frame.top), ...waiting]);
     this.lay(of.live, opt.moving, opt.held);
     const offer = opt.held && (this.knows(opt.held, true) || whole) ? (this.known.get(opt.held) ?? this.mounted.get(opt.held)?.offer) : undefined;
     // For the place one is in there is only a box when its view is open: what is chosen there is said by the switch at the top.
-    if (offer && (whole || this.chosen.has(offer.id))) this.box(offer, placeOf({ ...opt.frame, left: (opt.frame.left ?? 0) + (opt.aside ?? 0) }), this.chosen.has(offer.id) ? 'view' : 'map', !opt.moving, true);
+    if (offer && (whole || this.chosen.has(offer.id))) this.box(offer, page, this.chosen.has(offer.id) ? 'view' : 'map', !opt.moving, true);
     else if (opt.held) this.drop(opt.held);
     // The next handful waits. Not on the next picture: a chain of pictures was a turn that never got its frames.
     if (this.pending && !opt.moving) this.due ||= window.setTimeout(() => { this.due = 0; this.again(); }, REST);
@@ -411,6 +378,13 @@ export class PlaceViews {
       el.style.transform = `translate(${Math.round(rect.x)}px, ${Math.round(rect.y)}px)`;
       this.say(el, this.fill(offer, el.querySelector('.live')!));
     }
+    // The place one is in is closed from the switch at the top. A thing's own open view says Back.
+    const back = !held && shown === 'view';
+    map.textContent = back ? 'Back' : 'Map';
+    if (back) {
+      map.setAttribute('aria-label', 'Back');
+      el.setAttribute('aria-label', `Back from ${view.textContent}`);
+    } else map.removeAttribute('aria-label');
   }
   /** What the switch says is of the view that is in the box, and not of one that came since. */
   private say(el: HTMLElement, { name, source }: Offer): void {
@@ -445,33 +419,5 @@ export class PlaceViews {
     this.unmount(id);
     this.boxes.get(id)?.remove();
     this.boxes.delete(id);
-  }
-
-  private paint(signs: Mark[]): void {
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    const [w, h] = [Math.max(1, Math.round(this.w * dpr)), Math.max(1, Math.round(this.h * dpr))];
-    if (this.signs.width !== w || this.signs.height !== h) [this.signs.width, this.signs.height] = [w, h];
-    const ctx = this.ctx;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, this.w, this.h);
-    if (!signs.length) return;
-    ctx.fillStyle = this.colour();
-    for (const s of signs) {
-      ctx.beginPath();
-      ctx.moveTo(s.x, s.y - 5);
-      ctx.lineTo(s.x + 4.5, s.y);
-      ctx.lineTo(s.x, s.y + 5);
-      ctx.lineTo(s.x - 4.5, s.y);
-      ctx.fill();
-    }
-  }
-  private colour(): string {
-    if (this.ink) return this.ink;
-    const probe = document.createElement('i');
-    probe.style.color = 'var(--we-role-place-gold)';
-    this.root.append(probe);
-    this.ink = getComputedStyle(probe).color;
-    probe.remove();
-    return this.ink || 'rgb(196, 163, 90)';
   }
 }

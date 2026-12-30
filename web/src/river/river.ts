@@ -211,7 +211,11 @@ function component(list: Stretch[], dna: Dna, down = false): { natural: number; 
       const top = Math.max(...[ins, ...mids, outs].flat().map((v) => v.w / 2 - v.y));
       const bottom = Math.max(...[ins, ...mids, outs].flat().map((v) => v.w / 2 + v.y));
       const inside = c.every((k) => k === 1);
-      const fits = wordy(s) - 14 <= S;
+      const need = wordy(s) - 14;
+      const fits = need <= S;
+      // A wide page draws one module narrower than the window and stretches the picture. The names shrink with the sections, and stay.
+      const size = fits || down ? 15 : (15 * S) / Math.max(need, 1);
+      const named = Boolean(fits || down || size >= 9);
       const calm = s.way.how === 'steps';
       const rise = calm || !s.way.skips.length ? 0 : 20 + 18 * s.way.skips.length;
       const fall = calm || !s.way.backs.length ? 0 : 26 + 18 * s.way.backs.length;
@@ -220,10 +224,11 @@ function component(list: Stretch[], dna: Dna, down = false): { natural: number; 
       const hasIn = s.ins.some((i) => !i.link || changes(s)) || s.outs.some((o) => !o.link);
       const lift = calm || down || !most(s) ? 0 : most(s) * ROW + 6;
       // Over what is fed in too: it comes to the water from above.
-      const over = Math.max(s.ins.length > 1 ? top : 0, inside ? 38 : top) + rise + (inside || !fits ? 0 : 22);
+      const above = inside || !(fits || (!down && size >= 9)) ? 0 : fits ? 22 : Math.ceil(size) + 8;
+      const over = Math.max(s.ins.length > 1 ? top : 0, inside ? 38 : top) + rise + above;
       s.up = Math.max(top + (hasIn ? 20 : 0), over + lift) + TITLE + 14;
       s.down = Math.max(bottom, 38) + fall + (sides ? 62 : 0) + 14;
-      return [s, { n, ins, outs, mids, S, top, bottom, inside, fits, calm, rise, fall, lift, over }] as const;
+      return [s, { n, ins, outs, mids, S, top, bottom, inside, fits, size, named, calm, rise, fall, lift, over }] as const;
     }));
     // Each stands where its water comes from, as far as there is room.
     const comes = (s: Stretch) => { const l = s.ins.flatMap((g) => (g.link ? shape.get(g.link)!.outs.filter((v) => v.group.link === s).map((v) => g.link!.y + v.y) : [])); return l.length ? sum(l) / l.length : undefined; };
@@ -235,7 +240,7 @@ function component(list: Stretch[], dna: Dna, down = false): { natural: number; 
     for (const s of list) s.y -= top;
     d.h = Math.max(...list.map((s) => s.y + s.down));
     for (const s of list) {
-      const { n, ins, outs, mids, S, inside, fits, calm, top, rise, lift, over } = shape.get(s)!;
+      const { n, ins, outs, mids, S, inside, fits, size, named, calm, top, rise, lift, over } = shape.get(s)!;
       const col = cols[s.layer]!;
       const X = xs[s.layer]! + col.in;
       const E = X + n * S;
@@ -274,7 +279,7 @@ function component(list: Stretch[], dna: Dna, down = false): { natural: number; 
         }
         const needs = i ? Math.max(1, ...s.flow.steps.filter((t) => t.to === names(s)[i] && t.from === names(s)[i - 1]).map((t) => t.needs)) : 1;
         if (needs > 1) for (let k = 0; k < Math.min(needs, 5); k++) d.dots.push({ x: X + i * S, y: y + (k - (Math.min(needs, 5) - 1) / 2) * 15, r: 5, hue: 0, look: 'who' });
-        if (fits || down) d.words.push({ x: X + (i + 0.5) * S, y: inside ? y + 5 : y - top - rise - 12, text: names(s)[i]!, size: 15, at: 'middle', look: 'state', most: S, spot: 'state' });
+        if (named) d.words.push({ x: X + (i + 0.5) * S, y: inside ? y + 5 : y - top - rise - 12, text: names(s)[i]!, size: fits || down ? 15 : Math.round(size * 10) / 10, at: 'middle', look: 'state', most: S, spot: 'state' });
       });
       // Out
       const outX = E + 20;

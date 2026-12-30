@@ -7,6 +7,7 @@
  */
 import { authorOf } from '../kinds/botof';
 import { textOf, type Tree } from '../engine/tree';
+import { LONG_AWAY, beforeGap } from './lately';
 import type { LinkSeen } from './reader';
 
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
@@ -18,6 +19,8 @@ export class Bots {
   private deviceOf = new Map<string, string>();
   private itemBot = new Map<string, Map<string, { bot?: string }>>();
   private judgedOnce = false;
+  /** The whole space has been read once. Without that a short gap has nothing to add to. */
+  private whole = false;
 
   constructor(private need: {
     me(): string;
@@ -112,18 +115,32 @@ export class Bots {
     touched.push(this.need.people, this.need.around);
     this.need.told(touched);
   }
-  /** Links already in the space. The model of a record does not carry the verdict, so it is read from the links. */
-  askJudgements(): void {
+  /**
+   * Links already in the space. The model of a record does not carry the verdict, so it is read from the links. `away`: the node
+   * was not heard for so long. After a short gap what was made since is read. After a long one all of it, and what was
+   * learnt before is forgotten: a statement may be gone.
+   */
+  askJudgements(away?: number): void {
     const since = this.need.since();
     if (!since) return;
-    const pull = (): void => {
-      void since(this.need.uuid(), new Date(0).toISOString()).then((links) => {
+    const full = away === undefined || away > LONG_AWAY || !this.whole;
+    const start = full ? new Date(0).toISOString() : beforeGap(away);
+    const pull = (again?: boolean): void => {
+      void since(this.need.uuid(), start).then((links) => {
         let changed = false;
+        if (full && again) {
+          changed = this.botOf.size + this.itemBot.size > 0;
+          for (const map of [this.botOf, this.botAt, this.deviceOf, this.itemBot]) map.clear();
+        }
         for (const l of links) if (this.noteVerdict(l)) changed = true;
+        if (full) this.whole = true;
         if (changed) this.restamp();
-      }).catch(() => {});
+      }).catch(() => {
+        // Read in part, or not at all: the next gap reads all of it.
+        this.whole = false;
+      });
     };
-    pull();
+    pull(away !== undefined);
     if (!this.judgedOnce) {
       this.judgedOnce = true;
       setTimeout(pull, 4000);

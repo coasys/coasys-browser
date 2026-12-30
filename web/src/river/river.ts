@@ -224,7 +224,7 @@ function component(list: Stretch[], dna: Dna, down = false): { natural: number; 
       const hasIn = s.ins.some((i) => !i.link || changes(s)) || s.outs.some((o) => !o.link);
       const lift = calm || down || !most(s) ? 0 : most(s) * ROW + 6;
       // Over what is fed in too: it comes to the water from above.
-      const above = !inside && (fits ? 22 : !down && size >= 9 ? Math.ceil(size) + 8 : 0);
+      const above = inside || !(fits || (!down && size >= 9)) ? 0 : fits ? 22 : Math.ceil(size) + 8;
       const over = Math.max(s.ins.length > 1 ? top : 0, inside ? 38 : top) + rise + above;
       s.up = Math.max(top + (hasIn ? 20 : 0), over + lift) + TITLE + 14;
       s.down = Math.max(bottom, 38) + fall + (sides ? 62 : 0) + 14;

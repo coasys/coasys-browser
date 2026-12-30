@@ -10,6 +10,7 @@
 import { BEGIN } from './brand';
 import type { Inside } from './describe';
 import { display } from './display';
+import { Connection } from './ice';
 import type { Ask } from './hands';
 import { icon, iconName } from './icon';
 import { type About, type Levels, split } from './levels';
@@ -62,7 +63,7 @@ const AGAIN = 1500;
 
 // ─── what stands where ───────────────────────────────────────
 export type Place = 'me' | 'host' | 'app';
-interface Page { place: Place; key: string; label: string; icon: string; sum: string; /** The nouns of the host, and of the program around this page, that stand on it. */ holds: string[] }
+interface Page { place: Place; key: string; label: string; icon: string; sum: string; /** Words that find it, beside the label and the line under it. */ words?: string; /** The nouns of the host, and of the program around this page, that stand on it. */ holds: string[] }
 export const PAGES: Page[] = [
   { place: 'me', key: 'keys', label: 'Sign-in and recovery', icon: 'key', sum: 'Your key, your master key, your devices', holds: ['Agent', 'Identity', 'Request', 'Person', 'Device'] },
   { place: 'me', key: 'profile', label: 'Your profile, field by field', icon: 'identification-card', sum: 'Every name you have here, and this sign-in', holds: ['Profile', 'Session'] },
@@ -80,6 +81,7 @@ export const PAGES: Page[] = [
   { place: 'host', key: 'more', label: 'More', icon: 'dots-three', sum: 'What it says beside all this', holds: [] },
   { place: 'app', key: 'look', label: 'Themes and reading', icon: 'text-aa', sum: 'Contrast, size of the text, density, motion', holds: [] },
   { place: 'app', key: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', sum: 'What the keys do', holds: [] },
+  { place: 'app', key: 'servers', label: 'Calls: STUN and TURN servers', icon: 'phone', sum: 'ICE, on this device only', words: 'STUN TURN ICE', holds: [] },
   { place: 'app', key: 'kept', label: 'What is kept here', icon: 'hard-drive', sum: 'What this browser remembers of you', holds: [] },
 ];
 const TITLES: Record<Place, [string, string]> = {
@@ -164,11 +166,16 @@ export class Sheet {
     world.heard.add(this.look);
     this.timer = window.setInterval(() => (this.lines.size || this.views.size) && !document.hidden && this.look(), AGAIN);
   }
+  /** The one form for one's own servers. It lives as long as this sheet, and is opened once. */
+  private serversForm?: Connection;
+  private serversShown = false;
   dispose(): void {
     clearInterval(this.timer);
     this.world.heard.delete(this.look);
     Sheet.here.delete(this);
     document.removeEventListener('pointerup', this.up);
+    this.serversForm?.stop();
+    this.serversForm = undefined;
     this.leave();
     this.box.remove();
   }
@@ -298,6 +305,7 @@ export class Sheet {
     const b = el('button', 'way');
     b.type = 'button';
     b.dataset.go = b.dataset.row = page.key;
+    b.dataset.find = [page.label, page.sum, page.words].filter(Boolean).join(' ');
     const text = el('span', 'btext');
     text.append(el('span', 'sname', page.key === 'log' && !this.noun('Log') && !this.noun('Diary') ? 'Version' : page.label), el('span', 'ssub', page.sum));
     b.append(icon(page.icon, 'nic'), text, icon('caret-right', 'caret'));
@@ -401,9 +409,22 @@ export class Sheet {
       case 'machine': return this.programme();
       case 'look': return this.appearance();
       case 'shortcuts': return [this.card({ children: KEYS.map(([k, what], i) => this.srow(what, { divided: i > 0, end: [el('kbd', '', k)] })) })];
+      case 'servers': return [this.servers()];
       case 'kept': return this.remembered();
       default: return rest([]);
     }
+  }
+  /** The same form as before a call and in it. Opened once, so a later draw does not wipe what was typed. */
+  private servers(): HTMLElement {
+    if (!this.serversForm) {
+      const ice = this.serversForm = new Connection();
+      queueMicrotask(() => {
+        if (this.serversForm !== ice || this.serversShown) return;
+        this.serversShown = true;
+        ice.show();
+      });
+    }
+    return this.serversForm.el;
   }
   /** Each noun of a page: one or two stand open, of more the first, and the others open in place. */
   private folds(nouns: Noun[]): Node[] {

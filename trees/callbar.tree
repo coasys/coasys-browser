@@ -358,7 +358,17 @@ VIEW
               ON ( EVENT select )
                 DO ( CALL ( PROFILE call, NAME via ) )
               we:icon ( PROP ( NAME name, VALUE "broadcast" ), PROP ( NAME size, VALUE "sm" ) )
-              we:text ( PROP ( NAME fontSize, VALUE "200" ), TEXT ( EXPR "call.via ? 'Turn off relay' : 'Turn on relay'" ) )
+              we:Column
+                PROP ( NAME gap, VALUE "0" )
+                we:text ( PROP ( NAME fontSize, VALUE "200" ), TEXT ( EXPR "call.via ? 'Turn off relay' : 'Through the host'" ) )
+                IF
+                  TEST ( EXPR "call.viaGrey == 'Only when everybody is at the same host'" )
+                  THEN
+                    we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-via-why, VALUE true ), TEXT "Only when everybody is at the same host" )
+                IF
+                  TEST ( EXPR "call.viaGrey && call.viaGrey != 'Only when everybody is at the same host'" )
+                  THEN
+                    we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-via-why, VALUE true ), TEXT ( EXPR "call.viaGrey" ) )
             we:menu-item
               PROP ( NAME data-do, VALUE "devices" )
               PROP ( NAME dismiss, VALUE true )

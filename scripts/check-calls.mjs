@@ -31,6 +31,7 @@ ok('a space of the Coasys app offers a call', await offered(mira, 'Call'), await
 await mira.page.locator('.bar [data-call]').click();
 await mira.page.waitForSelector('.lobby[open]');
 ok('before it one sees oneself, and picks the devices', await mira.until(() => document.querySelector('.lobby video').videoWidth > 0 && document.querySelectorAll('.lobby select')[1]?.options.length === 3));
+ok('and the closed line names the servers', (await mira.page.locator('.lobby .ice summary').innerText()) === 'STUN and TURN servers');
 ok('and that one is heard', await mira.until(() => parseFloat(document.querySelector('.lobby .level i').style.scale) > 0.05));
 await mira.page.waitForTimeout(1200);
 await mira.shot('50-before-a-call');

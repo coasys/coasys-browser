@@ -633,6 +633,14 @@ export class MapView {
     const [ix, iy] = edge ? [at.x + edge[0] * S, at.y + edge[1] * S] : [0, 0];
     const deep = into >= 0 ? longer!.slice(0, it.path.length + 1) : undefined;
     const inner = deep && ke > 0 ? this.world.map(deep.at(-1)!) : undefined;
+    // The level just past this map, on the way in or on the way back. What is not itself a map never brings its edge
+    // forward, so this circle would grow to a wall; coming back, it is still that large. It leaves by how big it is,
+    // as the picture of a perspective does: there while it is small, and gone before it fills the window.
+    const past = [now, bound].find((p) => p && p.length === it.path.length + 1 && p.slice(0, it.path.length).join('/') === it.path.join('/'))?.at(-1);
+    const bare = Boolean(bound && past && !this.world.map(past));
+    const side = Math.min(this.w, this.h);
+    // The title, at rest, is about a third of the window. Past that it is the place one left.
+    const bySize = (px: number) => (bare ? Math.max(0, Math.min(1, (0.42 * side - px) / (0.06 * side))) : 1);
     // What is around it comes into the picture on the way out, when the map is clearly smaller than it was, and then alone. How small it is
     // by itself says nothing: beside a panel, or two, it rests at less than what is on the way out without one.
     const leaves = here && bound !== undefined && bound.slice(0, it.path.length).join('/') !== it.path.join('/') && at.k <= Math.min(0.8, this.plane.rest * 0.83);
@@ -662,6 +670,7 @@ export class MapView {
         al[i] = whole;
       });
     }
+    if (bare) for (let i = 0; i < n; i++) al[i]! *= bySize(sr[i]! * 2);
     if (here && ke === 0) this.inHands(m, S);
     const out = this.world.siftedOut(it.path.at(-1)!);
     // Not saved yet: paler, till the node has it.
@@ -676,13 +685,14 @@ export class MapView {
     const sums = this.sumsOf(m);
     const rest = here && ke === 0;
     const chosen = this.plane.chosen === undefined ? undefined : m.at.get(this.plane.chosen);
+    const veil = bySize(middle ? middle.r * 2 : 0);
     // SEAM(map-m1): the ground under the things. A thing's screen x is left as it is.
     this.tilt.lay(ctx, m, { w: this.w, h: this.h, ox: at.x, oy: at.y, scale: S, crossing: ke, ...(onward ? { next: onward } : {}), show: here && !this.plane.moving, sx, sy, ey, ...(middle ? { middle } : {}), colour: c.flow });
     this.boxed = Boolean(m.box) && fade < 0.001;
-    if (this.boxed) this.branches(m, whole * (1 - ke), c);
-    else if (fade > 0.03) this.lines(m, middle, whole * (1 - ke) * fade, c); // SEAM(map-m2)
+    if (this.boxed) this.branches(m, whole * (1 - ke) * veil, c);
+    else if (fade > 0.03) this.lines(m, middle, whole * (1 - ke) * fade * veil, c); // SEAM(map-m2)
     if (fade > 0.03 || this.boxed) this.ties(m, rest ? [this.hover, chosen ?? -1] : [], c);
-    if (middle) this.middle(m, middle, sums, whole * (1 - ke), c);
+    if (middle) this.middle(m, middle, sums, whole * (1 - ke) * veil, c);
     this.aims(m, c);
     // Points first, many of one colour at once; then the orbs over the lines that lead to them.
     const by = new Map<string, number[]>();

@@ -148,6 +148,16 @@ for (const [width, height] of [[1280, 720], [1440, 900]]) {
   await p.settle(700);
   const asked = await is();
   ok('phone: who makes the call big there gets it, and the talk is shut', !asked.sheet && asked.size !== 'small', asked);
+  await page.locator('.call [data-do=more]').click();
+  await page.locator('.call [data-do=devices]').click();
+  await p.settle(400);
+  const servers = await page.evaluate(() => {
+    const s = document.querySelector('.call .ice summary');
+    if (!s) return null;
+    const r = s.getBoundingClientRect();
+    return { text: s.textContent, inside: r.width > 40 && r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1 };
+  });
+  ok('phone: the closed line names the servers and fits', servers?.text === 'STUN and TURN servers' && servers.inside, servers);
   ok('phone: no errors', !p.errors.length, p.errors);
 }
 await browser.close();

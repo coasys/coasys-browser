@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { installDom } from '../../scripts/mini-dom.mjs';
-import { quietly, showQuiet, type Quiet } from '../src/ad4m/quiet';
+import { Due, quietly, showQuiet, type Quiet } from '../src/ad4m/quiet';
 
 installDom();
 
@@ -56,4 +56,20 @@ test('a window that did not open is not a notice', async () => {
   assert.equal(shown.box.textContent, '');
   assert.equal(notice(), false);
   shown.box.remove();
+});
+
+test('after a refusal a window that is found blocked again does not make the next press try', () => {
+  const due = new Due();
+  const [mine, next] = [{}, {}];
+  due.blocked(mine);
+  assert.equal(due.take(mine), true);
+  assert.equal(due.take(mine), false, 'one press');
+  due.refused(mine);
+  due.blocked(mine);
+  assert.equal(due.take(mine), false);
+  due.blocked(next);
+  assert.equal(due.take(next), true, 'another session is tried');
+  due.forget();
+  due.blocked(mine);
+  assert.equal(due.take(mine), true);
 });

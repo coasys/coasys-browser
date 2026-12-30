@@ -47,6 +47,32 @@ export async function quietly(session: { expiresAt: number; renew(): Promise<voi
   }
 }
 
+/**
+ * Whether the next press is to try the renewal: the timer found the window blocked. The library tries again every half
+ * minute, and finds it blocked again. After a refusal no press tries for that session any more: the sentence is there,
+ * with a button of its own, and a window at every other press would be all that came of it.
+ */
+export class Due {
+  private due?: object;
+  private over?: object;
+  blocked(session: object): void {
+    if (this.over !== session) this.due = session;
+  }
+  /** `true` once for each time the window was found blocked. */
+  take(session: object): boolean {
+    const yes = this.due === session;
+    if (yes) this.due = undefined;
+    return yes;
+  }
+  refused(session: object): void {
+    [this.due, this.over] = [undefined, session];
+  }
+  /** Renewed after all, or the session is gone. */
+  forget(): void {
+    this.due = this.over = undefined;
+  }
+}
+
 /** Puts that on `box`: nothing, or the one sentence and its action. */
 export function showQuiet(box: HTMLElement, result: Quiet, go: () => void): void {
   box.replaceChildren();

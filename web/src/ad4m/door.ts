@@ -34,7 +34,7 @@ import { doorway } from '../workspace/way';
 import type { Host } from '../machine/host';
 import { renewed } from './connectClient';
 import { Kept, LastHost, type Session } from './kept';
-import { REFUSED, quietly, showQuiet } from './quiet';
+import { Due, REFUSED, quietly, showQuiet } from './quiet';
 import { connect as lineTo, readAddress } from './reader';
 import { Ad4mSpaces, sourceOf } from './spaces';
 import { Staying } from './staying';
@@ -144,7 +144,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   /** There before the spaces are, while its node is waited for. */
   let session: Staying | undefined;
   /** The timer could not open the window. The next press renews, and nothing is said until that is refused. */
-  let due = false;
+  const due = new Due();
   const ears = new WeakMap<Staying, Proposing>();
   const clearQuiet = () => showQuiet($<HTMLElement>('.quiet'), { sentence: null, action: null }, () => {});
   const sayRefused = (go: () => void) => showQuiet($<HTMLElement>('.quiet'), { sentence: REFUSED, action: BEGIN }, () => { clearQuiet(); go(); });
@@ -244,7 +244,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const [old, by] = [spaces, session];
     spaces = session = undefined;
     making.close();
-    due = false;
+    due.forget();
     clearQuiet();
     await use(undefined);
     old?.close();
@@ -353,7 +353,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   /** What becomes of the session one is in. */
   const follow = (mine: Staying) => {
     mine.addEventListener('renewblocked', () => {
-      if (session === mine) due = true;
+      if (session === mine) due.blocked(mine);
     });
     mine.addEventListener('authstatechange', (e) => {
       if ((e as CustomEvent).detail !== 'unauthenticated' || session !== mine) return;
@@ -433,6 +433,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   renewed.add((token) => {
     spaces?.renew(token);
     node?.renew(token);
+    due.forget();
     clearQuiet();
     const held = session?.held();
     if (held) kept.save(held);
@@ -499,10 +500,10 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const mine = session;
     const ear = mine && ears.get(mine);
     const held = mine?.held();
-    if (!due || !mine || !ear || !held) return;
+    if (!mine || !ear || !held) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest?.('button[name=leave], button[name=continue], dialog.logout')) return;
-    due = false;
+    if (!due.take(mine)) return;
     void quietly({
       expiresAt: held.expiresAt,
       renew: () => {
@@ -519,6 +520,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       },
     }).then((result) => {
       if (session !== mine) return;
+      if (result.sentence) due.refused(mine);
       // begin() does nothing while a session is held. signIn opens the identity window inside this press.
       showQuiet($<HTMLElement>('.quiet'), result, () => { clearQuiet(); doorway.signIn(); });
     });

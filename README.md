@@ -117,9 +117,10 @@ and the lines are records again (`web/src/transcript.ts`). → [docs/calls.md](d
     PORT=4200 scripts/serve.sh                         # the build for the checks, on a port of yours
     PORT=4200 node scripts/check.mjs                   # one check; there are many
     PORT=4200 scripts/serve.sh stop
-    desktop/pack.sh                                    # the desktop program, as an AppImage
+    desktop/pack.sh                                    # the desktop program, as an AppImage (development, with the downloaded executor)
+    scripts/test-release.sh                            # the refusals of scripts/release.sh
 
-CI runs the first ones and two checks (`.github/workflows/checks.yml`). The page on the web is built by `scripts/netlify-build.sh`. Checks with a real executor start a throwaway one; they never use yours. → [docs/checks.md](docs/checks.md)
+CI runs the first ones and two checks (`.github/workflows/checks.yml`). The page on the web is built by `scripts/netlify-build.sh` (development, app.coasys.app); every release is built by `scripts/release.sh`, for one of three universes: [docs/releases.md](docs/releases.md). Checks with a real executor start a throwaway one; they never use yours. → [docs/checks.md](docs/checks.md)
 
 ## Read more
 
@@ -130,6 +131,7 @@ CI runs the first ones and two checks (`.github/workflows/checks.yml`). The page
 | [docs/calls.md](docs/calls.md) | chat, calls, transcript, who is where, people |
 | [docs/kinds-and-views.md](docs/kinds-and-views.md) | what a place is made of, views in a space, what a view may do, the agent |
 | [docs/node.md](docs/node.md) | sign-in, the page of the node, hosting, the desktop program |
+| [docs/releases.md](docs/releases.md) | the universes, and how coasys/ad4m builds and publishes this app |
 | [docs/checks.md](docs/checks.md) | every check and measurement, and what it needs |
 | `crates/ui-tree/src/vocab.rs` | every word a tree can have |
 

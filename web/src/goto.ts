@@ -5,13 +5,14 @@
  */
 import './goto.css';
 import { el } from './panel';
+import { PAGE } from './universe';
 
 /** `to`: the address of the place. `thing`: of the thing in it. `dna`: instead of one, the other side of the place, at this word of it. With neither it leads to the place. */
 export interface Link { to: string; thing?: string; dna?: string }
 
 export const linkFor = (page: string, { to, thing, dna }: Link): string => `${page}#${new URLSearchParams(dna !== undefined ? { to, dna } : thing ? { to, thing } : { to })}`;
 
-const APP = 'https://app.coasys.app/';
+const APP = `${PAGE}/`;
 /** The page a link for somebody else begins with: this one, where others can open it. The program's page and one of this computer they can not. */
 export function pageFor(at: Pick<Location, 'protocol' | 'hostname' | 'origin' | 'pathname'> | undefined = globalThis.location): string {
   const own = at && /^https?:$/.test(at.protocol) && !/^(localhost|.*\.localhost|127\.[\d.]+|0\.0\.0\.0|\[::1?\])$/.test(at.hostname) && !(import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV;

@@ -42,9 +42,9 @@ jobs:
       - name: wasm-bindgen
         run: |
           set -euo pipefail
-          # The same version and checksum scripts/netlify-build.sh reviews.
-          WBG_VERSION=$(sed -n 's/^WBG_VERSION=//p' scripts/netlify-build.sh)
-          WBG_SHA256=$(sed -n 's/^WBG_SHA256=//p' scripts/netlify-build.sh)
+          # The same version and checksum scripts/prepare.sh reviews.
+          WBG_VERSION=$(sed -n 's/^WBG_VERSION=//p' scripts/prepare.sh)
+          WBG_SHA256=$(sed -n 's/^WBG_SHA256=//p' scripts/prepare.sh)
           [ -n "$WBG_VERSION" ] && [ -n "$WBG_SHA256" ]
           curl -fsSL "https://github.com/rustwasm/wasm-bindgen/releases/download/$WBG_VERSION/wasm-bindgen-$WBG_VERSION-x86_64-unknown-linux-musl.tar.gz" -o /tmp/wasm-bindgen.tar.gz
           echo "$WBG_SHA256  /tmp/wasm-bindgen.tar.gz" | sha256sum -c
@@ -65,10 +65,14 @@ jobs:
       - name: Coasys Connect and We
         run: |
           set -euo pipefail
-          # Public clones. scripts/setup.sh takes local checkouts; this is the path scripts/netlify-build.sh uses.
+          # Public clones. scripts/setup.sh takes local checkouts; this is the path scripts/prepare.sh uses.
           CONNECT=$(sed -n 's/^CONNECT=\([0-9a-f]*\)$/\1/p' scripts/setup.sh)
           WE_AT=$(sed -n 's/^AT=\([0-9a-f]*\)$/\1/p' scripts/setup.sh)
-          [ -n "$CONNECT" ] && [ -n "$WE_AT" ]
+          WE_PACKAGES=$(sed -n "s/^WE_PACKAGES='\([a-z -]*\)'\$/\1/p" scripts/setup.sh)
+          WE_CHECK_PACKAGES=$(sed -n "s/^WE_CHECK_PACKAGES='\([a-z -]*\)'\$/\1/p" scripts/setup.sh)
+          [ -n "$CONNECT" ] && [ -n "$WE_AT" ] && [ -n "$WE_PACKAGES" ] && [ -n "$WE_CHECK_PACKAGES" ]
+          FILTERS=()
+          for p in $WE_PACKAGES $WE_CHECK_PACKAGES; do FILTERS+=(--filter "@we/$p..."); done
           T=$(mktemp -d)
           git -C "$T" init -q
           git -C "$T" fetch -q --depth 1 https://github.com/coasys/ad4m "$CONNECT"
@@ -81,9 +85,7 @@ jobs:
             git -C .we fetch -q --depth 1 https://github.com/coasys/we "$WE_AT"
             git -C .we checkout -q --detach FETCH_HEAD
             (cd .we && HUSKY=0 pnpm install --frozen-lockfile &&
-              pnpm --filter '@we/graph-solid...' --filter '@we/themes...' --filter '@we/components...' --filter '@we/schema-shared...' \
-                --filter '@we/block-solid...' --filter '@we/module-shared...' --filter '@we/template-kit...' --filter '@we/module-feed...' \
-                --filter '@we/template-cartridges...' --workspace-concurrency=4 run build)
+              pnpm "${FILTERS[@]}" --workspace-concurrency=4 run build)
           fi
 
       - name: Engine
@@ -97,6 +99,12 @@ jobs:
 
       - name: Units
         run: node scripts/units.mjs
+
+      - name: Universe table, folders and desktop units
+        run: cd desktop && node --test test/*.test.js
+
+      - name: The refusals of release.sh
+        run: bash scripts/test-release.sh
 
       - name: Build
         run: cd web && pnpm build

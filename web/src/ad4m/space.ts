@@ -2262,8 +2262,10 @@ export class Ad4mSpace implements PageSource {
   private loadShapes(): void {
     if (this.problems.has('shapes') || (this.busy.has('shapes') && this.shapesAsked === this.shapesNow)) return;
     this.shapesAsked = this.shapesNow;
+    // Every link of the space: once when its links begin to be heard. Later ones come by themselves, and a gap asks again.
+    const unheard = !this.unwatch;
     this.unwatch ??= this.reader.watch(this.handle.uuid, this.link);
-    this.askJudgements();
+    if (unheard) this.askJudgements();
     Ad4mSpace.all.add(this);
     this.ask('shapes', async () => {
       const read = this.shapesNow;

@@ -47,3 +47,18 @@ test('fields of a space named like a verdict do not make anybody a bot', async (
   assert.equal(textOf(x.space.open('forged')!, 'title'), 'Forged', 'the thing has been read');
   assert.equal(textOf(x.space.open('forged')!, 'BOT_OF'), undefined);
 });
+
+test('every link of a space is read for verdicts once, and not again for a new kind', async () => {
+  const x = new Executor();
+  let reads = 0;
+  Object.defineProperty(x, 'judged', { get: () => (reads++, []) });
+  x.space.open('');
+  await wait(80);
+  const first = reads;
+  assert.ok(first >= 1, 'read when the space was opened');
+  x.shape();
+  await wait(80);
+  x.space.open('');
+  await wait(400);
+  assert.equal(reads, first);
+});

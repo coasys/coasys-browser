@@ -19,6 +19,7 @@ import type { Grip } from '../map/tilt';
 import { type Field, fieldOf, WORDS_FROM } from '../map/arrange';
 import { icon } from '../appearance/icon';
 import { tintOf } from '../appearance/look';
+import { Drag } from './drag';
 import { Known, type Link } from './known';
 import { Lines } from './lines';
 import { Stages } from './stages';
@@ -236,6 +237,7 @@ export class Plane {
   private raf = 0;
   private anim?: { t0: number; from: { x: number; y: number; k: number }; to: { x: number; y: number; k: number }; ms: number; done: () => void; /** To another level, and not only to make room on this one. */ way?: string[] };
   private zoom: Wheel;
+  private hand: Drag;
   private mountQueue: string[] = [];
   private mountTimer = 0;
   private motion?: { from: string; to: string; frames: number[]; last: number };
@@ -318,6 +320,17 @@ export class Plane {
       endMotion: () => { this.endMotion(); },
       plan: () => { this.plan(); },
       reduced: () => calm.matches,
+    });
+    this.hand = new Drag(this.world, {
+      path: () => this.path,
+      current: () => this.current,
+      frames: () => this.frames.values(),
+      k: () => this.cam.k,
+      d: () => this.d,
+      markPanned: () => (this.panned = true),
+      strings: () => { this.strings(); },
+      drawn: () => this.listeners.drawn,
+      ease: (change) => { this.ease(change); },
     });
     this.resize = new ResizeObserver(() => this.measure());
     this.resize.observe(host);
@@ -1695,42 +1708,10 @@ export class Plane {
   private panned = false;
   /** Take a thing and put it elsewhere: what is in it comes along. */
   private drag(e: PointerEvent, f: Frame): void {
-    const start = { x: e.clientX, y: e.clientY };
-    const level = this.path.length;
-    const own = new Set([f.id, ...(this.world.hangs?.(this.current, f.id) ?? [])]);
-    const here = this.path.join('/');
-    const all = [...this.frames.values()].filter((g) => g.path.length > level && own.has(g.path[level]) && g.path.slice(0, level).join('/') === here).map((g) => ({ g, x: g.x, y: g.y }));
-    let moved = false;
-    const move = (m: PointerEvent) => {
-      const [dx, dy] = [m.clientX - start.x, m.clientY - start.y];
-      if (!moved && Math.hypot(dx, dy) < 5) return;
-      if (!moved) f.el.classList.add('held');
-      moved = this.panned = true;
-      for (const { g, x, y } of all) {
-        [g.x, g.y] = [x + dx / this.cam.k, y + dy / this.cam.k];
-        g.el.style.transform = `translate(${g.x}px, ${g.y}px) scale(${g.s / g.size})`;
-      }
-      this.shift = { own, x: dx / this.cam.k / this.d, y: dy / this.cam.k / this.d };
-      this.strings();
-      for (const fn of this.listeners.drawn) fn();
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-      this.shift = undefined;
-      if (!moved) return;
-      f.el.classList.remove('held');
-      const at: [number, number] = [f.x / this.d, f.y / this.d];
-      for (const { g } of all) g.x = NaN;
-      this.ease(() => this.world.move?.(this.current, f.id, at));
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+    this.hand.drag(e, f);
   }
   /** What is in the hand now, and how far: its lines go with it. */
-  private shift?: { own: Set<string>; x: number; y: number };
+  private get shift() { return this.hand.held(); }
   /** Whoever draws a map says whether a press is for a thing on it: then the hand has that, and not the map. */
   grab?: (e: PointerEvent) => boolean;
   /** Something was taken with the hand: the press that ends it is none on a thing. */

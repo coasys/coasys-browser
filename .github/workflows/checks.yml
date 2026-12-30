@@ -116,6 +116,10 @@ jobs:
           node scripts/copy-check.mjs --self
           node scripts/copy-check.mjs
 
+      # The other parts of check-names.mjs are red, and are not run here.
+      - name: Who imports WE
+        run: node scripts/check-names.mjs --we
+
       - name: Build
         run: cd web && pnpm build
 

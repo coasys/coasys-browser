@@ -6,7 +6,7 @@
  * whenever they come. It lies below the bar and above the line at the bottom, which stay as they are. It comes when the person pressed
  * something in that view, and not by itself. Esc closes the last one, whatever the view does with that.
  */
-import { createEffect, createSignal, createUniqueId, type JSX, onCleanup, onMount, Show } from 'solid-js';
+import { createSignal, createUniqueId, type JSX, onCleanup, onMount, Show } from 'solid-js';
 import { Portal } from 'solid-js/web';
 
 import { clip, plainly } from '../kinds/names';
@@ -35,7 +35,7 @@ export class Presses {
   }
 }
 /** What a sheet has to know of the view it is from. */
-export interface From { view: string; presses: Presses; /** The view is the one that is looked at. */ live: () => boolean }
+export interface From { view: string; presses: Presses; /** What it is drawn in. */ box?: HTMLElement }
 
 const open: (() => void)[] = [];
 // Before anything else of the page hears it: a sheet of a view can always be closed.
@@ -46,6 +46,17 @@ if (typeof addEventListener !== 'undefined') addEventListener('keydown', (e) => 
   e.stopImmediatePropagation();
   open.at(-1)!();
 }, true);
+
+/** Tells when nobody looks at a view any more: the browser put it aside, or it is out of the window. */
+function left(box: HTMLElement | undefined, gone: () => void): () => void {
+  if (!box) return () => {};
+  const aside = () => { if (box.closest('[inert]')) gone(); };
+  const marks = new MutationObserver(aside);
+  marks.observe(document.body, { subtree: true, attributeFilter: ['inert'] });
+  const seen = new IntersectionObserver((all) => { if (!all.at(-1)!.isIntersecting) gone(); });
+  seen.observe(box);
+  return () => (marks.disconnect(), seen.disconnect());
+}
 
 let room: HTMLElement | undefined;
 const roomFor = (): HTMLElement => {
@@ -64,6 +75,7 @@ export function Over(props: OverProps): JSX.Element {
   onMount(() => {
     open.push(close);
     const stop = props.from.presses.on(body);
+    const stay = left(props.from.box, close);
     const put = () => {
       const at = props.at?.()?.getBoundingClientRect();
       if (!at) return;
@@ -79,6 +91,7 @@ export function Over(props: OverProps): JSX.Element {
     el.focus({ preventScroll: true });
     onCleanup(() => {
       stop();
+      stay();
       grows.disconnect();
       removeEventListener('resize', put);
       open.splice(open.indexOf(close), 1);
@@ -101,7 +114,6 @@ export function Over(props: OverProps): JSX.Element {
 /** One that is there as soon as the view has it: it comes by a press in the view, and else waits for one behind a line. */
 export function Opens(props: OverProps & { what: string }): JSX.Element {
   const [is, setIs] = createSignal(props.from.presses.take());
-  createEffect(() => { if (!props.from.live()) setIs(false); });
   return (
     <Show when={is()} fallback={<Small words={`This view wants to ${props.what}.`} press="Open" name="open" onPress={() => setIs(true)} />}>
       <Over {...props} onClose={() => (setIs(false), props.onClose())} />

@@ -10,10 +10,12 @@ import { type Form, Opens, Over } from '../../engine/over';
 import { plain } from '../plain';
 import type { SolidPart } from '../registry';
 import { AudioVisualiser, ImageCrop } from './we';
-import { soundFrom } from './we.asks';
+import { fromWeb } from './we.asks';
 
 type Props = Record<string, any>;
 type Component = SolidPart['component'];
+/** The address of a picture, when a view may have one from there. */
+const picture = (address: unknown): string | undefined => fromWeb(address, location.href)?.url;
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 /** A view says what is to happen when it closes: as a value, or as an event. */
 const told = (props: Props) => () => { props.close?.(); props.onClose?.(); };
@@ -29,7 +31,6 @@ const Popover: Component = (props: Props) => {
   const from = useFrom();
   const [open, setOpen] = createSignal(false);
   let trigger!: HTMLDivElement;
-  createEffect(() => { if (!from.live()) setOpen(false); });
   createEffect(() => {
     if (!open()) return;
     const outside = (e: Event) => { const path = e.composedPath(); if (!path.includes(trigger) && !path.some((n) => n instanceof Element && n.classList.contains('theirs'))) setOpen(false); };
@@ -45,7 +46,7 @@ const Popover: Component = (props: Props) => {
 };
 
 const Pictures: Component = (props: Props) => {
-  const all = (): string[] => (Array.isArray(props.srcs) ? props.srcs.filter((s: unknown) => typeof s === 'string') : []);
+  const all = (): string[] => (Array.isArray(props.srcs) ? props.srcs.map(picture).filter(Boolean) as string[] : []);
   const [at, setAt] = createSignal(Math.max(0, Math.floor(Number(props.initialIndex) || 0)));
   const now = () => (all().length ? at() % all().length : 0);
   const go = (by: number) => setAt((now() + by + all().length) % Math.max(1, all().length));
@@ -73,7 +74,6 @@ const Picture: Component = (props: Props) => {
   let crop: { getCroppedFile(): Promise<File> } | undefined;
   const drop = () => { const f = file(); if (f) URL.revokeObjectURL(f.url); crop = undefined; setBroke(''); setFile(undefined); };
   onCleanup(drop);
-  createEffect(() => { if (!from.live()) drop(); });
   const chosen = () => {
     const f = field.files?.[0];
     field.value = '';
@@ -86,7 +86,7 @@ const Picture: Component = (props: Props) => {
   return (
     <>
       <div class="theirs-picture" style={{ width: length(props.width) ?? '100%', ...(length(props.height) || !props.aspect ? { height: length(props.height) ?? '200px' } : { 'aspect-ratio': String(ratio()) }) }}>
-        <Show when={text(props.src)} fallback={<span>{text(props.placeholderLabel) ?? 'No picture yet'}</span>}><img src={props.src} alt={text(props.alt) ?? ''} style={{ 'object-fit': props.fit === 'contain' ? 'contain' : 'cover' }} /></Show>
+        <Show when={picture(props.src)} fallback={<span>{text(props.placeholderLabel) ?? 'No picture yet'}</span>}><img src={picture(props.src)} alt={text(props.alt) ?? ''} style={{ 'object-fit': props.fit === 'contain' ? 'contain' : 'cover' }} /></Show>
         <div class="theirs-row">
           <button type="button" onClick={() => field.click()}>{props.src ? text(props.editLabel) ?? 'Choose another picture' : text(props.uploadLabel) ?? 'Choose a picture'}</button>
           <Show when={props.src && props.onImageRemove}><button type="button" onClick={() => props.onImageRemove()}>Remove</button></Show>
@@ -111,7 +111,7 @@ const Picture: Component = (props: Props) => {
  * web, and goes no other way it is sent. WE's part gets what came.
  */
 const Sound: Component = (props: Props) => {
-  const from = createMemo(() => soundFrom(props.src, location.href));
+  const from = createMemo(() => fromWeb(props.src, location.href));
   const [got, setGot] = createSignal<string>();
   const [broke, setBroke] = createSignal(false);
   createEffect(() => {

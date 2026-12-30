@@ -256,8 +256,8 @@ export const useFrom = (): From => useContext(Context)!.from;
  * `broke` is told when a component could not be drawn, now or later. Then nothing of the view stays. `own`: the view came with the
  * browser. Any other one gets no part that is only for these.
  */
-export function View(props: { drawn: Drawn; fire: Fire; source: string; view: string; own: () => boolean; tells?: Ctx['tells']; broke?: (why: string) => void; /** The element that holds the view and nothing else, for what is pressed in it. */ box?: HTMLElement; live?: Accessor<boolean>; answers: Answers }): JSX.Element {
-  const from: From = { view: props.view, presses: new Presses(), live: () => props.live?.() ?? true };
+export function View(props: { drawn: Drawn; fire: Fire; source: string; view: string; own: () => boolean; tells?: Ctx['tells']; broke?: (why: string) => void; /** The element that holds the view and nothing else, for what is pressed in it. */ box?: HTMLElement; answers: Answers }): JSX.Element {
+  const from: From = { view: props.view, presses: new Presses(), box: props.box };
   onCleanup(props.answers.use());
   if (props.box) onCleanup(from.presses.on(props.box));
   return (

@@ -545,8 +545,8 @@ dialog { color: var(--we-role-text); }
 .trust .end { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
 .trust .end button { min-height: 38px; padding: 0 17px; border-radius: 19px; font-size: 14px; }
 /* What a view from a space may put over the page, after a yes (`over.tsx`): a sheet of the browser's between the bar and the line at the bottom. Below both, and below every sentence of the browser. */
-.theirs-room { position: fixed; z-index: 22; top: var(--row2); bottom: calc(var(--line-room, 0px) + 14px); left: calc(var(--west, 0px) + 96px); right: calc(var(--east, 0px) + 16px); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; pointer-events: none; }
-.theirs { grid-area: 1 / 1; pointer-events: auto; box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; max-width: 100%; max-height: 100%; width: 560px; border: 2px solid var(--we-role-text); border-radius: 20px; background: var(--surface); color: var(--we-role-text); box-shadow: 0 20px 60px rgb(0 0 0 / 0.5); overflow: hidden; font-size: 14px; }
+.theirs-room { position: fixed; z-index: 22; top: var(--row2); bottom: calc(var(--line-room, 0px) + 14px); left: calc(var(--west, 0px) + 96px); right: calc(var(--east, 0px) + 16px); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; pointer-events: none; visibility: hidden; }
+.theirs { grid-area: 1 / 1; pointer-events: auto; visibility: visible; box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; max-width: 100%; max-height: 100%; width: 560px; border: 2px solid var(--we-role-text); border-radius: 20px; background: var(--surface); color: var(--we-role-text); box-shadow: 0 20px 60px rgb(0 0 0 / 0.5); overflow: hidden; font-size: 14px; }
 .theirs:focus { outline: none; }
 .theirs:focus-visible { outline: 2px solid var(--we-role-focus); outline-offset: 2px; }
 .theirs[data-size='sm'] { width: 420px; }

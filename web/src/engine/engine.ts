@@ -1,5 +1,4 @@
 /** The engine on the page: loads the wasm, holds the trees, and runs one session per mounted view. */
-import { createSignal } from 'solid-js';
 import { createComponent, render } from 'solid-js/web';
 
 import { Answers } from './asked';
@@ -124,8 +123,6 @@ export class Session {
   readonly stats: EngineStats = { flushes: 0, ms: 0, worst: 0, applyMs: 0, nodes: 0, evals: 0 };
   private id: number;
   private live = false;
-  /** The same, for what is drawn over the page and goes when nobody looks at the view. */
-  readonly looked = createSignal(false);
   private first = true;
   private queued = false;
   /** The questions that were not answered whole: shape, how many came, of how many. */
@@ -193,7 +190,6 @@ export class Session {
   /** A paused session keeps its place and takes no time. */
   setLive(live: boolean): void {
     this.live = live;
-    this.looked[1](live);
     if (live) this.flush();
   }
 
@@ -412,7 +408,7 @@ export function mountView(el: HTMLElement, view: string, source: string, host: s
   };
   // Drawn once even for a preview: a preview is a session that has stopped looking.
   session.flush();
-  const dispose = render(() => createComponent(View, { drawn: session.drawn, fire: session.fire, source, view, own: () => trust.own(view), tells: (h) => session.would(h), broke, box: el, live: session.looked[0], answers: answersOf(view, source) }), el);
+  const dispose = render(() => createComponent(View, { drawn: session.drawn, fire: session.fire, source, view, own: () => trust.own(view), tells: (h) => session.would(h), broke, box: el, answers: answersOf(view, source) }), el);
   // Nothing at all came of it: nobody can tell that from a place with nothing in it.
   if (session.drawn.cells.size <= 1) broke('it draws nothing');
   return {

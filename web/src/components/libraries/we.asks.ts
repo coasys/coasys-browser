@@ -18,8 +18,8 @@ const read = (address: unknown, base?: string): URL | undefined => { try { retur
 
 /** This machine, whatever it is called. The policy of the page lets the page ask it, for the node: a view may not. */
 const HERE = /^(localhost|.*\.localhost|127\.[\d.]+|0\.0\.0\.0|\[::1?\]|\[::ffff:7f[\da-f:]+\])\.?$/i;
-/** Whether a sound may be fetched for a view: from the web with TLS, or one that is in the page already. */
-export function soundFrom(address: unknown, page: string): { url: string; host?: string } | undefined {
+/** Where a sound or a picture for a view may come from: the web with TLS, or it is in the page already. */
+export function fromWeb(address: unknown, page: string): { url: string; host?: string } | undefined {
   const url = read(address, page);
   if (!url || !address) return undefined;
   if (url.origin === new URL(page).origin || url.protocol === 'data:') return { url: url.href };
@@ -43,7 +43,7 @@ export const ASKS: Record<string, Said> = {
   AudioVisualiser: {
     sentence: 'This view wants to draw a sound from another server as bars. That server then sees that somebody opened it here.', short: 'draw a sound from another server',
     asks: ({ src }) => {
-      const from = soundFrom(src, typeof location === 'undefined' ? 'http://localhost/' : location.href);
+      const from = fromWeb(src, typeof location === 'undefined' ? 'http://localhost/' : location.href);
       if (!from) return { never: src ? 'A sound has to come from the web, by an address with https.' : 'There is no sound here yet.' };
       // It is in the page already: nobody learns anything, so there is nothing to ask.
       return from.host ? wish(`AudioVisualiser ${from.host}`, `This view wants to draw a sound from ${from.host} as bars. That server then sees that somebody opened it here.`, `draw sounds from ${from.host}`) : undefined;

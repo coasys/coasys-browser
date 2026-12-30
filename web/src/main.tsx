@@ -70,7 +70,7 @@ import { Unread } from './panels/unread';
 import { SinceLine } from './panels/sinceline';
 import { Plane, type World } from './workspace/plane';
 import { coverWindow, lists, MACHINES, mountDna, sheets } from './workspace/mount';
-import { type Aim, asideOf } from './dna/aside';
+import { asideOf } from './dna/aside';
 import { Flip } from './dna/flip';
 import { AI_BY_CONNECT, ASK_AI, NO_AI } from './node/byConnect';
 import { provide } from './engine/renderer';
@@ -127,6 +127,7 @@ import { Tools } from './panels/tools';
 import './panels/tools.css';
 import { DELETED } from './panels/undo';
 import { type Mode, ONE, Shown } from './workspace/world';
+import { Visited, type Was } from './visited';
 
 const q = new URLSearchParams(location.search);
 const num = (name: string, fallback: number) => (q.has(name) ? Number(q.get(name)) : fallback);
@@ -378,7 +379,7 @@ const flip: Flip = new Flip({
   front: [ground.el, stage], mount: mountDna,
   still: (on) => map.still(on),
   before: () => keepHere(),
-  changed: (stepped) => { if (stepped && !moving) step(); tell(); ask.look(); },
+  changed: (stepped) => { if (stepped && !visited.busy()) step(); tell(); ask.look(); },
   // Nothing beside the map is another for it: only what waited meanwhile is drawn, and people stand on the map or in the window of the call.
   over: () => { catchUp(); callers?.look(); },
   // What was said lies over the back too, and is put away first.
@@ -586,7 +587,7 @@ const mode = (m: Mode) => {
     const to = standing();
     void turn(from, to, (id) => world.label(id), Math.max(from.size, to.size));
   } else plane.refresh();
-  if (!moving) step();
+  if (!visited.busy()) step();
   beside();
   tell();
 };
@@ -603,7 +604,7 @@ const lookAt = (tree: boolean, view?: string): void => {
   // Also the one that was open last: it is there at once then, and does not wait for the camera.
   map.view(view);
   map.soon();
-  if (!other && !moving && was !== [world.asTree(plane.current), map.viewing].join()) step();
+  if (!other && !visited.busy() && was !== [world.asTree(plane.current), map.viewing].join()) step();
   tell();
 };
 /** How the level one is at can be looked at, in the order they stand: map, tree, its record, the list, and what other views there are. */
@@ -661,7 +662,7 @@ const showThing = async (id: string): Promise<void> => {
   }
   if (!plane.where(id)) return say('It is not among those that have room here.');
   keepHere();
-  if (map.on && !moving) step();
+  if (map.on && !visited.busy()) step();
   hands.choosing(id);
   if (map.on) map.show(id); else plane.reveal(id, over());
 };
@@ -1438,21 +1439,11 @@ function copying(id: string): (() => void) | undefined {
   return () => copied(url);
 }
 function copied(url: string): void { void navigator.clipboard.writeText(url).then(() => say('The link is copied. Whoever has it can join this place.'), () => say(url)); }
-/** Where somebody was: the place, as a map or a list, from where they looked at it, and what was chosen; or its other side, at a word. */
-interface Was { path: string[]; back?: Aim; mode: Mode; /** The view that was open over the map. */ view?: string; eye?: { x: number; y: number; k: number }; chosen?: string }
 const now = (): Was => { const had = plane.eye(); const eye = had && had.k >= 0.95 ? had : undefined; return { path: plane.currentPath, mode: world.modeOf(plane.current), ...(world.modeOf(plane.current) === 'data' && map.viewing ? { view: map.viewing } : {}), ...(eye ? { eye } : {}), ...(hands.chosen ? { chosen: hands.chosen } : {}), ...(flip.at ? { back: { word: flip.at.word, ...(flip.at.of ? { of: flip.at.of } : {}) } } : {}) }; };
-const sideOf = (w: Was): string => (w.back ? `${w.back.word} ${w.back.of ?? ''}` : '');
-/** Every place somebody was, as a browser's back and forward. Out is another thing: that is one level up, wherever one came from. */
-let went: Was[] = [now()];
-let at = 0;
-let moving = false;
 /** What is so where one is now is kept with it, before one leaves. */
-const keepHere = (): void => { const here = now(); if (!moving && went[at].path.join('/') === here.path.join('/') && sideOf(went[at]) === sideOf(here)) went[at] = here; };
+const keepHere = (): void => visited.keep();
 /** One is somewhere else from here on. */
-const step = (): void => {
-  went = [...went.slice(0, at + 1), now()].slice(-200);
-  at = went.length - 1;
-};
+const step = (): void => visited.step();
 /** The camera is at rest: what is pressed while it moves waits for that. */
 const rest = async (): Promise<void> => { while (plane.moving) await new Promise((r) => requestAnimationFrame(r)); };
 const visit = async (to: Was, still = () => true): Promise<void> => {
@@ -1473,23 +1464,9 @@ const visit = async (to: Was, still = () => true): Promise<void> => {
   await rest();
   if (to.back) await flip.open(split(plane.current).source, to.back, true);
 };
-/** Where the last press wants to be: pressed three times one goes three steps, and not through each of them. */
-let goal: number | undefined;
-const walk = async (by: number): Promise<void> => {
-  const to = Math.max(0, Math.min(went.length - 1, (goal ?? at) + by));
-  if (goal !== undefined) return void (goal = to);
-  if (to === at) return;
-  goal = to;
-  keepHere();
-  moving = true;
-  try {
-    while (goal !== at) (at = goal), await visit(went[at]);
-  } finally {
-    goal = undefined;
-    moving = false;
-  }
-  tell();
-};
+/** Every place somebody was. Out is another thing: that is one level up, wherever one came from. */
+const visited = new Visited({ now, visit: (to, still) => visit(to, still), told: () => tell() });
+const walk = (by: number): Promise<void> => visited.walk(by);
 /** What “Invite” in the bar gives away: the link of the place one is in, where it has one. */
 const inviting = () => (shown === world && world.at(plane.current) ? world.invite(split(plane.current).source) : undefined);
 /** The box with that link hangs under the bar, so it is there over the map, the list and the other side. A second press puts it away. */
@@ -1573,8 +1550,8 @@ function tell(): void {
     invite: Boolean(inviting()),
     phone: phone(),
     place: shown === world && id !== world.node && Boolean(world.at(id)),
-    back: at > 0,
-    forward: at < went.length - 1,
+    back: visited.index() > 0,
+    forward: visited.index() < visited.length() - 1,
   });
   switching();
   mySide?.look();
@@ -1582,8 +1559,8 @@ function tell(): void {
   if (!meter.hidden) meter.textContent = `${lastMotion} · ${c.live} live, ${c.preview} preview, ${c.label} label · ${(1000 / screenInterval()).toFixed(0)} Hz`;
 }
 plane.listeners.path.add((path) => {
-  hints.use(path.length > went[at].path.length ? 'in' : 'out');
-  if (!moving && path.join('/') !== went[at].path.join('/')) step();
+  hints.use(path.length > visited.here().path.length ? 'in' : 'out');
+  if (!visited.busy() && path.join('/') !== visited.here().path.join('/')) step();
   tell();
 });
 plane.listeners.states.add(tell);
@@ -1641,7 +1618,7 @@ plane.listeners.path.add((path) => {
   greet();
   // A thing with nothing on it is alone on its map: what there is to know about it is beside it.
   const alone = plane.current;
-  if (ONE && !moving && !phone() && map.on && world.map(alone)!.things.length === 1) void Promise.resolve().then(rest).then(() => { if (plane.current === alone && map.on && !(hands.chosen && plane.where(hands.chosen))) hands.choosing(alone); });
+  if (ONE && !visited.busy() && !phone() && map.on && world.map(alone)!.things.length === 1) void Promise.resolve().then(rest).then(() => { if (plane.current === alone && map.on && !(hands.chosen && plane.where(hands.chosen))) hands.choosing(alone); });
 });
 // ---- to where a link leads, and back to where one was ----
 

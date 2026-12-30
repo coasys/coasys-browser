@@ -12,10 +12,11 @@ const small = (words: string, color = 'text-muted'): string => it('we:text', { v
 function card(prefix: string, d: Description): string {
   const said = [d.properties.map(word).join(' · '), d.design ? 'and all for place and look' : ''].filter(Boolean).join(', ');
   return it('we:Card', { bg: 'surface', p: '400', gap: '300', minWidth: '0', 'data-part': `${prefix}:${d.name}` },
-    it('we:Row', { gap: '200', ay: 'center', wrap: true }, it('we:text', { variant: 'heading-sm' }, text(`${prefix}:${d.name}`)), ...(d.trusted ? [it('we:badge', { size: 'sm', tone: 'warning' }, text('only the browser’s own views'))] : [])),
+    it('we:Row', { gap: '200', ay: 'center', wrap: true }, it('we:text', { variant: 'heading-sm' }, text(`${prefix}:${d.name}`)), ...(d.trusted ? [it('we:badge', { size: 'sm', tone: 'warning' }, text('only the browser’s own views'))] : []), ...(d.asks ? [it('we:badge', { size: 'sm' }, text('the person is asked'))] : [])),
     it('we:text', {}, text(d.about)),
     it('we:Column', { width: '100%', minWidth: '0', py: '200', 'data-example': true }, d.example),
     ...(d.why ? [small(d.why, 'warning-text')] : []),
+    ...(d.asks ? [small(`In a view from a space the person is asked first: “${d.asks}”`)] : []),
     ...(d.needs ? [small(`Needs: ${d.needs}`)] : []),
     ...(said ? [small(said)] : []),
     ...(d.events.length ? [small(`Says: ${d.events.join(', ')}`)] : []),

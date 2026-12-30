@@ -4,6 +4,8 @@
 /* Under the bar are two rows: `--row` is how far down the first begins, with the switch in its middle, and `--row2` the one below it.
    `--under` is what the row of a call and its last line take over them. */
 :root { --bar: 60px; --under: 0px; --row: calc(var(--bar) + var(--under) + 8px); --row2: calc(var(--bar) + var(--under) + 50px); --ease: cubic-bezier(0.2, 0.7, 0.2, 1); }
+/* The browser's own line in a view (`asked.tsx`) has the colours of the page, whatever the view around it says of its own: worked out here, at the root, and no view may name them (`safe.ts`). */
+:root { --asks-surface: var(--we-role-surface); --asks-raised: var(--we-role-surface-raised); --asks-text: var(--we-role-text); --asks-dim: var(--we-role-text-muted); --asks-line: var(--we-role-border); --asks-strong: var(--we-role-border-strong); --asks-focus: var(--we-role-focus); --asks-font: var(--we-type-body-family, var(--we-font-family)); }
 /* Short names for roles. They stand wherever a theme does, or they would be those of the theme around it. */
 :root, [data-themed] { --ground-tint: var(--we-role-sun); --line: var(--we-role-border); --dim: var(--we-role-text-muted); --surface: var(--we-role-surface); --shadow: var(--we-role-shadow); --mono: var(--we-font-mono, ui-monospace, monospace); }
 [data-tint='moss'], :where([data-ground='moss']) { --h: var(--we-role-place-moss); }
@@ -542,6 +544,31 @@ dialog { color: var(--we-role-text); }
 .trust pre { max-height: 200px; overflow: auto; margin: 8px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--we-role-surface-raised); font: 11.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .trust .end { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
 .trust .end button { min-height: 38px; padding: 0 17px; border-radius: 19px; font-size: 14px; }
+/* What a view from a space may put over the page, after a yes (`over.tsx`): a sheet of the browser's between the bar and the line at the bottom. Below both, and below every sentence of the browser. */
+.theirs-room { position: fixed; z-index: 22; top: var(--row2); bottom: calc(var(--line-room, 0px) + 14px); left: calc(var(--west, 0px) + 96px); right: calc(var(--east, 0px) + 16px); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; pointer-events: none; }
+.theirs { grid-area: 1 / 1; pointer-events: auto; box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; max-width: 100%; max-height: 100%; width: 560px; border: 2px solid var(--we-role-text); border-radius: 20px; background: var(--surface); color: var(--we-role-text); box-shadow: 0 20px 60px rgb(0 0 0 / 0.5); overflow: hidden; font-size: 14px; }
+.theirs:focus { outline: none; }
+.theirs:focus-visible { outline: 2px solid var(--we-role-focus); outline-offset: 2px; }
+.theirs[data-size='sm'] { width: 420px; }
+.theirs[data-size='lg'] { width: 860px; }
+.theirs:is([data-form='large'], [data-size='fullscreen']) { width: 100%; height: 100%; }
+.theirs[data-form='side'] { justify-self: end; width: 400px; height: 100%; }
+.theirs[data-form='beside'] { position: absolute; width: max-content; min-width: 220px; max-width: min(380px, 100%); max-height: min(420px, 100%); border-radius: 16px; }
+.theirs > header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 8px 7px 16px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--dim); }
+.theirs > header > span { min-width: 0; overflow-wrap: anywhere; }
+.theirs q { quotes: '“' '”'; padding: 0 5px; border-radius: 5px; background: color-mix(in oklab, var(--we-role-sun) 17%, transparent); color: var(--we-role-text); }
+.theirs-body { flex: 1 1 auto; min-height: 0; overflow: auto; contain: paint; isolation: isolate; position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.theirs-room:has([data-preview]) { z-index: 31; }
+.theirs-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+:is(.theirs > header, .theirs-row) button { flex: none; min-height: 30px; padding: 0 13px; border-radius: 15px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); font: inherit; font-weight: 600; font-size: 12.5px; cursor: pointer; }
+:is(.theirs > header, .theirs-row) button:hover { border-color: var(--we-role-border-strong); background: var(--we-role-surface-raised); }
+:is(.theirs > header, .theirs-row) button:focus-visible { outline: 2px solid var(--we-role-focus); outline-offset: 1px; }
+.theirs-row button[data-first] { background: var(--we-role-accent); border-color: var(--we-role-accent); color: var(--we-role-on-accent); }
+.theirs-pictures { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.theirs-pictures > img { flex: 1; min-height: 0; max-width: 100%; width: 100%; object-fit: contain; }
+.theirs-picture { position: relative; box-sizing: border-box; display: grid; place-items: center; min-width: min(200px, 100%); max-width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--we-role-surface-sunken); color: var(--dim); font-size: 13px; }
+.theirs-picture > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.theirs-picture > .theirs-row { position: absolute; left: 8px; right: 8px; bottom: 8px; }
 .ran { position: fixed; left: 50%; bottom: 92px; translate: -50% 0; z-index: 41; padding: 5px 6px 5px 16px; border-radius: 20px; background: var(--surface); border: 2px solid var(--we-role-text); box-shadow: var(--shadow); font-weight: 600; }
 .tells { position: fixed; z-index: 60; max-width: 340px; padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.4; pointer-events: none; background: var(--surface); border: 1.5px solid var(--we-role-text); }
 /* The ways stand clear of each other, also in two rows. */
@@ -683,5 +710,8 @@ dialog { color: var(--we-role-text); }
   .ad4m { right: 12px; top: calc(var(--bar) + 10px); bottom: auto; }
   .turn, .kids { opacity: 1; }
   .trust { margin-bottom: 12px; }
+  .theirs-room { left: 8px; right: 8px; top: var(--row2); }
+  .theirs, .theirs:is([data-size], [data-form='side']) { width: 100%; }
+  :is(.theirs > header, .theirs-row) button { min-height: 40px; border-radius: 20px; padding: 0 16px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition-duration: 0.01ms !important; } }

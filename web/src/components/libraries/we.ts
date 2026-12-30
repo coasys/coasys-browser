@@ -19,9 +19,10 @@ import { createComponent, type JSX, lazy } from 'solid-js';
 import { cleanBlocks } from '../../engine/blocks';
 import { plain } from '../plain';
 import type { Library, SolidPart } from '../registry';
+import { asksOf } from './we.asks';
 import { all, HOLDS, list, shared, takes, TRUSTED } from './we.list';
 
-export { Column, Grid, Row };
+export { AudioVisualiser, Column, Grid, ImageCrop, Row };
 export { setIconResolver } from '@we/primitives';
 export type { GraphHostBindings } from '@we/graph-solid';
 /** The elements as words of JSX: `<we-button>` in our own code is checked by this. */
@@ -55,7 +56,7 @@ const [WIDEST, HIGHEST] = [2600, 1600];
 const measured = (el: HTMLElement): void => {
   el.getBoundingClientRect = () => { const { x, y } = Element.prototype.getBoundingClientRect.call(el); return new DOMRect(x, y, Math.min(el.offsetWidth, WIDEST), Math.min(el.offsetHeight, HIGHEST)); };
 };
-const common = (name: string) => ({ takes: takes(name), ...(all[name]?.events ? { events: all[name].events } : {}), ...(TRUSTED[name] ? { trusted: true as const, why: TRUSTED[name] } : {}) });
+const common = (name: string) => ({ takes: takes(name), ...(all[name]?.events ? { events: all[name].events } : {}), ...(TRUSTED[name] ? { trusted: true as const, why: TRUSTED[name] } : {}), ...(asksOf(name) ? { asks: asksOf(name) } : {}) });
 /** Elements WE has and we do not describe are not here: nobody looked at them. */
 export const we: Library = {
   address: 'builtin:we',

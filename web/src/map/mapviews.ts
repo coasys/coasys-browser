@@ -211,6 +211,7 @@ export class PlaceViews {
     this.root.className = 'map-places';
     this.signs.className = 'map-signs';
     this.signs.setAttribute('aria-hidden', 'true');
+    this.signs.style.visibility = 'hidden';
     host.append(this.signs, this.root);
     addEventListener('dblclick', this.halt, true);
     this.root.addEventListener('pointerdown', this.halt);
@@ -454,6 +455,8 @@ export class PlaceViews {
     const ctx = this.ctx;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
+    // With nothing on it, it does not lie over what is below.
+    this.signs.style.visibility = signs.length ? '' : 'hidden';
     if (!signs.length) return;
     ctx.fillStyle = this.colour();
     for (const s of signs) {

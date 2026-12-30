@@ -1,6 +1,8 @@
 /** The engine on the page: loads the wasm, holds the trees, and runs one session per mounted view. */
+import { createSignal } from 'solid-js';
 import { createComponent, render } from 'solid-js/web';
 
+import { Answers } from './asked';
 import { asAct, confirmFor, outcome, type Went } from './can';
 import { Drawn, type Patch, View } from './renderer';
 import { words } from '../kinds/names';
@@ -9,7 +11,7 @@ import { weFunction } from './we-functions';
 import init, { Engine } from '../wasm/engine_wasm.js';
 
 export { page, part, textOf } from './tree';
-import { askPerson, briefly, type Choice, lastOf, type Question, say as sayIt, tellRun, together, Trust } from './trust';
+import { askPart, askPerson, briefly, type Choice, lastOf, type Question, say as sayIt, tellRun, together, Trust } from './trust';
 
 export type { PageSource, Tree } from './tree';
 
@@ -93,11 +95,27 @@ export function hold(on: boolean): void {
 
 /** One question at a time, and no view changes while it is open. */
 let line: Promise<unknown> = Promise.resolve();
-export const asking = (q: Question): Promise<Choice> => {
-  const answer = line.then(async () => { hold(true); try { return await askPerson(q); } finally { hold(false); } });
+const inLine = (ask: () => Promise<Choice>): Promise<Choice> => {
+  const answer = line.then(async () => { hold(true); try { return await ask(); } finally { hold(false); } });
   line = answer.catch(() => {});
   return answer;
 };
+export const asking = (q: Question): Promise<Choice> => inLine(() => askPerson(q));
+
+/** What was said about the parts of the views that are drawn now, by view and source. */
+const answers = new Map<string, Answers>();
+function answersOf(view: string, source: string): Answers {
+  const key = JSON.stringify([view, source]);
+  let of = answers.get(key);
+  if (!of) answers.set(key, (of = new Answers({
+    mayShow: (name) => trust.mayShow(view, source, name),
+    show: (wish) => trust.show(view, source, wish),
+    refused: (name, now) => trust.refused(view, source, name, now),
+    ask: (wish) => inLine(() => askPart(view, wish)),
+    onRevoke: (f) => trust.onRevoke(f),
+  }, () => void answers.delete(key))));
+  return of;
+}
 
 interface EffectJson { call: number; profile: string; name: string; args: unknown[] }
 
@@ -106,6 +124,8 @@ export class Session {
   readonly stats: EngineStats = { flushes: 0, ms: 0, worst: 0, applyMs: 0, nodes: 0, evals: 0 };
   private id: number;
   private live = false;
+  /** The same, for what is drawn over the page and goes when nobody looks at the view. */
+  readonly looked = createSignal(false);
   private first = true;
   private queued = false;
   /** The questions that were not answered whole: shape, how many came, of how many. */
@@ -173,6 +193,7 @@ export class Session {
   /** A paused session keeps its place and takes no time. */
   setLive(live: boolean): void {
     this.live = live;
+    this.looked[1](live);
     if (live) this.flush();
   }
 
@@ -391,7 +412,7 @@ export function mountView(el: HTMLElement, view: string, source: string, host: s
   };
   // Drawn once even for a preview: a preview is a session that has stopped looking.
   session.flush();
-  const dispose = render(() => createComponent(View, { drawn: session.drawn, fire: session.fire, source, view, own: () => trust.own(view), tells: (h) => session.would(h), broke }), el);
+  const dispose = render(() => createComponent(View, { drawn: session.drawn, fire: session.fire, source, view, own: () => trust.own(view), tells: (h) => session.would(h), broke, box: el, live: session.looked[0], answers: answersOf(view, source) }), el);
   // Nothing at all came of it: nobody can tell that from a place with nothing in it.
   if (session.drawn.cells.size <= 1) broke('it draws nothing');
   return {

@@ -1,4 +1,4 @@
-/** The parts of a library in words, for an agent that writes views. Only those a view from outside the browser may use. */
+/** The parts of a library in words, for an agent that writes views. Without those that only the browser's own views may use. */
 import type { Description, Property } from './registry';
 
 /** What of place and look is worth its words: the rest is there too, and seldom needed. */
@@ -15,6 +15,7 @@ export function partWords(prefix: string, list: Description[], shared: Property[
   return [
     `With the head USES ( PREFIX ${prefix}, ADDRESS builtin:${prefix} ):`,
     ...(often.length ? [`All with a + also take ${often.map(word).join(', ')}. ${SCALES} size, where nothing else is said, is ${SIZES}.`] : []),
-    ...list.filter((d) => !d.trusted).map((d) => `  ${prefix}:${d.name}${d.design ? '+' : ''} ${d.about}${d.properties.length ? ` ${d.properties.slice(0, MOST).map(word).join(', ')}.` : ''}${d.events.length ? ` Events: ${d.events.join(', ')}.` : ''}${d.slots.length ? ` Slots: ${d.slots.join(', ')}.` : ''}`),
+    ...(list.some((d) => d.asks) ? ['Before one with a * is shown, the person is asked, and may say no: use it only when it is needed.'] : []),
+    ...list.filter((d) => !d.trusted).map((d) => `  ${prefix}:${d.name}${d.design ? '+' : ''}${d.asks ? '*' : ''} ${d.about}${d.properties.length ? ` ${d.properties.slice(0, MOST).map(word).join(', ')}.` : ''}${d.events.length ? ` Events: ${d.events.join(', ')}.` : ''}${d.slots.length ? ` Slots: ${d.slots.join(', ')}.` : ''}`),
   ].join('\n');
 }

@@ -4,6 +4,8 @@
  * and no We schema here, and no component either: these come out of the registry (`components/registry.ts`).
  */
 import { type ElementPart, find, type Part, refusal, type SolidPart } from '../components/registry';
+import { Answers, Asked } from './asked';
+import { type From, Presses } from './over';
 import { telling } from './trust';
 import { batch, createContext, createEffect, createMemo, createSignal, ErrorBoundary, For, type JSX, mergeProps, onCleanup, useContext, type Accessor, type Setter } from 'solid-js';
 import { Dynamic, insert } from 'solid-js/web';
@@ -82,7 +84,7 @@ export class Drawn {
 }
 
 /** `tells` says what a handler would do, in the browser's own words. */
-interface Ctx { drawn: Drawn; fire: Fire; source: string; view: string; /** It came with the browser. */ own: () => boolean; tells?: (handler: number) => string[] }
+interface Ctx { drawn: Drawn; fire: Fire; source: string; view: string; /** It came with the browser. */ own: () => boolean; tells?: (handler: number) => string[]; /** What the person said about its parts. */ answers: Answers; from: From }
 const Context = createContext<Ctx>();
 
 /** What of an event the engine gets: plain data. */
@@ -133,10 +135,25 @@ function draw(cell: Cell, ctx: Ctx): JSX.Element {
   const part = found(cell.type);
   if (!part) return <div class="missing" slot={cell.slot}>{`${cell.type}: not in this host`}</div>;
   if (part.trusted && !ctx.own()) return <div class="missing" slot={cell.slot}>{refusal(cell.type, part)}</div>;
-  if (part.kind === 'element') return element(cell, part, ctx);
-  const drawn = solid(cell, part, ctx);
-  // A component draws its own root, so its place in a parent's slot is said by a wrapper.
-  return cell.slot ? <div slot={cell.slot} style={{ display: 'contents' }}>{drawn}</div> : drawn;
+  if (part.asks && !ctx.own()) return inSlot(cell, asked(cell, part, ctx));
+  return part.kind === 'element' ? element(cell, part, ctx) : inSlot(cell, solid(cell, part, ctx));
+}
+/** A component draws its own root, so its place in a parent's slot is said by a wrapper. */
+const inSlot = (cell: Cell, drawn: JSX.Element): JSX.Element => (cell.slot ? <div slot={cell.slot} style={{ display: 'contents' }}>{drawn}</div> : drawn);
+
+/** A part the person is asked about first: it is not made before the yes. */
+function asked(cell: Cell, part: Part, ctx: Ctx): JSX.Element {
+  const wish = createMemo(() => part.asks!(givenTo(part, ctx, cell.props())), undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  // What it was made for before goes with another answer.
+  return createMemo(() => {
+    const it = wish();
+    // One drawn by the browser takes and tells what the part does.
+    const as: Part = part.theirs ? { ...part.theirs, takes: part.takes, events: part.events } : part;
+    const drawn = () => (as.kind === 'element' ? element(cell, as, ctx, true) : solid(cell, as, ctx));
+    if (!it) return drawn();
+    if ('never' in it) return <div class="missing">{it.never}</div>;
+    return <Asked wish={it} answers={ctx.answers} pressed={ctx.from.presses.heard}>{drawn()}</Asked>;
+  }) as unknown as JSX.Element;
 }
 
 /** The part for `<address>#<name>`, as the engine passes it through. */
@@ -149,6 +166,11 @@ function found(type: string): Part | undefined {
 
 /** What a view may say to a part: one from a space only what is described of it. */
 const allowed = (part: Part, ctx: Ctx, name: string): boolean => !part.takes || ctx.own() || part.takes(name);
+/** All it says to a part, with what is not for it to say. */
+function givenTo(part: Part, ctx: Ctx, all: Props): Props {
+  const given = Object.fromEntries(Object.entries(all).filter(([k]) => allowed(part, ctx, k)));
+  return part.fixed && !ctx.own() ? { ...given, ...part.fixed(given) } : given;
+}
 
 function solid(cell: Cell, part: SolidPart, ctx: Ctx): JSX.Element {
   const handlers = createMemo(() => {
@@ -162,8 +184,8 @@ function solid(cell: Cell, part: SolidPart, ctx: Ctx): JSX.Element {
   let raw: Props = {};
   let made: Props = {};
   const values = createMemo(() => {
-    const now = cell.props();
-    made = Object.fromEntries(Object.entries(now).filter(([k]) => allowed(part, ctx, k)).map(([k, v]) => [k, k in made && raw[k] === v ? made[k] : one(k, v)]));
+    const now = givenTo(part, ctx, cell.props());
+    made = Object.fromEntries(Object.entries(now).map(([k, v]) => [k, k in made && raw[k] === v ? made[k] : one(k, v)]));
     raw = now;
     return made;
   });
@@ -176,15 +198,15 @@ function solid(cell: Cell, part: SolidPart, ctx: Ctx): JSX.Element {
 }
 
 /** We's custom elements take properties, native elements take attributes. */
-function element(cell: Cell, part: ElementPart, ctx: Ctx): JSX.Element {
+function element(cell: Cell, part: ElementPart, ctx: Ctx, slotted = false): JSX.Element {
   const type = part.tag;
   const el = document.createElement(type) as HTMLElement & Props;
   const custom = type.includes('-');
-  if (cell.slot) el.slot = cell.slot;
+  if (cell.slot && !slotted) el.slot = cell.slot;
   part.made?.(el);
   let last: Props = {};
   createEffect(() => {
-    const now = Object.fromEntries(Object.entries(cell.props()).filter(([k]) => allowed(part, ctx, k)));
+    const now = givenTo(part, ctx, cell.props());
     for (const k of Object.keys(last)) if (!(k in now)) set(el, custom, k, undefined);
     for (const [k, v] of Object.entries(now)) if (!(k in last) || last[k] !== v) set(el, custom, k, withHandlers(v, ctx.fire));
     last = now;
@@ -227,15 +249,20 @@ function set(el: HTMLElement & Props, custom: boolean, key: string, asked: unkno
 export const useSource = (): string => useContext(Context)!.source;
 /** The name of the view a component stands in: for one that has one place, and is only there. */
 export const useView = (): string => useContext(Context)!.view;
+/** What a sheet over the page has to know of the view it is opened by. */
+export const useFrom = (): From => useContext(Context)!.from;
 
 /**
  * `broke` is told when a component could not be drawn, now or later. Then nothing of the view stays. `own`: the view came with the
  * browser. Any other one gets no part that is only for these.
  */
-export function View(props: { drawn: Drawn; fire: Fire; source: string; view: string; own: () => boolean; tells?: Ctx['tells']; broke?: (why: string) => void }): JSX.Element {
+export function View(props: { drawn: Drawn; fire: Fire; source: string; view: string; own: () => boolean; tells?: Ctx['tells']; broke?: (why: string) => void; /** The element that holds the view and nothing else, for what is pressed in it. */ box?: HTMLElement; live?: Accessor<boolean>; answers: Answers }): JSX.Element {
+  const from: From = { view: props.view, presses: new Presses(), live: () => props.live?.() ?? true };
+  onCleanup(props.answers.use());
+  if (props.box) onCleanup(from.presses.on(props.box));
   return (
     <ErrorBoundary fallback={(e: unknown) => (props.broke?.(e instanceof Error ? e.message : String(e)), console.warn('a view', e), null)}>
-    <Context.Provider value={{ drawn: props.drawn, fire: props.fire, source: props.source, view: props.view, own: props.own, tells: props.tells }}>
+    <Context.Provider value={{ drawn: props.drawn, fire: props.fire, source: props.source, view: props.view, own: props.own, tells: props.tells, answers: props.answers, from }}>
       <NodeView id={0} />
     </Context.Provider>
     </ErrorBoundary>

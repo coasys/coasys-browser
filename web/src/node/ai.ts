@@ -3,21 +3,15 @@
 // and packages/app-shell/src/shared/stores/runtime/aiModelDraft.ts, packages/app-shell/src/shared/stores/runtime/localAiView.ts, same commit.
 // The two translations (AD4M words, then sentences) live here together. Nothing imports @we/backend-shared.
 
-type ModelType = string
-type Ad4mCapability = string
-type EndpointKind = string
-type EndpointHealth = { state?: string; detail?: string; servedModels?: string[] }
 type ModelStatus = { state?: string; detail?: string; progress?: number } | null | undefined
 type LocalAiService = string
 type Ad4mLocalHardware = any
 type Ad4mLocalPlan = any
 type Ad4mLocalProgress = any
 type Ad4mLocalStatus = any
-type AiCapability = string
 type AiEndpointKind = string
 type AiModelKind = string
 type AiModelStatus = any
-type AiEndpointHealth = any
 type AiEndpoint = any
 type AiModel = any
 type AiEndpointDraft = any
@@ -27,35 +21,6 @@ type LocalAiProgress = any
 type LocalAiStatus = any
 type LocalAiRuntimeStatus = any
 type AiDetectedEndpoint = any
-
-const KIND_FROM_AD4M: Record<ModelType, AiModelKind> = {
-  LLM: 'llm',
-  EMBEDDING: 'embedding',
-  TRANSCRIPTION: 'transcription',
-  SPEECH: 'speech',
-};
-
-const ENDPOINT_KIND_TO_AD4M: Record<AiEndpointKind, EndpointKind> = {
-  ollama: 'OLLAMA',
-  'llama-server': 'LLAMA_SERVER',
-  vllm: 'VLLM',
-  openai: 'OPEN_AI',
-  anthropic: 'ANTHROPIC',
-  'openai-audio': 'OPEN_AI_AUDIO',
-  'openai-compatible': 'OPEN_AI_COMPATIBLE',
-};
-
-const ENDPOINT_KIND_FROM_AD4M = Object.fromEntries(
-  Object.entries(ENDPOINT_KIND_TO_AD4M).map(([ours, theirs]) => [theirs, ours]),
-) as Record<EndpointKind, AiEndpointKind>;
-
-/** The model type each capability serves, so a capability list can be read as kinds. */
-const CAPABILITY_FROM_AD4M: Record<Ad4mCapability, AiCapability> = {
-  chat: 'chat',
-  embeddings: 'embeddings',
-  transcription: 'transcription',
-  speech: 'speech',
-};
 
 export function toModelStatus(status: ModelStatus | null | undefined): AiModelStatus {
   const detail = status?.detail ? { detail: status.detail } : {};
@@ -73,31 +38,6 @@ export function toModelStatus(status: ModelStatus | null | undefined): AiModelSt
   }
 }
 
-function toHealth(health: EndpointHealth): AiEndpointHealth {
-  const state = health.state === 'UNKNOWN' ? 'unknown' : (health.state.toLowerCase() as AiEndpointHealth['state']);
-  return { state, detail: health.detail ?? '', models: health.servedModels ?? [] };
-}
-
-function toCapabilities(capabilities: Ad4mCapability[] | undefined): AiCapability[] {
-  return (capabilities ?? []).map((capability) => CAPABILITY_FROM_AD4M[capability]).filter(Boolean);
-}
-
-function toEndpoint(endpoint: Ad4mEndpoint): AiEndpoint {
-  return {
-    id: endpoint.id,
-    name: endpoint.name,
-    kind: ENDPOINT_KIND_FROM_AD4M[endpoint.kind] ?? 'openai-compatible',
-    baseUrl: endpoint.baseUrl,
-    hasApiKey: endpoint.hasApiKey,
-    capabilities: toCapabilities(endpoint.capabilities),
-    ...(endpoint.maxNumCtx ? { maxContext: endpoint.maxNumCtx } : {}),
-    ...(endpoint.requestTimeoutSecs ? { requestTimeoutSecs: endpoint.requestTimeoutSecs } : {}),
-    ...(endpoint.maxConcurrent ? { maxConcurrent: endpoint.maxConcurrent } : {}),
-    health: toHealth(endpoint.health),
-    managed: endpoint.managed === true,
-  };
-}
-
 // ── Local AI ──────────────────────────────────────────────────────────────────
 
 /** AD4M names what a local runtime serves by service; the port by the kind of model. */
@@ -107,10 +47,6 @@ const SERVICE_TO_KIND: Record<LocalAiService, AiModelKind> = {
   stt: 'transcription',
   tts: 'speech',
 };
-
-const KIND_TO_SERVICE = Object.fromEntries(
-  Object.entries(SERVICE_TO_KIND).map(([service, kind]) => [kind, service]),
-) as Record<AiModelKind, LocalAiService>;
 
 const toKinds = (services: LocalAiService[]): AiModelKind[] => services.map((service) => SERVICE_TO_KIND[service]);
 
@@ -389,10 +325,6 @@ export function maxContextProblem(form: AiEndpointForm): string {
   return 'A whole number of tokens, such as 32768 — or leave it empty.';
 }
 
-export function endpointFormComplete(form: AiEndpointForm): boolean {
-  return !!form.baseUrl.trim() && !maxContextProblem(form) && !apiKeyProblem(form);
-}
-
 /**
  * The name an endpoint saves under: the one typed, or its kind and port, suffixed while another
  * endpoint has it — the executor keeps names unique.
@@ -636,18 +568,6 @@ export function planNotes(plan: LocalAiPlan): string[] {
   }
   if (plan.device) notes.push(`Settings limit local AI to ${backendLabel(plan.device)}`);
   return notes;
-}
-
-/**
- * Folds one progress event into the install's progress so far.
- *
- * A `plan` event starts an install over; otherwise the bytes done never go backwards within one
- * install, so an event that arrives late does not make the bar jump back.
- */
-export function reduceProgress(prev: LocalAiProgress | null, event: LocalAiProgress): LocalAiProgress {
-  if (!prev || event.phase === 'plan' || prev.phase === 'done' || prev.phase === 'failed') return event;
-  if (event.totalBytes !== prev.totalBytes) return event;
-  return { ...event, doneBytes: Math.max(prev.doneBytes, event.doneBytes) };
 }
 
 export interface LocalAiProgressView {

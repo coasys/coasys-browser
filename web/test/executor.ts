@@ -62,6 +62,8 @@ export class Executor {
   nameAsks = 0;
   /** Links the host has judged, as `since` gives them back. */
   judged: LinkSeen[] = [];
+  /** Each `since`: the time it was asked from. A reconnect is recorded here. */
+  sinceFrom: string[] = [];
   constructor(how: { name?: string; shared?: boolean; members?: string[]; blind?: boolean | 'not-known' | 'not-allowed'; identity?: string } = {}) {
     const known = new Map<string, Profile | null>();
     const reader: Reader = {
@@ -94,9 +96,10 @@ export class Executor {
       file: async (at) => { const f = this.files.get(at); if (f === undefined) throw new Error('no such file'); return f; },
       proof: async (_, id) => (this.rows.has(id) ? 'valid' : 'unknown'),
       classesOf: async (_, ids) => { if (this.silent) throw this.silent === true ? new Error('timeout') : Object.assign(new Error(this.silent.message), this.silent); return (this.classes++, Object.fromEntries(ids.map((i) => [i, this.rows.has(i) ? [this.rows.get(i)!.cls] : []]))); },
-      since: async () => this.judged,
+      since: async (_uuid, from) => (this.sinceFrom.push(from), this.judged),
       watch: (_, seen) => (this.seen.add(seen), () => this.seen.delete(seen)),
       onGap: (missed) => (this.gaps.add(missed), () => this.gaps.delete(missed)),
+      onRefused: () => () => {},
       again: () => {},
       renew: () => {},
       close: () => {},
@@ -169,7 +172,7 @@ export class Executor {
   /** Somebody changed a shape. */
   link(l: LinkSeen): void { for (const f of this.seen) f(l); }
   shape(): void { for (const f of this.seen) f({ source: 't://TopicShape', predicate: 'sh://property', target: 't://p' }); }
-  gap(): void { for (const f of this.gaps) f(); }
+  gap(away = 0): void { for (const f of this.gaps) f(away); }
 }
 
 export const settle = (ms = 30): Promise<void> => new Promise((r) => setTimeout(r, ms));

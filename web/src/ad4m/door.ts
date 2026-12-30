@@ -21,6 +21,8 @@ import { CONNECT } from '../app/universe';
 import { addPort, dropPort, pokeAll } from '../engine/engine';
 import { onHostBack } from '../panels/hostOpen';
 import { closeHosting, mountHosting } from '../node/hostSurface';
+import { followHosting, type Follow } from '../node/hostFollow';
+import { layerOpen } from '../me/layer';
 import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
 import type { Rpc } from '../node/rpc';
@@ -34,6 +36,7 @@ import { doorway } from '../workspace/way';
 import type { Host } from '../machine/host';
 import { renewed } from './connectClient';
 import { Kept, LastHost, type Session } from './kept';
+import { Due, REFUSED, quietly, showQuiet } from './quiet';
 import { connect as lineTo, readAddress } from './reader';
 import { Ad4mSpaces, sourceOf } from './spaces';
 import { Staying } from './staying';
@@ -70,6 +73,21 @@ class Proposing extends PopupSigner {
   node?: string;
   /** Another ID is wanted: the sign-in page is to ask which, also where it would sign in by itself. An older page does not read this. */
   chooseId?: boolean;
+  /** The sign-in page signed a renewal on this try. */
+  signed = false;
+  /** A renewal that failed for a reason other than a blocked window. */
+  failed?: (e: Error) => void;
+  override async renew(request: { state: string; executor: string; challenge: object; grantId: string }): Promise<{ proof: object }> {
+    try {
+      const proof = await super.renew(request);
+      this.signed = true;
+      return proof;
+    } catch (e) {
+      const error = e instanceof Error ? e : new Error(String(e));
+      if (error.name !== 'PopupBlocked') this.failed?.(error);
+      throw e;
+    }
+  }
   override redirectUrl(request: Omit<SignInRequest, 'signal'>, back: string) {
     const url = new URL(super.redirectUrl(request, back));
     if (this.node) url.searchParams.set('host', this.node);
@@ -88,6 +106,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   box.className = 'ad4m';
   box.innerHTML = `
     <p class="making" role="status" hidden></p>
+    <p class="quiet" role="status" hidden></p>
     <p class="why" hidden></p>
     <button type="button" class="open"></button>
     <dialog>
@@ -115,7 +134,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
           <div class="ways"><button type="button" name="signother" autofocus><b>${BEGIN}</b><span></span></button></div>
         </div>
         <output role="status"></output>
-        <div class="end"><button type="button" name="stop" hidden>Stop waiting</button><button type="button" name="anew" hidden>Sign in anew</button><button type="button" name="renew" hidden>Stay connected</button><button type="button" name="leave" hidden>Log out</button><button name="shut">Close</button></div>
+        <div class="end"><button type="button" name="stop" hidden>Stop waiting</button><button type="button" name="anew" hidden>Sign in anew</button><button type="button" name="leave" hidden>Log out</button><button name="shut">Close</button></div>
       </form>
     </dialog>`;
   const $ = <T extends HTMLElement>(q: string) => box.querySelector(q) as T;
@@ -126,6 +145,35 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   let node: NodeSource | undefined;
   /** There before the spaces are, while its node is waited for. */
   let session: Staying | undefined;
+  /** The timer could not open the window. The next press renews, and nothing is said until that is refused. */
+  const due = new Due();
+  const ears = new WeakMap<Staying, Proposing>();
+  const clearQuiet = () => showQuiet($<HTMLElement>('.quiet'), { sentence: null, action: null }, () => {});
+  const sayRefused = (go: () => void) => showQuiet($<HTMLElement>('.quiet'), { sentence: REFUSED, action: BEGIN }, () => { clearQuiet(); go(); });
+  /** The session is over: nothing of it stays, no line is open, and one sentence says why. */
+  const ended = async (mine: Staying) => {
+    if (session !== mine) return;
+    dialog.close();
+    await run('', async () => (await leave(), `Your session ended. ${last.get() ? 'One press signs you in again.' : 'Connect again.'}`));
+    // Unless somebody signed in meanwhile.
+    if (!session && !signing) sayRefused(() => doorway.signIn());
+  };
+  /** The session whose renewal was tried after a refusal: once is all. */
+  let tried: Staying | undefined;
+  /** A line was closed for the token. The lines have stopped by themselves. */
+  const tokenOver = async () => {
+    const mine = session;
+    if (host) return;
+    // A token from the address has nothing to renew it.
+    if (!mine) return void (signing || sayRefused(() => doorway.begin()));
+    if (tried === mine) return;
+    tried = mine;
+    const token = mine.token;
+    await mine.renewNow().catch((e) => console.warn('not renewed:', e instanceof Error ? e.message : e));
+    // Renewed: the lines were given the new token, and open again.
+    if (mine.token && mine.token !== token) return void (tried = undefined);
+    await ended(mine);
+  };
   /** That node has let one wait. */
   let slow = false;
   /** It was there, and its line has been down for a while. */
@@ -164,7 +212,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const blind = Boolean(node && unknown(node.caller));
     $('.why').hidden = !blind;
     $('.why').textContent = blind ? `For reading only: ${UNKNOWN}.` : '';
-    if (CHECKS) Object.assign(window, { node, door: session, renewed });
+    if (CHECKS) Object.assign(window, { node, door: session, renewed, quietly, showQuiet });
     button('leave').hidden = !(spaces || session) || Boolean(host);
     button('anew').hidden = !(going && slow) || Boolean(signing);
     $('.ways').hidden = !out || again || Boolean(signing) || !$('.another').hidden;
@@ -192,13 +240,16 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     show();
   };
   /** Forgotten here first, whatever the node says. `false`: it did not answer, so it does not know yet. */
+  let hosting: Follow | undefined;
+  const unhost = () => (hosting?.stop(), closeHosting());
   const leave = async (): Promise<boolean> => {
-    closeHosting();
+    unhost();
     kept.forget();
     const [old, by] = [spaces, session];
     spaces = session = undefined;
     making.close();
-    button('renew').hidden = true;
+    due.forget();
+    clearQuiet();
     await use(undefined);
     old?.close();
     node?.close();
@@ -209,7 +260,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   };
   /** The same node with another key, after it started again: nobody has to leave the level they are in. */
   const again = () => {
-    closeHosting();
+    unhost();
     spaces?.close();
     node?.close();
     if (node) dropPort(sourceOf(node.rpc.url, NODE));
@@ -275,10 +326,19 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       if (!back) addPort(itself, node);
       node.onRights = () => (show(), now.rights());
     }
-    if (node) void mountHosting(document.body, node.rpc, { url: node.rpc.url, carried: Boolean(host), onLeave: () => doorway.logOut() });
+    if (node) {
+      const { rpc } = node;
+      const at = { url: node.rpc.url, carried: Boolean(host) };
+      const mount = () => mountHosting(document.body, rpc, { ...at, onLeave: () => doorway.logOut() });
+      hosting?.stop();
+      hosting = followHosting(rpc, { ...at, mount, unmount: closeHosting, clear: () => layerOpen()?.close(), inCall: () => Boolean(doorway.inCall?.()), sayings: () => document.querySelector('body > .sayings') });
+      void mount();
+    }
     ready = true;
     spaces = now;
-    if (node) node.rpc.asked = (type, params, answer) => { if (type === JOIN || (type === MAKE.space && params.name !== PASSING && params.name !== DRAFT_NAME)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };
+    now.onRefused(() => spaces === now && void tokenOver());
+    node?.rpc.onRefused(() => node === beside && void tokenOver());
+    if (node) node.rpc.asked = (type, params, answer) => { hosting?.asked(type, params, answer); if (type === JOIN || (type === MAKE.space && params.name !== PASSING && params.name !== DRAFT_NAME)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };
     making.look();
     // Which spaces there are, before it is asked whether the one somebody is in is one of them.
     if (back) await Promise.race([list, new Promise((ok) => setTimeout(ok, 5000))]);
@@ -294,21 +354,21 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const signer = new Proposing(DOOR, 'coasys-browser');
     signer.node = at;
     signer.chooseId = chooseId;
-    return new Staying({
+    const mine = new Staying({
       appId: 'coasys-browser', signer, capabilities: ASK[kind],
       appInfo: { name: APP, description: kind === 'read' ? 'Shows your spaces. Reads only.' : 'Shows your spaces, and writes in them what you write.' },
     });
+    ears.set(mine, signer);
+    return mine;
   };
   /** What becomes of the session one is in. */
   const follow = (mine: Staying) => {
     mine.addEventListener('renewblocked', () => {
-      button('renew').hidden = false;
-      say('Your session ends soon.');
-      dialog.showModal();
+      if (session === mine) due.blocked(mine);
     });
     mine.addEventListener('authstatechange', (e) => {
       if ((e as CustomEvent).detail !== 'unauthenticated' || session !== mine) return;
-      void run('', async () => (await leave(), `Your session ended. ${last.get() ? 'One press signs you in again.' : 'Connect again.'}`)).then(() => dialog.open || dialog.showModal());
+      void ended(mine);
     });
   };
   /** To the node of the session one has. It may be slow or away: then it is waited for, and nothing is forgotten. */
@@ -384,8 +444,8 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   renewed.add((token) => {
     spaces?.renew(token);
     node?.renew(token);
-    if (!button('renew').hidden) dialog.close();
-    button('renew').hidden = true;
+    due.forget();
+    clearQuiet();
     const held = session?.held();
     if (held) kept.save(held);
   });
@@ -446,7 +506,36 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   button('again').onclick = button('anew').onclick = doorway.signIn;
   button('other').onclick = doorway.other;
   dialog.addEventListener('close', () => choosing && ((choosing = false), show()));
-  button('renew').onclick = () => void session?.renewNow().then(() => dialog.close(), (e: Error) => say(e.message));
+  // Inside the press, so the window may open. Nothing is said unless the renewal is refused.
+  document.addEventListener('click', (event) => {
+    const mine = session;
+    const ear = mine && ears.get(mine);
+    const held = mine?.held();
+    if (!mine || !ear || !held) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.('button[name=leave], button[name=continue], dialog.logout')) return;
+    if (!due.take(mine)) return;
+    void quietly({
+      expiresAt: held.expiresAt,
+      renew: () => {
+        ear.signed = false;
+        let error: Error | undefined;
+        ear.failed = (e) => { error = e; };
+        const pending = mine.renewNow();
+        return pending.then(() => {
+          ear.failed = undefined;
+          if (error) throw error;
+          const now = mine.held();
+          if (ear.signed && (!now || now.expiresAt <= held.expiresAt)) throw new Error('refused');
+        });
+      },
+    }).then((result) => {
+      if (session !== mine) return;
+      if (result.sentence) due.refused(mine);
+      // begin() does nothing while a session is held. signIn opens the identity window inside this press.
+      showQuiet($<HTMLElement>('.quiet'), result, () => { clearQuiet(); doorway.signIn(); });
+    });
+  }, true);
   button('leave').onclick = () => doorway.logOut();
 
   show();

@@ -71,6 +71,10 @@ export class Ad4mSpaces {
   /** The speech model of this node, for what is said into this computer. */
   hears = (): ReturnType<Writer['hears']> => this.writer?.hears() ?? Promise.resolve({ why: 'This connection is for reading only.' });
   transcribe = (...a: Parameters<Writer['transcribe']>): ReturnType<Writer['transcribe']> => this.writer!.transcribe(...a);
+  /** The node refused the token on the line of these spaces. */
+  onRefused(refused: (why: string) => void): void {
+    this.reader.onRefused(refused);
+  }
   renew(token: string): void {
     this.token = token;
     this.reader.renew(token);

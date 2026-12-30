@@ -32,6 +32,7 @@ import type { Place } from '../panels/side';
 import { nameField, Board, ByTime, type Column, Fixed, Group, hangsOn, type Lens, type Rel, type Section, type Sift, isOn, fits as fitsSift, treeRel, WHOLE } from '../panels/things';
 import { HEAD, node, page, part, textOf, type Tree } from '../engine/tree';
 import { DRAFT_NAME } from '../me/public';
+import { News } from './news';
 
 /** `data` is the canvas, `list` the same things as rows. */
 export type Mode = 'view' | 'data' | 'list' | 'raw';
@@ -130,12 +131,8 @@ export interface Seen { id: string; name: string; hue: number; side: LandSide; k
 export const overIn = (t: Tree): Over | undefined => { const it = part(t, 'WAY'); return it && { way: String(it[1]) as Over['way'], name: textOf(it, 'NAME') ?? '', host: textOf(it, 'HOST') ?? '' }; };
 /** A space with so few things shows them without groups, and goes on doing so up to the second number. */
 const FEW = { first: 8, stay: 24 };
-/** So many new things at once are told in one line. */
-const MANY = 5;
 /** So long a space has to say that something was put somewhere. After that it was not. */
 const ANSWER = 8000;
-/** So long it is said who moved something. */
-const SAID = 7000;
 /** How a level stands while somebody is in it. The places are parts of its width and height, so that they hold when the window changes. */
 interface Stood { at: Map<string, Spot>; /** The way it is arranged and the window it is for. */ key: string; step: number; pins: Map<string, string>; known: Set<string>; since?: string; /** How many there were when I came in, and how many more there are now. */ count: number; grown: number }
 
@@ -212,10 +209,8 @@ export class Levels {
   private before = new Map<string, Stood>();
   /** By level: the lines between its items, how many belong to each and whether they stand beside it, who had no room, and who waits for what it belongs to. */
   private drawn = new Map<string, { lines: [string, string][]; kids: Map<string, { n?: number; beside: boolean; more: number }>; /** Those that stand under what somebody opened. */ under?: Set<string>; /** The ways of its lines, when it stands as a tree of all of it. */ map?: Drawing; ways?: Map<string, Spot[]>; right?: boolean; tops?: number; at?: Map<string, Spot>; why: Map<string, string>; folded: number; waits: number; items: Item[]; pins: Map<string, Pin>; all: number }>();
-  /** Things that came since I was here, that I have not touched; those there were too many of to show; and who moved what. */
-  private fresh = new Set<string>();
-  private away = new Map<string, Set<string>>();
-  private moved = new Map<string, { who: string; until: number }>();
+  /** What came while I was away, and who moved a thing. */
+  private came: News;
   /** Somebody else moved something, or something came: the change is one movement. */
   gliding = false;
   field: Field = WIDE;
@@ -275,6 +270,7 @@ export class Levels {
   };
 
   constructor(private port: Port, private setting: Setting) {
+    this.came = new News({ told: () => this.told() });
     for (const s of [...setting.sources, ...(setting.node ? [setting.node] : []), ...(setting.beneath ?? [])]) port.watch(s, this.changed);
   }
   private changed = (): void => {
@@ -410,7 +406,7 @@ export class Levels {
   /** Somebody is here. A space asks its executor for nothing before that: level 0 may hold a hundred. */
   arrived(path: string[]): void {
     // Who comes in finds each level as everybody does. What came while one looked had taken the next free place.
-    for (const id of [...this.stood.keys()]) if (!path.includes(id)) this.stood.delete(id), this.before.delete(id), this.away.delete(id), this.cache.delete(id), this.see(id);
+    for (const id of [...this.stood.keys()]) if (!path.includes(id)) this.stood.delete(id), this.before.delete(id), this.came.drop(id), this.cache.delete(id), this.see(id);
     // A space one is in now is the map of all of it: what was worked out for it from outside is not that.
     if (this.setting.one) for (const id of path) if (!this.path.includes(id)) this.cache.delete(id);
     this.path = path;
@@ -1120,13 +1116,13 @@ export class Levels {
     const about = this.asleep(source) || !address ? undefined : this.kindAt(source, t);
     const colour = address ? about?.colour : (part(t, 'COLOUR')?.[1] as number | undefined);
     const members = t[3].filter((m) => m[0] === 'MEMBER');
-    const moved = this.moved.get(id);
+    const mover = this.came.mover(id);
     return {
       ...plain, look, ...(this.sameId(id) === id ? {} : { face: this.sameId(id) }), form: look === 'card' ? 'card' : 'disc', ...(kids ? { kids } : {}), ...(typeof colour === 'number' ? { hue: colour } : {}),
       ...(members.length ? { faces: members.map((m) => { const ofDid = textOf(m, 'BOT_OF'); return { did: String(m[1]), name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE'), ...(ofDid ? { ofName: botName(this.ownerName(source, ofDid)) } : {}) }; }) } : {}),
       ...(look === 'ring' && !this.asleep(source) && this.live?.(id) ? { glow: true } : {}),
-      ...(this.fresh.has(id) ? { fresh: true } : {}), ...(this.unread?.(id) ? { news: true } : {}),
-      ...(moved && moved.until > Date.now() ? { said: `${moved.who} moved this` } : {}),
+      ...(this.came.isFresh(id) ? { fresh: true } : {}), ...(this.unread?.(id) ? { news: true } : {}),
+      ...(mover ? { said: `${mover} moved this` } : {}),
       ...(level !== this.root && drawn?.pins.has(id) ? { pinned: true } : {}),
       ...(address ? this.word(source, t, about, id) : { line: this.sayPlace(source, t, members) }),
     };
@@ -2463,14 +2459,12 @@ export class Levels {
       if (r?.[0] === 'RECORD' && now.since !== undefined && textOf(r, 'BY') !== me && later(textOf(r, 'AT'), now.since)) news.push(l.child);
       if (was) this.gliding = true;
     }
-    if (news.length >= MANY) this.away.set(id, new Set([...(this.away.get(id) ?? []), ...news]));
-    else for (const i of news) this.fresh.add(i);
+    this.came.note(id, news);
     for (const [p, at] of said) {
       const who = by.get(p);
       if (was && who !== undefined && who !== me && !samePin(was.pins.get(p), at)) {
-        this.moved.set(p, { who: who ? this.person(source, who) : 'Somebody', until: Date.now() + SAID });
+        this.came.movedBy(p, who ? this.person(source, who) : 'Somebody');
         this.gliding = true;
-        setTimeout(() => this.told(), SAID + 50);
       }
     }
     now.pins = said;
@@ -2504,16 +2498,14 @@ export class Levels {
   /** What came while I was away, when it is too much to be marked one by one. */
   news(id: string): number {
     this.links(id);
-    return this.away.get(id)?.size ?? 0;
+    return this.came.count(id);
   }
   showNews(id: string, show: boolean): void {
-    if (show) for (const i of this.away.get(id) ?? []) this.fresh.add(i);
-    this.away.delete(id);
-    this.told();
+    this.came.show(id, show);
   }
   /** I have looked at it. */
   touch(id: string): void {
-    if (this.fresh.delete(id)) this.told();
+    this.came.touch(id);
   }
   /** How many there was no room for, and how many wait for what they belong to. */
   left(id: string): { folded: number; waits: number; loose: number } {

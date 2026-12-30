@@ -119,7 +119,7 @@ describe('the revoke confirm screen', () => {
 
   it('says "leave empty for now" only on a picker that starts empty', async () => {
     await openOn([]);
-    expect(picker().closest('label')?.textContent).toBe('Missing since (leave empty for now)');
+    expect(picker().closest('label')?.textContent).toBe('If you ticked one: missing since (empty means now)');
   });
 
   it('after the rotation without its revoke, retries only the revoke, with a time the person may correct', async () => {
@@ -159,6 +159,7 @@ describe('the revoke confirm screen', () => {
       devices: [{ keyId: 'd2', name: 'Phone', kind: 'app', lockOut: true }],
       note: null,
     });
+    document.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked = true;
     picker().value = '2026-11-20T08:00';
     Array.from(document.querySelectorAll('button'))
       .find((b) => b.textContent === 'Restore')!
@@ -183,8 +184,8 @@ describe('the revoke confirm screen', () => {
       note: null,
     });
     const boxes = Array.from(document.querySelectorAll<HTMLInputElement>('input[type=checkbox]'));
-    // The laptop is still in hand: it stays.
-    boxes[1].checked = false;
+    // Nothing starts ticked. The phone was lost; the laptop is still in hand.
+    boxes[0].checked = true;
     document.querySelector<HTMLInputElement>('input[placeholder="Home desktop"]')!.value = 'Desk';
     Object.defineProperty(picker(), 'validity', { value: { badInput: true }, configurable: true });
     const restore = () =>
@@ -246,6 +247,7 @@ describe('the time a revoke is retried from', () => {
 
   it("after a restore, starts from the restore's time for the devices it locked out", async () => {
     const sent = await restoreThen(['d3', 'd2']);
+    for (const box of document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) box.checked = true;
     picker().value = '2026-11-20T08:00';
     press('Restore');
     await vi.waitFor(() => expect(document.body.textContent).toContain('Devices not revoked yet'));
@@ -258,6 +260,7 @@ describe('the time a revoke is retried from', () => {
 
   it('starts empty for devices the time was not picked for', async () => {
     await restoreThen(['d4']);
+    for (const box of document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) box.checked = true;
     picker().value = '2026-11-20T08:00';
     press('Restore');
     await vi.waitFor(() => expect(document.body.textContent).toContain('Device not revoked yet'));
@@ -489,6 +492,7 @@ describe('on a phone, which cannot date a revocation', () => {
       note: null,
     });
     noTimeAsked();
+    document.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked = true;
     press('Restore');
 
     expect(sent).toHaveLength(1);

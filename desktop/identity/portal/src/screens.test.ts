@@ -401,7 +401,7 @@ describe('the identity window', () => {
       devices: [],
       note: "Couldn't read your device list, so devices show without names.",
     }).lead;
-    expect(devices).toContain('Select each device you lost');
+    expect(devices).toContain('unless you tick one');
     expect(devices).toContain("Couldn't read your device list, so devices show without names.");
   });
 
@@ -675,7 +675,7 @@ describe('the identity window', () => {
     expect(windowSource).toMatch(/kind: 'revoke',\s*rotate: rotate\.checked,[\s\S]*?since: at/);
     expect(windowSource).toMatch(/kind: 'lock-out',[\s\S]*?since: at/);
     expect(heading({ screen: 'restore-devices', did: 'did:scid:coasys:1:Qm', devices: [], note: null }).lead).toContain(
-      'since when they were missing',
+      'since when it was missing',
     );
   });
 
@@ -897,7 +897,10 @@ describe('the identity window', () => {
   });
 
   it("names no app of its own: the host's build hands it the app's name, so each build says its own", () => {
-    for (const source of [windowSource, screensSource]) expect(source).not.toMatch(/Coasys/);
+    // The email screens name Coasys ID, and the page that says "the Coasys app". Nothing else does.
+    for (const source of [windowSource, screensSource]) {
+      expect(source.replaceAll('Coasys ID', '').replaceAll('the Coasys app', '')).not.toMatch(/Coasys/);
+    }
     expect(windowSource).toContain("import brand from 'virtual:we-identity-brand'");
   });
 

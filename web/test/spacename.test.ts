@@ -34,6 +34,39 @@ test('a joined space is called what its own record says, which can come later, a
   x.space.dispose();
   assert.equal(x.watched(), 0);
 });
+test('once its own record is known, only a name or an address of that record makes it ask again', async () => {
+  const x = new Executor({ shared: true, name: URL });
+  x.named = 'Lantern';
+  x.record = 'own';
+  titleOf(x);
+  await settle(LOOK);
+  assert.equal(titleOf(x), 'Lantern');
+  const asks = x.nameAsks;
+  x.link({ source: 'a note', predicate: 'we://name', target: word('Not a space') });
+  x.link({ source: 'other', predicate: 'we://url', target: word('elsewhere') });
+  x.link({ source: 'other', predicate: TYPE, target: 'we://Space' });
+  await settle(LOOK);
+  assert.equal(x.nameAsks, asks, 'what other records say is not asked about');
+  x.named = 'Lantern Commons';
+  x.link({ source: 'own', predicate: 'we://name', target: word('Lantern Commons') });
+  await settle(LOOK);
+  assert.equal(x.nameAsks, asks + 1);
+  assert.equal(titleOf(x), 'Lantern Commons');
+  x.space.dispose();
+});
+test('while its own record is not known, a record that says it is a space makes it ask', async () => {
+  const x = new Executor({ shared: true, name: URL });
+  titleOf(x);
+  await settle(LOOK);
+  const asks = x.nameAsks;
+  x.named = 'Lantern';
+  x.record = 'own';
+  x.link({ source: 'own', predicate: TYPE, target: 'we://Space' });
+  await settle(LOOK);
+  assert.equal(x.nameAsks, asks + 1);
+  assert.equal(titleOf(x), 'Lantern');
+  x.space.dispose();
+});
 test('a name one gave it oneself stays, and nobody asks for another', async () => {
   const x = new Executor({ shared: true, name: 'My own word' });
   x.named = 'Lantern';

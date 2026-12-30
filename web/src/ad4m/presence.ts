@@ -23,7 +23,7 @@ export interface Lines {
 }
 const HERE = 'https://coasys.org/sdna/presence#here';
 const BEAT = 'https://coasys.org/sdna/presence#beat';
-export const EVERY = { beat: 10_000, look: 3000, /** Three beats and a bit. */ gone: 35_000, /** So long after somebody asked last it goes on looking. */ rest: 60_000 };
+export const EVERY = { beat: 10_000, look: 15_000, /** Three beats and a bit: more than two looks, so one look that fails loses nobody. */ gone: 35_000, /** So long after somebody asked last it goes on looking. */ rest: 60_000 };
 
 /** Who is at any place of a space now, for who is not in it: two looks are needed, some time apart, to know that somebody's number goes up. */
 export class Glimpse {

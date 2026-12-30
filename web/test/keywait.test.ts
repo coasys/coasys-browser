@@ -92,3 +92,38 @@ test('a 403 stops asking that place, and another answer does not', async () => {
   assert.equal(await asked({ code: 403, message: 'forbidden' }), 1);
   assert.equal(await asked({ code: 500, message: 'later' }), 2);
 });
+
+/** How many times the open place has asked after so many rounds of {@link POLL_MS}. `says`: how many entries its status holds at the n-th answer. */
+async function polled(says: (n: number) => number, rounds: number[]): Promise<number[]> {
+  mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] });
+  try {
+    let calls = 0;
+    const status = async () => held(says(++calls));
+    const space = new Ad4mSpace({ onGap: () => () => {} } as never, { uuid: 'u', name: 'x', sharedUrl: 'neighbourhood://x' }, () => {}, { status } as never);
+    const settle = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+    space.watchKey(true);
+    await settle();
+    const counts: number[] = [];
+    for (const n of rounds) {
+      for (let i = 0; i < n; i++) (mock.timers.tick(POLL_MS), await settle());
+      counts.push(calls);
+    }
+    space.dispose();
+    return counts;
+  } finally {
+    mock.timers.reset();
+  }
+}
+
+test('a place that waits for no key is asked in its first moments only', async () => {
+  const [first, later] = await polled(() => 0, [QUIET_MS / POLL_MS, 10]);
+  assert.equal(first, QUIET_MS / POLL_MS + 1);
+  assert.equal(later, first, 'then nobody asks');
+});
+
+test('a place is asked as long as its key is awaited, and no more once it came', async () => {
+  // The key comes with the eighth answer.
+  const [waiting, after] = await polled((n) => (n < 8 ? 2 : 0), [6, 10]);
+  assert.equal(waiting, 7, 'asked all the while it waits');
+  assert.equal(after, 8, 'the answer that says it came is the last');
+});

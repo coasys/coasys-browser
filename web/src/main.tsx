@@ -27,7 +27,6 @@ import { icon } from './appearance/icon';
 import { door } from './ad4m/door';
 import { doorway } from './workspace/way';
 import { BEGIN } from './app/brand';
-import { CONNECT } from './app/universe';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './workspace/meter';
@@ -47,7 +46,7 @@ import './map/map.css';
 import './dna/dna.css';
 import { MapCall } from './calls/mapcall';
 import { MemorySpace } from './workspace/memory';
-import { type Device, MySide, type Opens, SAYS } from './home/myside';
+import { MySide, SAYS } from './home/myside';
 import { MapView } from './map/mapview';
 import { appLink, askToJoin, followed, forgetWhere, keepWhere, takeLink, wanted, whereWas } from './workspace/goto';
 import { JOIN } from './node/description';
@@ -109,16 +108,13 @@ import { Flows } from './how/flow';
 import { HowShared } from './how/how';
 import type { LogLine } from './how/page';
 import type { Status as HowStatus } from './how/words';
-import { type Layer, layer, layerOpen } from './me/layer';
-import { byHand, canHere, desktopStep, identityPage, keyUrl, thisHand, whenSeen, type Holder, type IdentityPage, type KeyAct } from './me/id';
-import { mePage, type KeyPlan, type Part, PARTS } from './me/page';
+import { layerOpen } from './me/layer';
 import { askDraft, draftBar } from './me/draft';
 import { hostSaid, SAYS as PUBLIC } from './me/public';
 import { openPublicDraft, publishPublic, reviewPublic, seePublic, throwPublic } from './node/publicDraft';
-import type { Change, MeKnown } from './me/words';
 import { file, names } from './engine/trees';
 import { onHostSettings, openHostPages } from './panels/hostOpen';
-import { homeOf, PAGES, type Place, Sheet } from './panels/sheet';
+import { Sheet } from './panels/sheet';
 import { remembered } from './app/remembered';
 import { peopleIn, Side } from './panels/side';
 import { atOnce, Hang } from './kinds/hang';
@@ -131,6 +127,7 @@ import { Visited, type Was } from './visited';
 import { Asked, type Left } from './asked';
 import { GREETING, Hello } from './hello';
 import { CallRoom } from './callroom';
+import { Account } from './account';
 
 const q = new URLSearchParams(location.search);
 const num = (name: string, fallback: number) => (q.has(name) ? Number(q.get(name)) : fallback);
@@ -867,16 +864,9 @@ sheets.door = () => { layerOpen()?.close(); document.querySelector<HTMLButtonEle
 // The program around this page runs its host itself. Else a guest has an agent of their own at somebody's host, and all others act for the host's own.
 sheets.whose = () => (offline() || !carrier?.host ? undefined : host || (CHECKS && q.has('machine')) ? 'program' : carrier.host.caller.role === 'tenant' ? 'guest' : 'own');
 sheets.can = (noun, deed) => carrier?.host?.verdictOn(noun, deed);
-let hostIs: { of: string; name?: string; byCoasys: boolean; url: string } | undefined;
-sheets.who = () => {
-  const url = carrier?.url;
-  if (!url || !carrier?.host) return undefined;
-  if (hostIs?.of !== url) {
-    hostIs = { of: url, url, byCoasys: false };
-    void carrier.host.who().then((it) => { if (hostIs?.of === url) hostIs = { of: url, url, ...it }, Sheet.lookAll(); }, () => {});
-  }
-  return hostIs;
-};
+/** Me, the host and this app. Made with the sheet; until then who the host is is not known. */
+let accountEarly: Account | undefined;
+sheets.who = () => accountEarly?.who();
 sheets.redraw = () => { plane.swap(); tell(); };
 sheets.anew = () => { layerOpen()?.close(); void doorway.anew(); };
 sheets.at = () => { const d = device(); return d && { name: d.name, says: SAYS[d.state] }; };
@@ -1178,186 +1168,49 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('mouseup', (e) => { if (e.button !== 3 && e.button !== 4) return; e.preventDefault(); if (layerOpen()) e.button === 3 && layerOpen()!.back(); else void walk(e.button === 3 ? -1 : 1); });
 
-/** Who I am: as a space that knows me says it, or as the node does. */
-const me = (): { name: string; did: string; hue: number; picture?: string } => {
-  const did = (carrier && shown === world && world.me(split(world.node).source)) || '';
-  // What the node says of its own agent, then what a space knows.
-  const own = carrier && shown === world ? sheets.open(split(world.node).source, '') : null;
-  if (own && textOf(own, 'CALLED')) return { name: textOf(own, 'CALLED')!, did, hue: hueOf(did || 'me'), picture: textOf(own, 'PICTURE') };
-  const known = did ? world.known(did) : undefined;
-  return { name: known?.name || 'Me', did, hue: hueOf(did || 'me'), picture: known?.picture };
-};
-/** Whether the picture can be chosen from here. */
-const canPicture = (): boolean => {
-  if (offline()) return false;
-  const { source } = split(world.node);
-  const one = sheets.open(source, 'Profile')?.[3].find((r) => r[0] === 'RECORD');
-  return Boolean(one && world.panel(`${source}|${coded(String(one[1]))}`)?.fields.some((f) => f.name === 'picture' && f.write));
-};
 /** No node is connected, and there is no machine under the page: what stands for a node then is an example. */
 const offline = (): boolean => !host && !(CHECKS && q.has('machine')) && split(world.node).source === EXAMPLE;
 sheets.offline = () => (offline() ? { going: doorway.way.now === 'going' ? doorway.way.host : undefined } : undefined);
-/** Whether this sign-in may write who I am, as the host says. Nothing while that is not known. */
-const mayMe = (): boolean | undefined => {
-  if (offline()) return undefined;
-  const { source } = split(world.node);
-  const one = sheets.open(source, 'Profile')?.[3].find((r) => r[0] === 'RECORD');
-  return one ? canPicture() : undefined;
-};
-/** Changes my name, my picture or the line about me where everybody reads them: why not, or nothing. */
-const saveMe = async (change: Change): Promise<string> => {
-  const { source } = split(world.node);
-  const one = sheets.open(source, 'Profile')?.[3].find((r) => r[0] === 'RECORD');
-  if (!one) return 'Your host does not answer. Nothing was changed.';
-  const { name, ...rest } = change;
-  const no = await world.does(source, String(one[1]), 'edit', { ...rest, ...(name === undefined ? {} : named(name, Boolean(textOf(one, 'last')))) });
-  if (no) return `It was not changed: ${no.replace(/\.$/, '')}.`;
-  await carrier?.faceNow().catch((e) => console.warn('my face', e));
-  hearMe(joins);
-  return '';
-};
-/** A part of me that waits for a sign-in that may change it: one comes back to it, and to the place one was in. */
-const AGAIN = 'me-again';
-const waitsFor = (): Part | undefined => PARTS.find((p) => p === sessionStorage.getItem(AGAIN));
 // ---- three places, one press each from my side: Me, My host, This app ----
-
-/** What stands in a layer is made when it opens, and let go when it closes. `body`: where the pages one deep of Me go. */
-let sheet: { it: Sheet; of: string; stop: () => void } | undefined;
-const sheetNow = (): Sheet | undefined => sheet?.it;
-/** What of a page somebody was sent to. */
-let aim = '';
-const noSheet = (): void => { sheet?.stop(); sheet?.it.dispose(); sheet = undefined; };
-const inSheet = (place: Place, page: string, body: HTMLElement): void => {
-  const sources = [...new Set([split(world.node).source, ...MACHINES])];
-  const of = `${place} ${sources.join()}`;
-  if (sheet?.of !== of) {
-    noSheet();
-    const it = new Sheet(world, sheets, sources, place, body, toPlace);
-    const stops = sources.map((x) => watch(x, () => it.look()));
-    sheet = { it, of, stop: () => stops.forEach((f) => f()) };
-  }
-  sheet!.it.go(page, aim);
-  aim = '';
-};
-const layers = Object.fromEntries((['host', 'app'] as const).map((place) => {
-  const it: Layer = layer(place, `${place}-title`, (page) => inSheet(place, page, it.body), noSheet);
-  document.body.append(it.el);
-  return [place, it];
-})) as Record<'host' | 'app', Layer>;
+/** The public perspective, opened from Me. Filled in once that exists. */
+let editTheDraft = (): void => {};
+const account = new Account({
+  line: () => joins,
+  read: (line) => readMe(line),
+  named,
+  offline,
+  program: () => Boolean(host),
+  signedIn: () => carrier,
+  live: () => shown === world,
+  world,
+  soon: (get, ms) => soon(get, ms),
+  editPublic: () => editTheDraft(),
+  toPlace: (name) => toPlace(name),
+});
+accountEarly = account;
+const layers = account.layers;
+const meLayer = account.page;
+const sheetNow = (): Sheet | undefined => account.sheet();
 /** To one thing of the host or of this app, by its name, or to a place itself. */
 function toPlace(name: string): void {
   // The pages of who hosts others lie over all of the window.
   if (name === 'host-pages') return layerOpen()?.close(), openHostPages();
-  const { place, page, focus = '' } = homeOf(name);
-  aim = focus;
-  if (place === 'me' && offline()) return layers.app.open();
-  const it = place === 'me' ? meLayer : layers[place];
-  if (it.opened && it.page === page) sheet?.it.go(page, focus), (aim = '');
-  else it.open(page);
+  account.go(name);
 }
 /** The host is another, or none is there any more: what is open is drawn of that one. */
-const newHost = (): void => {
-  const now = layerOpen();
-  if (!now || !sheet) return;
-  if (now === layers.host || now === layers.app) inSheet(now === layers.host ? 'host' : 'app', now.page, now.body);
-};
-/** The same host the sign-in page uses. A universe can name its own identity page: see `identityPage`. */
-const SIGN_IN = CONNECT;
-let meKnown: MeKnown = {};
-let meTicket = 0;
-/** Filled in once Me exists. A press never lands before that. */
-let hearMe = (_line?: Rpc): void => {};
-const identityOf = async (): Promise<IdentityPage | undefined> => {
-  let universe: { identityServices?: string | null } | null | undefined;
-  if (joins) {
-    try {
-      const info = await joins.call('runtime.info') as { universe?: { identityServices?: string | null } | null };
-      universe = info?.universe;
-    } catch { /* the sign-in host remains */ }
-  }
-  return identityPage(universe, SIGN_IN, import.meta.env.DEV || CHECKS);
-};
-/** The identity page, asked for when Me is read: a press on a phone can not wait for the host. */
-let idAt: IdentityPage | undefined;
-/** The line it was asked over. */
-let idLine: Rpc | undefined;
-/** The devices the program listed for a removal, as the names were shown. */
-let toRemove: NonNullable<Holder['devices']> = [];
-/** The program around this page, when it has an identity window. */
-const keeper = () => {
-  const bridge = (window as { coasysHost?: { step?: (step: object) => Promise<{ no?: string } | void>; person?: () => Promise<unknown>; state?: () => Promise<{ person?: Holder | null }> } }).coasysHost;
-  return bridge?.step ? bridge : undefined;
-};
-/** The web page for an act, for a phone or as a code. A page that is not known says so, and gets no recovery phrase. */
-const toPage = (page: IdentityPage, act: KeyAct): KeyPlan | undefined => {
-  if (!page.known && act === 'phrase') return undefined;
-  return { where: byHand(thisHand()) ? 'phone' : 'computer', url: keyUrl(page.origin, act), ...(page.known ? {} : { unknown: new URL(page.origin).host }) };
-};
-const inProgram = async (bridge: NonNullable<ReturnType<typeof keeper>>, page: IdentityPage, act: KeyAct, index?: number): Promise<KeyPlan | undefined> => {
-  await bridge.person?.();
-  const holder = (await bridge.state?.())?.person;
-  // Where this computer can not do it, the phone can: the same code as on any computer.
-  const phone = (): KeyPlan | undefined => { const plan = toPage(page, act); return plan && { ...plan, where: 'computer', inProgram: true }; };
-  const url = keyUrl(page.origin, act);
-  if (!canHere(act, holder, meKnown.id)) return phone();
-  if (act === 'remove' && index === undefined) {
-    toRemove = holder!.devices ?? [];
-    return { where: 'choose', url, names: toRemove.map((d) => d.name || 'A device') };
-  }
-  const step = desktopStep(act, index === undefined ? undefined : toRemove[index]?.keyId);
-  if (!step) return phone();
-  try { if ((await bridge.step!(step))?.no !== undefined) return phone(); }
-  finally { if (joins) hearMe(joins); }
-  return { where: 'program', url };
-};
-/** A master-key act. In the program it is the identity window. Otherwise the identity page, for a phone or as a code. */
-const onKey = (act: KeyAct, index?: number): KeyPlan | undefined | Promise<KeyPlan | undefined> => {
-  const bridge = keeper();
-  if (!bridge && idAt) return toPage(idAt, act);
-  return identityOf().then((page) => (!page ? undefined : bridge ? inProgram(bridge, page, act, index) : toPage(page, act)));
-};
-/** Me: my picture, my name, my Coasys ID, my devices and my key log. */
-let editTheDraft = (): void => {};
-const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, out: () => (host || !carrier ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]), again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()), key: onKey, editPublic: () => editTheDraft() });
-document.body.append(meLayer.el);
-/** What is known of me, with whether this sign-in may change it: the host says that a moment later. */
-let mayNow: boolean | undefined;
-/** The domain of an identity page that is not known. */
-const otherPage = (): string | undefined => (idAt && !idAt.known ? new URL(idAt.origin).host : undefined);
-const meTold = (): void => { mayNow = mayMe(); meLayer.show({ ...meKnown, ...(mayNow === undefined ? {} : { may: mayNow }), ...(otherPage() ? { otherPage: otherPage() } : {}) }); };
+const newHost = (): void => account.newHost();
+/** Who I am: as a space that knows me says it, or as the host does. */
+const me = (): { name: string; did: string; hue: number; picture?: string } => account.me();
+/** A sign-in came or went: Me is read again over this line. */
+const hearMe = (line?: Rpc): void => account.hear(line);
+/** A part of me that waits for a sign-in that may change it. */
+const waitsFor = (): ReturnType<Account['waits']> => account.waits();
 /** Here again with a new sign-in: the part one wanted to change is open. */
-const backToMe = async (): Promise<void> => {
-  const what = waitsFor();
-  if (!what || !(await soon(() => mayMe() !== undefined, 20_000))) return;
-  sessionStorage.removeItem(AGAIN);
-  opens('me');
-  meTold();
-  meLayer.edit(what);
-};
-hearMe = (line?: Rpc): void => {
-  const turn = ++meTicket;
-  const tell = (known: MeKnown): void => { if (turn === meTicket) (meKnown = known), meTold(); };
-  // What one host named says nothing of another.
-  if (line !== idLine) (idLine = line), (idAt = undefined);
-  if (!line) return meLayer.close(), tell({});
-  // Drawn anew only where that changes what Me shows: what was read before could stand over a change just made.
-  void identityOf().then((page) => { if (turn !== meTicket) return; const was = otherPage(); idAt = page; if (otherPage() !== was) meTold(); });
-  void readMe(line).then(tell, () => {});
-};
-// Coming back from the identity page, or to this one, reads the key log again. A message from that window is not a way in.
-whenSeen(() => { if (meLayer.opened && joins) hearMe(joins); });
+const backToMe = (): Promise<void> => account.back();
 /** Where I, my device and this app are opened. All ways there lead over this, so that they can lead to other pages. */
-const opens = (what: Opens): void => {
-  // What was read of me at the sign-in is shown at once, and asked for again.
-  if (what === 'me' && !offline()) return meTold(), meLayer.open(), void (joins && hearMe(joins));
-  toPlace(what === 'device' ? 'host' : 'app');
-};
+const opens = (what: Parameters<Account['opens']>[0]): void => account.opens(what);
 /** The device I am connected to, or on the way to. */
-const device = (): Device | undefined => {
-  const [kept, { way }] = [shown === world ? world.carrier() : undefined, doorway];
-  if (kept) return { name: kept.here ? 'This computer' : kept.host || way.host || 'My host', here: kept.here, state: way.away ? 'away' : 'on' };
-  return way.now === 'going' ? { name: way.host ?? 'My host', here: false, state: way.slow ? 'slow' : 'going' } : undefined;
-};
+const device = (): ReturnType<Account['device']> => account.device();
 mySide = new MySide(stage, plane, world, home, { me: () => { if (!device()) return undefined; const { name, hue, picture } = me(); return { name: name === 'Me' ? '' : name, hue, picture }; }, device, open: opens, begins: offline, begin: () => doorway.begin(), nav, phone, east: () => (phone() || flip.at ? 0 : parseFloat(document.documentElement.style.getPropertyValue('--east')) || 0), shares: () => called.shares, veiled: () => world.reveil(), enter: (id) => void plane.go(world.wayTo(id)), write: () => ask.focus(), changed: () => beside() });
 mySide.givesWay(ask.el);
 world.veils = () => Boolean(mySide?.hides);
@@ -1514,7 +1367,7 @@ function tell(): void {
   });
   switching();
   mySide?.look();
-  if (meLayer.opened && mayMe() !== mayNow) meTold();
+  account.since();
   if (!meter.hidden) meter.textContent = `${lastMotion} · ${c.live} live, ${c.preview} preview, ${c.label} label · ${(1000 / screenInterval()).toFixed(0)} Hz`;
 }
 plane.listeners.path.add((path) => {

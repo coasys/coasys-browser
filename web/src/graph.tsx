@@ -7,7 +7,7 @@
 import '@we/graph-solid/styles';
 
 import { GraphView, type GraphHostBindings } from '@we/graph-solid';
-import { spanningForest } from '@we/schema-shared';
+import { spanningForest } from './own/spanningForest';
 import { createMemo, createSignal, onCleanup, Show } from 'solid-js';
 
 import { engine, open, textOf, type Tree, watch } from './engine';

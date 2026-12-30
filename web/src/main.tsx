@@ -130,6 +130,7 @@ import { type Mode, ONE, Shown } from './workspace/world';
 import { Visited, type Was } from './visited';
 import { Asked, type Left } from './asked';
 import { GREETING, Hello } from './hello';
+import { CallRoom } from './callroom';
 
 const q = new URLSearchParams(location.search);
 const num = (name: string, fallback: number) => (q.has(name) ? Number(q.get(name)) : fallback);
@@ -216,10 +217,10 @@ let tools: Tools | undefined;
 let maybes: Maybes | undefined;
 let callNodes: CallNodes | undefined;
 let callPage: CallPage | undefined;
-/** The call whose page somebody shut. */
-let pageShut = '';
+/** Which page of a call was shut, and the room its strip already took. */
+const callRoom = new CallRoom({ about: () => asked.has('about') });
 /** Whether the page of a call stands beside its canvas. */
-const callBeside = (id: string): boolean => shown === world && world.modeOf(id) === 'data' && Boolean(callPage?.is(id)) && (pageShut !== id || asked.has('about'));
+const callBeside = (id: string): boolean => shown === world && world.modeOf(id) === 'data' && Boolean(callPage?.is(id)) && callRoom.stands(id);
 let showPerson = (_did: string): void => {};
 const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.has('why'), (did) => showPerson(did), () => calls, (source, address, at) => { if (unread.saw(source, address, at)) newsChanged(); }, (source, id) => {
   // On a phone the talk lies over the map: it gives way to what one goes to.
@@ -363,7 +364,6 @@ const hello = new Hello({
   moving: () => plane.moving,
   settle: () => plane.settle(),
 });
-let besideNow = '';
 /** Something is chosen, and the inspector shows it. */
 let pickedNow = false;
 const plane: Plane = new Plane(stage, shown, {
@@ -437,12 +437,7 @@ const called = new Calls(media, ears, () => {
   callers?.look();
   maybes?.look();
   tell();
-  const now = `${besideCall()} ${underCall()}`;
-  if (besideNow === now) return;
-  besideNow = now;
-  // At once, and not when the level is drawn again: what stands at the top makes room for it.
-  document.documentElement.toggleAttribute('data-strip', underCall() > 0);
-  document.documentElement.style.setProperty('--beside-call', `${besideCall()}px`);
+  if (!callRoom.took(besideCall(), underCall())) return;
   if (!plane.moving) plane.settle();
 }, (why) => (say(why), tell()), {
   setup: () => toSetup('ai'),
@@ -748,7 +743,7 @@ const inspector = new Inspector({
 const aboutX = el('button', 'x', '×');
 aboutX.type = 'button';
 aboutX.setAttribute('aria-label', 'Close');
-aboutX.onclick = () => { if (callBeside(plane.current)) pageShut = plane.current; shut('about'); };
+aboutX.onclick = () => { if (callBeside(plane.current)) callRoom.shut(plane.current); shut('about'); };
 dock.append(aboutX, panel.el, inspector.el);
 // Its own page is made below, where all it needs is there.
 hands.told = (id) => !phone() && shown === world && world.modeOf(plane.current) === 'data' && inspector.fits(id);

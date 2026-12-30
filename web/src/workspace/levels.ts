@@ -16,9 +16,9 @@ import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, typ
 import { forest } from '../map/forest';
 import { hanging, type Row, standing } from '../kinds/hanging';
 import { iconName, NEUTRAL } from '../appearance/icon';
-import { branch, byHand, type Hand, landing } from '../map/byhand';
+import { byHand, type Hand } from '../map/byhand';
 import { placed } from '../map/place';
-import { spotOf as readSpot, SPOTS } from '../map/spots';
+import { SPOTS } from '../map/spots';
 import { bandOf, chart, type Chart, NONE as NO_WAY, WAY, type Way, wayOf, YES } from '../map/map';
 import { type Member, type Taker, takerOf, type WhoField, whoField, writtenFor } from '../kinds/takes';
 import { agreed, choiceOf, cssOf, FLOWS, type Mark, marksOf, ringOf, sumUp } from '../kinds/stand';
@@ -32,9 +32,14 @@ import type { Place } from '../panels/side';
 import { nameField, Board, ByTime, type Column, Fixed, Group, hangsOn, type Lens, type Rel, type Section, type Sift, isOn, fits as fitsSift, treeRel, WHOLE } from '../panels/things';
 import { HEAD, node, page, part, textOf, type Tree } from '../engine/tree';
 import { DRAFT_NAME } from '../me/public';
+import { News } from './news';
+import { Pins, samePin, samePlace } from './pins';
+import { Placing } from './placing';
+import { coded, EXAMPLES, split, Visit } from './visit';
+import { type Mode, Views } from './views';
 
-/** `data` is the canvas, `list` the same things as rows. */
-export type Mode = 'view' | 'data' | 'list' | 'raw';
+export { coded, EXAMPLES, split };
+export type { Mode };
 
 /** What the levels need of the sources, by name. */
 export interface Port {
@@ -117,8 +122,6 @@ const FILES = /\b(picture|image|photo|photograph|avatar|thumbnail|icon|logo|cove
 const isFile = (...names: (string | undefined)[]): boolean => names.some((x) => x && FILES.test(words(x).replace(/[_-]+/g, ' ')));
 /** So many of these stand round the space by themselves. */
 const ALONE = 12;
-/** The place with what is only there to be looked at. */
-export const EXAMPLES = 'examples|';
 /** What I said about a level, for me alone. `seen`: when I was there last. */
 interface Mine { /** How it stood when I was here, by the way it is arranged and the size of the window: nothing has another place when I come back. */ stood?: Record<string, Kept>; arrange?: Arrange; pins?: Record<string, Pin>; beside?: Record<string, boolean>; /** So many more portions of what hangs on a thing were asked for. */ portions?: Record<string, number>; /** A level that has more than fits, and stands as a tree of all of it. */ forest?: boolean; /** As a list or as a canvas, when I chose it. */ show?: 'list' | 'canvas'; /** The list was offered here once. */ offered?: boolean; only?: boolean; seen?: string; /** Of a space: it shows its things, and not a group for each kind. */ few?: boolean; /** SEAM(map-m2) The map stands as a tree. */ tree?: boolean; /** Of the first level: where each place stands, and how windows of other sizes have them. */ spots?: Record<string, LandSpot>; fits?: Record<string, Record<string, Fitted>> }
 interface Kept { step: number; at: Record<string, Spot>; pins: Record<string, string> }
@@ -130,12 +133,8 @@ export interface Seen { id: string; name: string; hue: number; side: LandSide; k
 export const overIn = (t: Tree): Over | undefined => { const it = part(t, 'WAY'); return it && { way: String(it[1]) as Over['way'], name: textOf(it, 'NAME') ?? '', host: textOf(it, 'HOST') ?? '' }; };
 /** A space with so few things shows them without groups, and goes on doing so up to the second number. */
 const FEW = { first: 8, stay: 24 };
-/** So many new things at once are told in one line. */
-const MANY = 5;
 /** So long a space has to say that something was put somewhere. After that it was not. */
 const ANSWER = 8000;
-/** So long it is said who moved something. */
-const SAID = 7000;
 /** How a level stands while somebody is in it. The places are parts of its width and height, so that they hold when the window changes. */
 interface Stood { at: Map<string, Spot>; /** The way it is arranged and the window it is for. */ key: string; step: number; pins: Map<string, string>; known: Set<string>; since?: string; /** How many there were when I came in, and how many more there are now. */ count: number; grown: number }
 
@@ -153,22 +152,6 @@ const hangsOf = (g: Tree): Set<string> => new Set((part(g, 'HANGS')?.[3] ?? []).
 const LOOKS: Record<string, string> = { PERSPECTIVE: 'closed', NEIGHBOURHOOD: 'ring', GROUP: 'soft', RECORD: 'card', EXPRESSION: 'card', LANGUAGE: 'card' };
 /** Kinds of action that have a place of their own, and are not on the rim. */
 const PLACED = ['create', 'edit', 'add', 'put', 'take', 'place', 'be', 'leave', 'judge', 'find', 'rules', 'install', 'say', 'back', 'look'];
-
-// ---- the id of a level: `source|address`, a page of a group as `source|address@from`, a field as `source|address/.name`, an empty circle as `source|address/+action`, a word of what a place is as `source|address/?word` ----
-
-/** An address inside an id: the signs that ids are cut at are written as codes. */
-const CODES: Record<string, string> = { '%': '%25', '|': '%7C', '@': '%40', '~': '%7E', '#': '%23', '/': '%2F' };
-export const coded = (address: string): string => address.replace(/[%|@~#/]/g, (c) => CODES[c]);
-const plain = (text: string): string => text.replace(/%(25|7C|40|7E|23|2F)/g, (_, c: string) => String.fromCharCode(parseInt(c, 16)));
-
-export function split(id: string): { source: string; address: string; from: number; field?: string; make?: string; word?: string } {
-  const [source, rest = ''] = id.replace(/~\d+$/, '').split('|');
-  const [all, word] = rest.split('/?');
-  const [before, make] = all.split('/+');
-  const [whole, field] = before.split('/.');
-  const [address, from] = whole.replace(/#.*$/, '').split('@');
-  return { source, address: plain(address), from: Number(from ?? 0), field: field && plain(field), make: make && plain(make), ...(word === undefined ? {} : { word: plain(word) }) };
-}
 
 /** An address with its middle left out: enough to tell two apart. */
 const middle = (s: string, most = 44): string => (s.length > most ? `${s.slice(0, most - 9)}…${s.slice(-8)}` : s);
@@ -203,7 +186,8 @@ const fieldNow = (t: Tree, field: string): unknown => {
 
 export class Levels {
   root = 'home';
-  private mode = new Map<string, Mode>();
+  /** Which way a level is shown. */
+  private choice: Views;
   private cache = new Map<string, Link[]>();
   private trees = new Map<string, Tree | null>();
   private said = new Map<string, Description | null>();
@@ -212,14 +196,19 @@ export class Levels {
   private before = new Map<string, Stood>();
   /** By level: the lines between its items, how many belong to each and whether they stand beside it, who had no room, and who waits for what it belongs to. */
   private drawn = new Map<string, { lines: [string, string][]; kids: Map<string, { n?: number; beside: boolean; more: number }>; /** Those that stand under what somebody opened. */ under?: Set<string>; /** The ways of its lines, when it stands as a tree of all of it. */ map?: Drawing; ways?: Map<string, Spot[]>; right?: boolean; tops?: number; at?: Map<string, Spot>; why: Map<string, string>; folded: number; waits: number; items: Item[]; pins: Map<string, Pin>; all: number }>();
-  /** Things that came since I was here, that I have not touched; those there were too many of to show; and who moved what. */
-  private fresh = new Set<string>();
-  private away = new Map<string, Set<string>>();
-  private moved = new Map<string, { who: string; until: number }>();
+  /** What came while I was away, and who moved a thing. */
+  private came: News;
+  /** What I put somewhere for all, until the space says so too. */
+  private held: Pins;
   /** Somebody else moved something, or something came: the change is one movement. */
   gliding = false;
   field: Field = WIDE;
-  private path: string[] = [];
+  /** The way somebody came, which sources are quiet, and who has been in them. */
+  private visit: Visit;
+  /** Where somebody put a thing by hand, until the place says so too. */
+  private placing: Placing;
+  private get path(): string[] { return this.visit.pathOf(); }
+  private set path(ids: string[]) { this.visit.setPath(ids); }
   /** Whether there is a call at a level now, for its look. */
   live?: (id: string) => boolean;
   /** Whether something new was said at a level, or in a space, since I was there. */
@@ -228,14 +217,14 @@ export class Levels {
   unreadIn?: (source: string) => ReadonlySet<string>;
   /** Something to do, pressed on such a page. */
   onDeed?: (source: string, what: string) => void;
-  /** Sources that ask somebody else: nothing is asked of one before somebody is in it. And those somebody has been in. */
-  private quiet = new Set<string>();
-  private entered = new Set<string>();
-  private watched = new Map<string, () => void>();
-  /** Other sources beside the spaces, each one circle at level 0: an executor itself, as a node. */
-  private beside: string[] = [];
+  private get quiet(): Set<string> { return this.visit.quietOf(); }
+  private get entered(): Set<string> { return this.visit.enteredOf(); }
+  /** Other sources beside the spaces, each one circle at level 0. */
+  private get beside(): string[] { return this.visit.besideOf(); }
   /** The group whose empty circles stand at level 0 too: where a new space is made. */
-  private origin = '';
+  private get origin(): string { return this.visit.originOf(); }
+  /** Where somebody is on the way to. */
+  private get ahead(): string | undefined { return this.visit.aheadOf(); }
   /** What was sent from a circle, until the answer has been seen. */
   private sent = new Map<string, { refused?: string }>();
   /** Something was refused: what was typed goes back to the circle it was typed in. */
@@ -275,6 +264,68 @@ export class Levels {
   };
 
   constructor(private port: Port, private setting: Setting) {
+    this.came = new News({ told: () => this.told() });
+    this.held = new Pins(ANSWER);
+    this.visit = new Visit({
+      root: () => this.root,
+      node: () => this.setting.node,
+      sources: () => this.setting.sources,
+      examples: () => Boolean(this.setting.examples),
+      started: (source) => this.setting.start.some((s) => split(s.id).source === source),
+      one: () => Boolean(this.setting.one),
+      changed: this.changed,
+      dropCache: (id) => { this.cache.delete(id); },
+      watch: (source, look) => this.port.watch(source, look),
+      open: (source, address, ask) => this.port.open(source, address, ask),
+      read: () => READ,
+      spoken: (i) => this.spoken(i),
+      showsBrought: (id) => this.showsBrought(id),
+      viewChosen: (id) => this.choice.picked(id) === 'view',
+      onMap: (source, id) => Boolean(this.whole(source)?.at.has(id)),
+      held: (id, source) => this.trees.get(id) ?? this.port.open(source, '', HEAD),
+      watchKey: () => this.port.watchKey,
+    });
+    this.placing = new Placing(ANSWER, {
+      tree: (source) => Boolean(this.mine(source, '').tree),
+      spots: (source) => this.port.open(source, SPOTS),
+      asleep: (source) => this.asleep(source),
+      one: () => Boolean(this.setting.one),
+      map: (level) => this.map(level),
+      field: () => this.field,
+      sending: <T>(title: string, run: () => T): T => this.sending(title, run),
+      send: (source, address, action, values) => this.port.send(source, address, action, values),
+      answerTo: (source, receipt) => this.port.answerTo(source, receipt),
+      trouble: (why) => { this.trouble?.(why); },
+      changed: this.changed,
+    });
+    this.choice = new Views(HEAP, {
+      root: () => this.root,
+      node: () => this.node,
+      startView: (id) => this.start(id)?.view,
+      isSpace: (id) => this.isSpace(id),
+      tree: (id) => this.tree(id),
+      quiet: (source) => this.quiet.has(source),
+      asleep: (source) => this.asleep(source),
+      forSpaces: () => this.setting.forSpaces,
+      asks: (view) => this.setting.asks(view),
+      fits: (what, source) => this.setting.fits(what, source),
+      hasCard: () => Boolean(this.setting.card),
+      card: (kind, size, source) => this.setting.card?.(kind, size, source),
+      others: (kind, size, source) => this.setting.others?.(kind, size, source),
+      hasBrought: () => Boolean(this.setting.brought),
+      brought: (what, source) => this.setting.brought!(what, source),
+      one: () => Boolean(this.setting.one),
+      examples: () => Boolean(this.setting.examples),
+      mapped: (id) => Boolean(this.map(id)),
+      listed: (id) => this.listed(id),
+      onPath: (id) => this.path.includes(id),
+      onWhole: (source, id) => Boolean(this.whole(source)?.at.has(id)),
+      dropCache: (id) => { this.cache.delete(id); },
+      keep: (source, address, change) => this.keep(source, address, change),
+      kept: (source, address) => this.mine(source, address),
+      speaks: (source, address) => this.speaks(source, address),
+      arrangeShow: (source, address) => this.arrangeOf(source, address).show,
+    });
     for (const s of [...setting.sources, ...(setting.node ? [setting.node] : []), ...(setting.beneath ?? [])]) port.watch(s, this.changed);
   }
   private changed = (): void => {
@@ -291,14 +342,7 @@ export class Levels {
    * `spaces` are quiet until somebody goes in, `beside` are not, and `origin` is the group where a new one is made.
    */
   connect(spaces: string[] = [], beside: string[] = [], origin = ''): void {
-    this.origin = spaces.length || beside.length ? origin : '';
-    this.quiet = new Set(spaces);
-    this.beside = beside;
-    for (const source of this.entered) if (!this.quiet.has(source)) this.entered.delete(source);
-    for (const [source, end] of this.warming) if (!this.quiet.has(source)) end();
-    for (const [source, stop] of this.watched) if (!beside.includes(source) && !this.entered.has(source)) stop(), this.watched.delete(source);
-    for (const source of beside) this.follow(source);
-    this.changed();
+    this.visit.connect(spaces, beside, origin);
   }
   /** A source that is always here from now on, with a circle at the start. One that was here is read again. */
   protected include(source: string): void {
@@ -311,55 +355,28 @@ export class Levels {
   }
   /** The views are others: everything is looked at again. */
   protected again = (): void => this.changed();
-  private follow(source: string): void {
-    if (!this.watched.has(source)) this.watched.set(source, this.port.watch(source, this.changed));
-  }
   /** The node one is connected to, or the example. It is not a circle: it is what carries them, and has a page. */
   get node(): string {
-    return `${this.beside[0] ?? this.setting.node ?? ''}|`;
+    return this.visit.nodeId();
   }
   /** Whether what a level shows is still there to be asked. */
   has(id: string): boolean {
-    const { source } = split(id);
-    return id === this.root || id === EXAMPLES || source === this.setting.node || this.setting.sources.includes(source) || this.beside.includes(source) || this.quiet.has(source);
+    return this.visit.has(id);
   }
   /** The way to a level from the first one: what is there to be looked at is in a place of its own. */
   wayTo(...ids: string[]): string[] {
-    const first = split(ids[0] ?? '').source;
-    return [this.root, ...(this.setting.examples && ids[0] !== EXAMPLES && this.setting.start.some((s) => split(s.id).source === first) ? [EXAMPLES] : []), ...ids];
+    return this.visit.wayTo(...ids);
   }
   /**
    * With one map for all there is no level for a kind: whoever is sent to one comes to the map of the space, and there only things of that
    * kind are lit. A kind that hangs on nothing but itself has a place on the map, and one with a view of its own is that.
    */
   along(path: string[]): string[] {
-    if (!this.setting.one) return path;
-    return path.filter((id, i) => {
-      const { source, address, from } = split(id);
-      if (!address || path[i - 1] !== `${source}|` || this.asleep(source)) return true;
-      const t = this.port.open(source, address, HEAD);
-      if (t?.[0] !== 'GROUP' || this.showsBrought(id) || this.mode.get(id) === 'view' || this.whole(source)?.at.has(id)) return true;
-      if (i === path.length - 1 && !from && !address.includes(':')) this.wish = { level: `${source}|`, kind: textOf(t, 'OF') ?? address };
-      return address.includes(':');
-    });
+    return this.visit.along(path);
   }
-  private wish?: { level: string; kind: string };
-  /** Where somebody was last, by source, and when it was left. */
-  private was = new Map<string, number>();
   /** A space nobody has been in for some minutes is a plain circle again, so that nothing asks it for its content. */
   leave = (path: string[], after = 3 * 60_000): void => {
-    const here = new Set(path.map((id) => split(id).source));
-    for (const source of this.entered) {
-      if (here.has(source)) this.was.delete(source);
-      else if (!this.was.has(source)) this.was.set(source, Date.now());
-      else if (Date.now() - this.was.get(source)! >= after) {
-        this.entered.delete(source);
-        this.was.delete(source);
-        this.watched.get(source)?.();
-        this.watched.delete(source);
-        this.changed();
-      }
-    }
+    this.visit.leave(path, after);
   };
   /** The free part of the screen: what fits, and how big, goes by it. */
   setField(f: Field): boolean {
@@ -373,79 +390,33 @@ export class Levels {
   get narrow(): boolean {
     return this.field.w * this.field.px < 640;
   }
-  /** Where somebody is on the way to: what it holds is asked for, as if they were there. */
-  private ahead?: string;
-  /** Those that are asked before one is there. */
-  private warming = new Map<string, () => void>();
   /**
    * One is on the way to a place of a node: what its map needs is asked for already, and nothing is drawn of it. Without this the
    * questions began when the camera stood still, and what came first was a wait.
    */
   warm(source: string): void {
-    if (!this.quiet.has(source) || this.entered.has(source) || this.warming.has(source)) return;
-    const asked = new Set<string>();
-    const ask = (): void => {
-      if (this.entered.has(source)) return end();
-      const t = this.port.open(source, '');
-      // Its kinds are known: how many there are of each comes beside the first of them.
-      if (!t || !part(t, 'SHAPES')) return;
-      this.port.open(source, SPOTS);
-      for (const i of describe((a, ask) => this.port.open(source, a, ask), '')?.inside ?? []) {
-        if (i.name.endsWith(':') || this.spoken(i) === true) continue;
-        const all = Math.min(READ.most, Number(part(this.port.open(source, i.name, HEAD) ?? HEAD, 'COUNT')?.[1] ?? 0));
-        for (let from = 0; from === 0 || from < all; from += READ.page) if (!asked.has(`${i.name} ${from}`)) asked.add(`${i.name} ${from}`), this.port.open(source, i.name, page(from, READ.page));
-      }
-    };
-    const stop = this.port.watch(source, ask);
-    const late = setTimeout(() => end(), 10_000);
-    const end = (): void => { stop(); clearTimeout(late); this.warming.delete(source); };
-    this.warming.set(source, end);
-    ask();
+    this.visit.warm(source);
   }
   heading(id: string | undefined): void {
-    if (id && !this.path.includes(id)) this.cache.delete(id);
-    this.ahead = id;
-    if (id !== undefined) this.warm(split(id).source);
+    this.visit.heading(id);
   }
   /** Somebody is here. A space asks its executor for nothing before that: level 0 may hold a hundred. */
   arrived(path: string[]): void {
     // Who comes in finds each level as everybody does. What came while one looked had taken the next free place.
-    for (const id of [...this.stood.keys()]) if (!path.includes(id)) this.stood.delete(id), this.before.delete(id), this.away.delete(id), this.cache.delete(id), this.see(id);
+    for (const id of [...this.stood.keys()]) if (!path.includes(id)) this.stood.delete(id), this.before.delete(id), this.came.drop(id), this.cache.delete(id), this.see(id);
     // A space one is in now is the map of all of it: what was worked out for it from outside is not that.
     if (this.setting.one) for (const id of path) if (!this.path.includes(id)) this.cache.delete(id);
     this.path = path;
     // What was filtered is all there again when one comes back.
     for (const [id, b] of this.boards) if (!path.includes(id)) this.boards.delete(id); else if (id !== path[path.length - 1]) b.set({ text: '', kind: '', by: '', state: '', fields: {} });
-    if (this.wish && path.at(-1) === this.wish.level) { const b = this.board(this.wish.level); b.set({ ...b.sift, kind: this.wish.kind }); }
-    this.wish = undefined;
+    const wish = this.visit.takeWish(path.at(-1));
+    if (wish) { const b = this.board(wish.level); b.set({ ...b.sift, kind: wish.kind }); }
     this.cache.delete(path[path.length - 1]);
-    for (const id of path) {
-      const { source } = split(id);
-      if (!this.quiet.has(source) || this.entered.has(source)) continue;
-      this.entered.add(source);
-      this.follow(source);
-      this.changed();
-    }
-    this.holdKeys(path); // SEAM(key-wait)
-  }
-  /** SEAM(key-wait): the shared place one is in, and not every place on the land. */
-  private keyHeld = new Set<string>();
-  private holdKeys(path: string[]): void {
-    const watchKey = this.port.watchKey;
-    if (!watchKey) return;
-    const now = new Set<string>();
-    for (const id of path) {
-      const { source, address } = split(id);
-      if (address || !source || id === this.root) continue;
-      const t = this.trees.get(id) ?? this.port.open(source, '', HEAD);
-      if (t?.[0] === 'NEIGHBOURHOOD') now.add(source);
-    }
-    for (const s of this.keyHeld) if (!now.has(s)) watchKey(s, false);
-    for (const s of now) if (!this.keyHeld.has(s)) watchKey(s, true);
-    this.keyHeld = now;
+    for (const id of path) if (this.visit.enter(split(id).source)) this.changed();
+    this.visit.holdKeys(path); // SEAM(key-wait)
   }
   /** Nobody has been in it: only what it is called is known. */
-  private asleep = (source: string): boolean => this.quiet.has(source) && !this.entered.has(source);
+  private asleep = (source: string): boolean => this.visit.asleep(source);
 
   private start(id: string) {
     return this.setting.start.find((s) => s.id === id.replace(/~\d+$/, ''));
@@ -877,107 +848,36 @@ export class Levels {
 
   /** The view for a level: the one it was put here with, or the one that is FOR its shape or kind. */
   viewOf(id: string): string | undefined {
-    const put = this.start(id)?.view;
-    if (put || id === this.root) return put;
-    const { source, address, field } = split(id);
-    const t = this.tree(id);
-    if (!t || field || split(id).make || split(id).word !== undefined) return undefined;
-    if (this.quiet.has(source) && !address) {
-      // A view that was written for another space fits where the shapes it asks for are.
-      const names = part(t, 'SHAPES')?.[3].map((s) => String(s[1])) ?? [];
-      return this.setting.forSpaces.find((v) => this.setting.asks(v).every((s) => names.includes(s)));
-    }
-    // A shape's view is for the whole group of it; one record gets the view for records.
-    const fit = t[0] === 'GROUP' ? this.setting.fits(textOf(t, 'OF') ?? '', source) : this.setting.fits(t[0], source);
-    // Whatever offers actions, or is a node, can be shown by the view for any record: fields, then what can be done.
-    return fit ?? (part(t, 'CAN')?.[3].length ? 'record' : undefined);
+    return this.choice.viewOf(id);
   }
-
   /** What else shows a level, beside the view above: what somebody brought for its kind, and what is made to show one of them whole. */
   otherViews(id: string): { view: string; card: boolean }[] {
-    const { source, address, field, make, word } = split(id);
-    const t = !address || field || make || word !== undefined || this.asleep(source) ? undefined : this.tree(id);
-    if (!t || !['GROUP', 'RECORD'].includes(t[0])) return [];
-    const [kind, one] = [textOf(t, 'OF') ?? '', t[0] === 'RECORD'];
-    const large = one ? this.setting.card?.(kind, 'large', source) : undefined;
-    return [...(large ? [{ view: large, card: true }] : []), ...(this.setting.others?.(kind, one ? 'large' : '', source) ?? []).map((view) => ({ view, card: one }))];
+    return this.choice.otherViews(id);
   }
   /** Whether the things of a level stand on a map, round or as a tree, when it is not shown as something else. */
   standsOnMap(id: string): boolean {
-    if (id === this.root || id === EXAMPLES || id === this.node) return false;
-    if (this.modeOf(id) === 'data') return Boolean(this.map(id));
-    return Boolean(this.setting.one) && this.modes(id).includes('data') && (id === `${split(id).source}|` || this.holds(id));
+    return this.choice.standsOnMap(id);
   }
-
   /** The fragment a thing is drawn with, if there is one for its kind: by its size on the screen, and whether one is in it. */
   card(id: string, px: number, entered: boolean): string | undefined {
-    const { field, make, word, source } = split(id);
-    if (!this.setting.card || id === this.root || field || make || word !== undefined || this.asleep(source)) return undefined;
-    const t = this.tree(id);
-    if (t?.[0] !== 'RECORD' || (entered && this.modeOf(id) !== 'view')) return undefined;
-    // A suggestion has its two buttons, and what a call spoke of has its number: a view knows of neither.
-    if (!entered && (part(t, 'SUGGESTED') || part(t, 'SAID'))) return undefined;
-    const kind = textOf(t, 'OF') ?? '';
-    // On a level the browser draws the kind and the name, and the fragment what stands under them, when there is room for it.
-    return entered ? this.setting.card(kind, 'large', source) : px >= 170 ? this.setting.card(kind, 'small', source) : undefined;
+    return this.choice.card(id, px, entered);
   }
-
   modes(id: string): Mode[] {
-    if ((id === this.root && this.setting.examples) || id === EXAMPLES) return ['data', 'list'];
-    if (id === this.root || split(id).field || split(id).make || split(id).word !== undefined) return [];
-    const list: Mode[] = this.listed(id) ? ['list'] : [];
-    const view = this.viewOf(id);
-    // One way to look at it, and as a list. A view that was put at a place of its own stays there.
-    if (this.setting.one && !(this.start(id)?.view && !this.isSpace(id)) && !this.showsBrought(id) && this.tree(id)?.[0] !== 'NODE') return ['data', ...list, 'raw'];
-    // The view for any record says less of a space than the space itself does.
-    return view && !(view === 'record' && ['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(this.tree(id)?.[0] ?? '')) ? ['view', 'data', ...list, 'raw'] : ['data', ...list, 'raw'];
+    return this.choice.modes(id);
   }
   modeOf(id: string): Mode {
-    const set = this.mode.get(id);
-    if (set) return set;
-    // A list because I chose it, or because the kind says so and nobody brought a view for it.
-    if (this.shows(id) === 'list' && (this.shows(id, true) !== 'list' || !this.showsBrought(id))) return 'list';
-    if (this.setting.one && (id === `${split(id).source}|` ? id !== this.node : this.holds(id))) return 'data';
-    return this.start(id)?.view || this.hasLarge(id) || this.showsBrought(id) ? 'view' : 'data';
-  }
-  /** Whether a thing is on the map of all of its space: then what one is in is a map too, with something on it or not. */
-  private holds(id: string): boolean {
-    const { source, address, field, make, word } = split(id);
-    if (!address || field || make || word !== undefined || this.asleep(source) || !this.path.includes(`${source}|`)) return false;
-    if (address === HEAP) return true;
-    const m = this.whole(source);
-    return Boolean(m?.at.has(id));
+    return this.choice.modeOf(id);
   }
   /** A group with a view that somebody put there for it. */
   private showsBrought(id: string): boolean {
-    const { source, address, field, make, word } = split(id);
-    if (!this.setting.brought || !address || field || make || word !== undefined || this.asleep(source) || id === this.root || id === EXAMPLES) return false;
-    const t = this.tree(id);
-    return t?.[0] === 'GROUP' && this.setting.brought(textOf(t, 'OF') ?? '', source);
+    return this.choice.showsBrought(id);
   }
   /** What is shown whole when one is in it: a kind with a fragment for that. */
   private hasLarge(id: string): boolean {
-    const { source, field, make, word } = split(id);
-    if (!this.setting.card || field || make || word !== undefined || this.asleep(source)) return false;
-    const t = this.tree(id);
-    return t?.[0] === 'RECORD' && Boolean(this.setting.card(textOf(t, 'OF') ?? '', 'large', source));
+    return this.choice.hasLarge(id);
   }
   setMode(id: string, mode: Mode): void {
-    this.mode.set(id, mode);
-    this.cache.delete(id);
-    if (mode !== 'data' && mode !== 'list') return;
-    // Kept for me, by level. The canvas is what there is without a word about it.
-    const { source, address } = split(id);
-    const home = id === this.root || id === EXAMPLES;
-    this.keep(home ? '' : source, home ? (id === this.root ? '' : id) : address, (m) => { if (mode === 'list') m.show = 'list'; else if (this.shows(id, true) === 'list') m.show = 'canvas'; else delete m.show; });
-  }
-
-  /** As a list or a canvas: as I chose, or else as the kind says. `said`: only what the kind says. */
-  private shows(id: string, said = false): 'list' | 'canvas' | undefined {
-    const { source, address, field, make, word } = split(id);
-    if (id === this.root || id === EXAMPLES) return said ? undefined : this.mine('', id === this.root ? '' : id).show;
-    if (field || make || word !== undefined || this.asleep(source) || !source) return undefined;
-    return (said ? undefined : this.mine(source, address).show) ?? (address && this.speaks(source, address) ? this.arrangeOf(source, address).show : undefined);
+    this.choice.setMode(id, mode);
   }
 
   // ---- the things of a level as rows ----
@@ -1120,13 +1020,13 @@ export class Levels {
     const about = this.asleep(source) || !address ? undefined : this.kindAt(source, t);
     const colour = address ? about?.colour : (part(t, 'COLOUR')?.[1] as number | undefined);
     const members = t[3].filter((m) => m[0] === 'MEMBER');
-    const moved = this.moved.get(id);
+    const mover = this.came.mover(id);
     return {
       ...plain, look, ...(this.sameId(id) === id ? {} : { face: this.sameId(id) }), form: look === 'card' ? 'card' : 'disc', ...(kids ? { kids } : {}), ...(typeof colour === 'number' ? { hue: colour } : {}),
       ...(members.length ? { faces: members.map((m) => { const ofDid = textOf(m, 'BOT_OF'); return { did: String(m[1]), name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE'), ...(ofDid ? { ofName: botName(this.ownerName(source, ofDid)) } : {}) }; }) } : {}),
       ...(look === 'ring' && !this.asleep(source) && this.live?.(id) ? { glow: true } : {}),
-      ...(this.fresh.has(id) ? { fresh: true } : {}), ...(this.unread?.(id) ? { news: true } : {}),
-      ...(moved && moved.until > Date.now() ? { said: `${moved.who} moved this` } : {}),
+      ...(this.came.isFresh(id) ? { fresh: true } : {}), ...(this.unread?.(id) ? { news: true } : {}),
+      ...(mover ? { said: `${mover} moved this` } : {}),
       ...(level !== this.root && drawn?.pins.has(id) ? { pinned: true } : {}),
       ...(address ? this.word(source, t, about, id) : { line: this.sayPlace(source, t, members) }),
     };
@@ -1397,94 +1297,33 @@ export class Levels {
 
   // ---- where somebody put things by hand ----
 
-  private how = (source: string): 'round' | 'tree' => (this.mine(source, '').tree ? 'tree' : 'round');
-  /** What I put somewhere, or let go, until the place says so too. */
-  private put = new Map<string, { x?: number; y?: number; had: string; until: number }>();
-  private putKey = (source: string, how: string, inside: string, address: string): string => JSON.stringify([source, how, inside, address]);
-  /** Those with a spot of their own on a map, by address. `inside`: the thing it is the map of, or nothing for the place. */
-  private spotsAt(source: string, inside: string): Map<string, Hand> {
-    const how = this.how(source);
-    const out = new Map<string, Hand>();
-    for (const t of this.port.open(source, SPOTS)?.[3] ?? []) { if (t[0] !== 'SPOT') continue; const s = readSpot(t); if (s.how === how && s.inside === inside) out.set(s.id, { x: s.x, y: s.y, at: s.at }); }
-    for (const [key, p] of this.put) {
-      const [src, w, ins, id] = JSON.parse(key) as string[];
-      if (src !== source || w !== how || ins !== inside) continue;
-      const now = out.get(id!);
-      const said = now ? `${now.x} ${now.y}` : '';
-      // The place says it too, or somebody put it elsewhere since, or nobody answered.
-      if (Date.now() > p.until || (p.x === undefined ? !now : now && Math.hypot(now.x - p.x, now.y - p.y!) < 1e-4) || said !== p.had) this.put.delete(key);
-      else if (p.x === undefined) out.delete(id!);
-      else out.set(id!, { x: p.x, y: p.y!, at: new Date().toISOString() });
-    }
-    return out;
-  }
   /** The same by their number on a map, in diameters of the level. */
   private hands(source: string, inside: string, at: ReadonlyMap<string, number>): Map<number, Hand> {
-    const { w, h } = this.field;
-    return new Map([...this.spotsAt(source, inside)].flatMap(([id, s]): [number, Hand][] => { const i = at.get(id); return i === undefined ? [] : [[i, { x: s.x * w, y: s.y * h, at: s.at }]]; }));
+    return this.placing.hands(source, inside, at);
   }
   /** Whether things can be put somewhere here, for everybody. */
-  places = (level: string): boolean => { const { source } = split(level); const t = this.asleep(source) ? null : this.port.open(source, SPOTS); return Boolean(t && offered(t).some((a) => a.name === 'spots')) && this.isWholeOrIn(level); };
-  private isWholeOrIn = (level: string): boolean => Boolean(this.setting.one) && Boolean(this.map(level));
+  places = (level: string): boolean => this.placing.places(level);
   /** Whether a hand may take this one: not the heap, and not the one everything here hangs on. */
   takesHand(level: string, id: string): boolean {
-    const m = this.map(level);
-    const i = m?.at.get(id);
-    return m !== undefined && i !== undefined && i !== m.heap && !(m.tops[0] === i && !m.middle) && split(id).address !== '' && this.places(level);
+    return this.placing.takesHand(level, id);
   }
   /** Whether somebody put it where it is; and how many here have a spot. */
   byHand(level: string, id?: string): number {
-    const m = this.map(level);
-    if (!m?.hand) return 0;
-    return id === undefined ? m.hand.reduce((a, b) => a + b, 0) : (m.hand[m.at.get(id) ?? -1] ?? 0);
+    return this.placing.byHand(level, id);
   }
   /** On all maps where one of these has a spot, for who takes them away: how, inside which thing, and which. */
   spotsOf(source: string, ids: ReadonlySet<string>): { how: string; inside: string; node: string[] }[] {
-    const out = new Map<string, { how: string; inside: string; node: string[] }>();
-    for (const t of this.port.open(source, SPOTS)?.[3] ?? []) { if (t[0] !== 'SPOT' || !ids.has(String(t[1]))) continue; const s = readSpot(t); const key = `${s.how} ${s.inside}`; (out.get(key) ?? out.set(key, { how: s.how, inside: s.inside, node: [] }).get(key)!).node.push(s.id); }
-    return [...out.values()];
-  }
-  private spot_(level: string, title: string, nodes: string[], to?: [number, number][]): string | undefined {
-    const { source, address: inside } = split(level);
-    const how = this.how(source);
-    const now = this.spotsAt(source, inside);
-    const r = (v: number): number => Math.round(v * 1e5) / 1e5;
-    const at = to?.map(([x, y]) => [r(x / this.field.w), r(y / this.field.h)] as const);
-    const answer = this.sending(title, () => this.port.send(source, SPOTS, 'spots', { in: how, ...(inside ? { inside } : {}), node: nodes, ...(at ? { x: at.map((p) => p[0]), y: at.map((p) => p[1]) } : {}) }));
-    if (answer[0] !== 'RECEIPT') return refusalText(answer);
-    nodes.forEach((id, k) => { const had = now.get(id); this.put.set(this.putKey(source, how, inside, id), { ...(at ? { x: at[k]![0], y: at[k]![1] } : {}), had: had ? `${had.x} ${had.y}` : '', until: Date.now() + ANSWER }); });
-    void this.port.answerTo(source, answer).then((went) => {
-      if (went?.state === 'done') return;
-      for (const id of nodes) this.put.delete(this.putKey(source, how, inside, id));
-      this.trouble?.(`It could not be put there: ${went?.text ?? 'no answer'}`);
-      this.changed();
-    });
-    this.changed();
-    return undefined;
+    return this.placing.spotsOf(source, ids);
   }
   /** What is sent in here is one step with a name, for who takes it back. */
   sending = <T>(_title: string, run: () => T): T => run();
   /** Somebody let a thing go so far from where it stood, in diameters of the level: there it stays, for everybody, with all that hangs on it. */
   putThere(level: string, id: string, dx: number, dy: number): string | undefined {
-    const m = this.map(level);
-    const i = m?.at.get(id);
-    if (!m || i === undefined) return undefined;
-    // Where all of it will be, when something is still on its way.
-    const to = gliding(m) ?? m;
-    const [a, b] = landing(to, i, dx + m.x[i]! - to.x[i]!, dy + m.y[i]! - to.y[i]!, this.field);
-    const { source, address } = split(level);
-    const has = this.spotsAt(source, address);
-    // Those of its own that were put somewhere go along, too.
-    const all = branch(m, i).filter((k) => k === i || has.has(split(m.things[k]!.id).address));
-    return this.spot_(level, `${clip(m.things[i]!.name, 48)} moved`, all.map((k) => split(m.things[k]!.id).address), all.map((k) => [to.x[k]! + a, to.y[k]! + b]));
+    return this.placing.putThere(level, id, dx, dy);
   }
   /** One goes back to where the map puts it, or all. */
   letBack(level: string, id?: string): string | undefined {
-    const m = this.map(level);
-    if (!m?.hand) return undefined;
-    const all = id === undefined ? m.things.map((_, i) => i).filter((i) => m.hand![i]) : [m.at.get(id) ?? -1].filter((i) => m.hand![i]);
-    if (!all.length) return undefined;
-    return this.spot_(level, id === undefined ? `${all.length} ${all.length === 1 ? 'thing' : 'things'} tidied up` : `${clip(m.things[all[0]!]!.name, 48)} tidied up`, all.map((i) => split(m.things[i]!.id).address));
+    return this.placing.letBack(level, id);
   }
 
   /** From where to where: when a map is another than the one that was drawn last, those that stand elsewhere go there in one movement. */
@@ -2012,7 +1851,7 @@ export class Levels {
     const said = this.arrangeOf(source, address);
     const mine = this.mine(source, address);
     const { pins } = this.pinsAt(source, address, t);
-    for (const [i, p] of this.putting.get(id) ?? []) if (Date.now() > p.until || samePlace(p.pin, pins.get(i)) || !samePlace(p.had, pins.get(i))) this.putting.get(id)!.delete(i); else pins.set(i, JSON.parse(p.pin) as Pin);
+    this.held.cover(id, pins);
     const lines: [string, string][] = [];
     const kids = new Map<string, { n?: number; beside: boolean; more: number }>();
     const why = new Map<string, string>();
@@ -2364,11 +2203,7 @@ export class Levels {
     const said = this.arrangeOf(source, address);
     const { pins, by } = this.pinsAt(source, address, t);
     // Just put there: the space has not answered yet.
-    for (const [i, p] of this.putting.get(id) ?? []) {
-      // It says something else than before, and not what I said: somebody put it elsewhere since.
-      if (Date.now() > p.until || samePlace(p.pin, pins.get(i)) || !samePlace(p.had, pins.get(i))) this.putting.get(id)!.delete(i);
-      else pins.set(i, JSON.parse(p.pin) as Pin), by.delete(i);
-    }
+    this.held.cover(id, pins, by);
     const lines: [string, string][] = [];
     const kids = new Map<string, { n?: number; beside: boolean; more: number }>();
     const why = new Map<string, string>();
@@ -2463,14 +2298,12 @@ export class Levels {
       if (r?.[0] === 'RECORD' && now.since !== undefined && textOf(r, 'BY') !== me && later(textOf(r, 'AT'), now.since)) news.push(l.child);
       if (was) this.gliding = true;
     }
-    if (news.length >= MANY) this.away.set(id, new Set([...(this.away.get(id) ?? []), ...news]));
-    else for (const i of news) this.fresh.add(i);
+    this.came.note(id, news);
     for (const [p, at] of said) {
       const who = by.get(p);
       if (was && who !== undefined && who !== me && !samePin(was.pins.get(p), at)) {
-        this.moved.set(p, { who: who ? this.person(source, who) : 'Somebody', until: Date.now() + SAID });
+        this.came.movedBy(p, who ? this.person(source, who) : 'Somebody');
         this.gliding = true;
-        setTimeout(() => this.told(), SAID + 50);
       }
     }
     now.pins = said;
@@ -2504,16 +2337,14 @@ export class Levels {
   /** What came while I was away, when it is too much to be marked one by one. */
   news(id: string): number {
     this.links(id);
-    return this.away.get(id)?.size ?? 0;
+    return this.came.count(id);
   }
   showNews(id: string, show: boolean): void {
-    if (show) for (const i of this.away.get(id) ?? []) this.fresh.add(i);
-    this.away.delete(id);
-    this.told();
+    this.came.show(id, show);
   }
   /** I have looked at it. */
   touch(id: string): void {
-    if (this.fresh.delete(id)) this.told();
+    this.came.touch(id);
   }
   /** How many there was no room for, and how many wait for what they belong to. */
   left(id: string): { folded: number; waits: number; loose: number } {
@@ -2767,8 +2598,6 @@ export class Levels {
     const { field, make, word, from } = split(id);
     return this.modeOf(level) === 'data' && !field && !make && word === undefined && !from && !id.includes('/!');
   }
-  /** By level: what I put somewhere for all, until the space says so too. */
-  private putting = new Map<string, Map<string, { pin: string; had?: string; until: number }>>();
   /** What hangs on an item, and on that: it goes where the item goes. */
   hangs(level: string, id: string): Set<string> {
     const lines = this.lines(level);
@@ -2805,7 +2634,7 @@ export class Levels {
     for (const [i, p] of spots) { const small = stood?.at.get(i)?.[2]; stood?.at.set(i, [p[0] / f.w, p[1] / f.h, ...(small ? [small] : [])] as Spot); }
     if (place) {
       const had = this.pinsAt(source, address, this.tree(level) ?? HEAD).pins.get(id);
-      this.putting.set(level, (this.putting.get(level) ?? new Map()).set(id, { pin: JSON.stringify(beside ? full : whole), ...(had ? { had: JSON.stringify(had) } : {}), until: Date.now() + ANSWER }));
+      this.held.hold(level, id, JSON.stringify(beside ? full : whole), had ? JSON.stringify(had) : undefined);
     }
     if (place) this.port.send(source, address, 'place', beside && 'by' in pin ? { node: item, beside: pin.by, angle: pin.angle, far: pin.far } : { node: item, ...whole });
     else this.keep(home ? '' : source, home ? level : address, (m) => {
@@ -2821,7 +2650,7 @@ export class Levels {
   letGo(level: string, id: string): void {
     const { source, address } = split(level);
     const item = split(id).address;
-    this.putting.get(level)?.delete(id);
+    this.held.drop(level, id);
     this.stood.get(level)?.at.delete(id);
     this.keep(source, address, (m) => { for (const k of Object.values(m.stood ?? {})) delete k.at[id]; });
     if (this.mine(source, address).pins?.[item]) this.keep(source, address, (m) => { delete m.pins![item]; });
@@ -2997,11 +2826,3 @@ const GLIDE = 320;
 /** One step bigger is so much. */
 const STEP = 0.08;
 const later = (a: string | undefined, b: string): boolean => Boolean(a) && new Date(a!).getTime() > new Date(b).getTime();
-/** The same place, as far as it can be kept: some keep whole numbers only. */
-function samePin(a: string | undefined, b: string): boolean {
-  if (a === undefined || a === b) return a === b;
-  const [p, q] = [JSON.parse(a), JSON.parse(b)] as Record<string, number | string>[];
-  return Object.keys(p).join() === Object.keys(q).join() && Object.entries(p).every(([k, v]) => v === q[k] || (typeof v === 'number' && Math.abs(v - Number(q[k])) < 0.005));
-}
-/** Nobody put it elsewhere since. */
-const samePlace = (was: string | undefined, now: Pin | undefined): boolean => (was === undefined || now === undefined ? was === undefined && now === undefined : samePin(was, JSON.stringify(now)));

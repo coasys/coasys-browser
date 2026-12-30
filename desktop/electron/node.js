@@ -18,6 +18,7 @@ import { executorSpawnEnv } from './we/ipcSender.js';
 import { opened, room } from './care.js';
 import { meter } from './load.js';
 import { pageOpener } from './pageOpener.js';
+import { repin } from './repin.js';
 
 /** How long a first start may spend making the node's folder. The same order as the wait for that first start to answer. */
 export const INIT_TIMEOUT_MS = 600_000;
@@ -94,8 +95,8 @@ export class Node {
   #pages;
 
   /** `secret()` answers the passphrase, `tell` is called with every new state. */
-  constructor({ folder, bin, empty, keeper, version, universe, secret, tell, holochain = true, extra = {}, browse = () => {}, initTimeout = INIT_TIMEOUT_MS }) {
-    Object.assign(this, { folder, bin, empty, keeper, executor: version, universe, secret, tell, holochain, extra, browse, initTimeout });
+  constructor({ folder, bin, empty, keeper, version, commit, universe, secret, tell, holochain = true, extra = {}, browse = () => {}, initTimeout = INIT_TIMEOUT_MS }) {
+    Object.assign(this, { folder, bin, empty, keeper, executor: version, commit, universe, secret, tell, holochain, extra, browse, initTimeout });
   }
   #set(phase, words = '', lines = []) {
     this.state = { ...this.state, phase, words, lines };
@@ -194,6 +195,8 @@ export class Node {
         const base = path.join(data, 'ad4m_db.sqlite');
         if (existsSync(this.empty) && !existsSync(base)) copyFileSync(this.empty, base);
       }
+      const pinned = repin(data, this.commit, this.universe);
+      if (pinned) this.#log?.host('warn', pinned);
       if (this.state.first) this.#set('starting', 'Your node opens its database and the languages it speaks');
       // Once. From then on it is the node's, and written by its settings page. Nobody gets in without being asked for.
       if (!existsSync(config)) keep(config, { auto_permit_cap_requests: false, mcp_enabled: false, local_ai_dir: ai });

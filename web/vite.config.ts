@@ -79,7 +79,7 @@ const connectClient = {
 const speechFile = {
   name: 'speech-worklet',
   generateBundle(this: { emitFile(f: object): string }) {
-    const text = readFileSync(path.resolve(import.meta.dirname, '../.we/packages/module-system/transcribe/src/workletSource.ts'), 'utf8');
+    const text = readFileSync(path.resolve(import.meta.dirname, 'src/own/workletSource.ts'), 'utf8');
     const [, name] = /WORKLET_NAME = '([^']+)'/.exec(text)!;
     const [, code] = /String\.raw`([\s\S]*?)`;/.exec(text)!;
     this.emitFile({ type: 'asset', fileName: 'speech.js', source: code.replace('${WORKLET_NAME}', name) });
@@ -125,9 +125,6 @@ export default defineConfig({
     alias: {
       '@coasys/connect': ad4mDir ? path.join(ad4mDir, 'connect-lib/src/index.ts') : path.resolve(import.meta.dirname, '../.ad4m/connect-lib/src/index.ts'),
       '@we-src/dsInterop': path.join(we, 'app-shell/src/frameworks/solid/dsInterop.ts'),
-      '@we-src/vad': path.join(we, 'module-system/transcribe/src/vad.ts'),
-      '@we-src/worklet': path.join(we, 'module-system/transcribe/src/workletSource.ts'),
-      '@we-src/strip': path.join(we, 'module-system/call/src/strip.ts'),
       '@we-src/functions': path.join(we, 'app-shell/src/shared/sources/index.ts'),
       '@shared': path.join(we, 'app-shell/src/shared'),
     },

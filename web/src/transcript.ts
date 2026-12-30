@@ -4,8 +4,8 @@
  * leaves. Everybody's own node writes down their own microphone and nobody else's, so who said a line is who wrote it.
  * Somebody can leave themselves out. The sound goes to one's own node; We's code tells speech from silence.
  */
-import { LEVEL_EVERY_FRAMES, VAD } from '@we-src/vad';
-import { WORKLET_NAME } from '@we-src/worklet';
+import { LEVEL_EVERY_FRAMES, VAD } from './own/vad';
+import { WORKLET_NAME } from './own/workletSource';
 
 export interface Ears {
   hears(): Promise<{ model?: string; name?: string; why?: string }>;

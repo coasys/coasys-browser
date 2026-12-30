@@ -120,7 +120,7 @@ async function invite(o: Own, v: Row): Promise<unknown> {
 /** The page in a web browser gets the address and no key: its owner signs in there as anywhere, with an ID this node belongs to. */
 async function fromWeb(o: Own): Promise<unknown> {
   const [{ did }, open] = (await Promise.all([o.rpc.call('identity.status'), o.rpc.call('user.multiUserEnabled')])) as [{ did?: string | null }, boolean];
-  if (!did && !open) throw no('Nobody could sign in there: this host belongs to no ID, and it is closed for others. Bring your ID here under “Your identity”, to find your own spaces in the page. Or open the host for others and join it, with spaces of their own');
+  if (!did && !open) throw no('Nobody could sign in there: this host belongs to no ID, and it is closed for others. Restore your ID here under “Your ID”, to find your own spaces in the page. Or open the host for others and join it, with spaces of their own');
   return `${PAGE}/#node=${o.rpc.url} Open this in a web browser on this computer and press Connect. In the window choose the address ${o.rpc.url}. The browser may ask whether the page may reach programs on this computer: allow it.${did ? '' : ' This host belongs to no ID yet, so you come in as a guest: with spaces of your own, and not those of this app.'}`;
 }
 

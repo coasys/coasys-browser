@@ -106,6 +106,11 @@ jobs:
       - name: The refusals of release.sh
         run: bash scripts/test-release.sh
 
+      - name: Copy
+        run: |
+          node scripts/copy-check.mjs --self
+          node scripts/copy-check.mjs
+
       - name: Build
         run: cd web && pnpm build
 

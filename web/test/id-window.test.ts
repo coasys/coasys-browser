@@ -66,8 +66,8 @@ test('each act has its own address, and adding a bot is /me#bot', () => {
   for (const act of KEY_ACTS) assert.match(KEYS[act].sentence, /^Scan this with your phone to /);
   assert.equal(KEYS['add-device'].sentence, 'Scan this with your phone to add a device.');
   assert.equal(KEYS.remove.sentence, 'Scan this with your phone to remove a device.');
-  assert.equal(KEYS.replace.sentence, 'Scan this with your phone to replace the master key.');
-  assert.equal(KEYS.phrase.sentence, 'Scan this with your phone to check the recovery phrase.');
+  assert.equal(KEYS.replace.sentence, 'Scan this with your phone to replace your master key.');
+  assert.equal(KEYS.phrase.sentence, 'Scan this with your phone to enter your recovery phrase.');
   assert.doesNotMatch(KEY_ACTS.map((act) => `${KEYS[act].label}\n${KEYS[act].sentence}`).join('\n'), /\b(abandon|zoo|legal|wine)\b/);
 });
 
@@ -229,8 +229,8 @@ test('with an id, the five acts are buttons and not grey sentences', () => {
     'add-device:Add a device',
     'add-bot:Add a bot',
     'remove:Remove a device',
-    'replace:Replace the master key',
-    'phrase:Check the recovery phrase',
+    'replace:Replace master key',
+    'phrase:Enter recovery phrase',
   ]);
   const text = page.el.textContent ?? '';
   assert.match(text, /Keep it safe/);
@@ -352,9 +352,9 @@ test('a page that is not known is named first, opens at a second press, and gets
   page.el.querySelector<HTMLElement>('[data-key="add-device"]')!.click();
   assert.equal(opens, 0);
   const text = page.el.textContent ?? '';
-  assert.match(text, /This host names another identity page:/);
+  assert.match(text, /This host names another Coasys ID page\./);
   assert.match(text, /coasys\.id\.evil\.com/);
-  assert.match(text, /Never type your 12 words there unless you know this page\./);
+  assert.match(text, /Never enter your recovery phrase there unless you know this page\./);
   const open = page.el.querySelector<HTMLElement>('[data-open]')!;
   assert.equal(open.textContent, `Open ${domain}`);
   open.click();
@@ -369,5 +369,5 @@ test('on a computer the code for such a page is there only after the second pres
   assert.equal(page.el.querySelector('[data-qr]'), null);
   page.el.querySelector<HTMLElement>('[data-open]')!.click();
   assert.equal(page.el.querySelector('[data-qr]')?.getAttribute('data-qr'), `https://${domain}/d`);
-  assert.match(page.el.textContent ?? '', /Never type your 12 words there/);
+  assert.match(page.el.textContent ?? '', /Never enter your recovery phrase there/);
 });

@@ -8,7 +8,7 @@ const NEVER = new Set(['innerhtml', 'outerhtml', 'srcdoc', 'constructor', 'proto
 /** Names whose value is an address, or a list of them. */
 const ADDRESS = new Set(['src', 'srcs', 'srcset', 'href', 'xlink:href', 'action', 'formaction', 'poster', 'image', 'thumbnail', 'data', 'ping', 'cite', 'url']);
 /** What a native element may be given, beside `data-` and `aria-` names. No `class` and no `id`: the page finds its own by them. */
-const NATIVE = new Set(['href', 'target', 'rel', 'download', 'src', 'srcset', 'sizes', 'alt', 'width', 'height', 'loading', 'title', 'role', 'tabindex', 'dir', 'lang', 'hidden', 'for', 'start', 'reversed', 'value', 'style', 'styles']);
+export const NATIVE = new Set(['href', 'target', 'rel', 'download', 'src', 'srcset', 'sizes', 'alt', 'width', 'height', 'loading', 'title', 'role', 'tabindex', 'dir', 'lang', 'hidden', 'for', 'start', 'reversed', 'value', 'style', 'styles']);
 export const nativeName = (name: string): boolean => NATIVE.has(name.toLowerCase()) || /^(data|aria)-[\w.-]+$/i.test(name);
 /** Names whose value We's components write into a style, and those that hold styles by name. */
 const STYLED = /^(bg|background|border|mask|cursor|filter|backdrop|list-?style|clip-?path|fill|stroke)/i;

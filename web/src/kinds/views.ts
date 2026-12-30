@@ -6,7 +6,7 @@
  *
  * Mine are kept on this device, by the kind they are for and the address of the space. No DOM here.
  */
-import { keptIn, type Kept, MOST, type Version, VIEWS } from '../dna/dna';
+import { keptIn, type Kept, MOST, PLACES, type Version, VIEWS } from '../dna/dna';
 import { textOf, type Tree } from '../engine/tree';
 
 /** What the engine does with a text: gives it as a tree, takes it as a view under a name, and says for what it is. */
@@ -15,10 +15,6 @@ export interface Reads {
   add(name: string, text: string): void;
   fits(name: string): string[];
 }
-/** So many nodes may a view have. */
-export const NODES = 4000;
-/** Kinds of place: a view for these would stand over a whole space, and only the browser's own may. */
-const PLACES = ['*', 'PERSPECTIVE', 'NEIGHBOURHOOD', 'NODE', 'GROUP', 'RECORD', 'BAR', 'DESCRIPTION', 'person', 'view'];
 
 export interface Checked { errors: string[]; name: string; whatFor: string; fits: string[]; /** Of a fragment. */ size: '' | 'small' | 'large'; tree?: Tree }
 const count = (t: Tree): number => t[3].reduce((s, c) => s + count(c), 1);
@@ -40,7 +36,7 @@ export function check(text: string, reads: Reads): Checked {
   if (!fits.length) errors.push('It has no FOR: the kind it shows');
   for (const f of fits) if (PLACES.includes(f)) errors.push(`FOR ${f}: only a kind of thing can have a view from outside the browser`);
   if (tree[0] === 'FRAGMENT' && !['small', 'large'].includes(size)) errors.push('A FRAGMENT has the SIZE small or large');
-  if (count(tree) > NODES) errors.push(`It has ${count(tree)} nodes. ${NODES} is the most`);
+  if (count(tree) > MOST.nodes) errors.push(`It has ${count(tree)} nodes. ${MOST.nodes} is the most`);
   const it: Checked = { errors, name: textOf(tree, 'NAME') ?? '', whatFor: textOf(tree, 'WHAT_FOR') ?? textOf(tree, 'HINT') ?? '', fits, size: tree[0] === 'FRAGMENT' ? (size as 'small' | 'large') : '', tree };
   if (!errors.length) {
     try {

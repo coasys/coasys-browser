@@ -4,7 +4,7 @@
  * code; State of affairs comes beside it with one press; the other one makes a topic and an action item about it, which hangs
  * on it, and moves it along its flow; and the sets that stand first in an empty place.
  *
- *   PORT=… AD4M_WORLD=… node scripts/check-newplace.mjs [folder for pictures]      (the world of `people-world.mjs`)
+ *   PORT=… AD4M_WORLD=… WE_DIR=… node scripts/check-newplace.mjs [folder for pictures]      (the world of `people-world.mjs`, and `we-checkout.mjs`)
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,13 +12,14 @@ import { tmpdir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
+import { weCheckout } from './we-checkout.mjs';
 
 const shots = process.argv[2];
 const { ok, end } = counter();
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const [mc, yc] = [world.mira, world.yuki].map((w) => new Ad4mClient(w.url, w.admin));
 const root = path.resolve(import.meta.dirname, '..');
-const we = path.join(root, '.we');
+const we = weCheckout();
 
 /** We's own code, bundled for this check: how it reads a stored shape, and what it installs for a flow. */
 async function ofWe() {

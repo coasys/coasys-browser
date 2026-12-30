@@ -6,10 +6,11 @@ A node is an AD4M executor: the program that keeps the spaces. This page is abou
 
 1. [Your own AD4M spaces](#your-own-ad4m-spaces)
 2. [My host, and the other two places](#my-host-and-the-other-two-places)
-3. [Your host](#your-host)
-4. [From a web browser to the node of the program](#from-a-web-browser-to-the-node-of-the-program)
-5. [As a program, with a node of its own](#as-a-program-with-a-node-of-its-own)
-6. [A new ID, from the program](#a-new-id-from-the-program)
+3. [AI settings and secrets](#ai-settings-and-secrets)
+4. [Your host](#your-host)
+5. [From a web browser to the node of the program](#from-a-web-browser-to-the-node-of-the-program)
+6. [As a program, with a node of its own](#as-a-program-with-a-node-of-its-own)
+7. [A new ID, from the program](#a-new-id-from-the-program)
 
 ## Your own AD4M spaces
 
@@ -95,6 +96,19 @@ folder, its version. The same three calls. A web page has none and says so; `?ma
 `?closed=1` also shows what the caller may not do, with the reason. `?node=all` offers every write the map has for a perspective.
 
 How this is checked: [checks.md](checks.md#the-node-and-the-door).
+
+## AI settings and secrets
+
+Settings › AI & connections is a tree (`trees/node/ai-setup.tree`). What it reads is one thing of the node's port, `AiSetup/-`, made for reading only
+(`web/src/node/own.ts`): the models, the defaults, how the endpoints are, the prompts, what the device can do, the progress, the permissions, what is
+pending and the errors. No endpoint key is in it, and it is not another row in the list.
+
+- A press in the tree asks for a deed (`page.go`). The page looks it up in what the caller can do (`CAN`), and asks for what the deed needs in its own forms.
+- An endpoint key is typed only into such a form: a parameter marked `secret`. The tree and its state never hold it.
+- Saving answers `true`, not what the node returned. Where a save fails, the typed key is cut out of the error.
+- A key field left empty keeps the stored key. "Remove key" clears it.
+- A key is sent only to the address it was set for. A new address needs the key typed again, or removed.
+- Removing the AI on this computer keeps the downloads, unless that is chosen.
 
 ## Your host
 

@@ -1,0 +1,117 @@
+{
+ "name": "Tool Library",
+ "recordTypes": [
+  {
+   "name": "Item",
+   "icon": "wrench",
+   "description": "Something a member lends to the library.",
+   "manifest": {
+    "version": "1",
+    "entities": {
+     "Item": {
+      "extends": "WeNode",
+      "properties": {
+       "name": {
+        "predicate": "we://shape/cartridge-item/name",
+        "type": "string",
+        "required": true,
+        "identity": true
+       },
+       "category": {
+        "predicate": "we://shape/cartridge-item/category",
+        "type": "string",
+        "options": [
+         "garden",
+         "power",
+         "hand",
+         "kitchen",
+         "camping"
+        ],
+        "default": "hand"
+       },
+       "condition": {
+        "predicate": "we://shape/cartridge-item/condition",
+        "type": "string",
+        "options": [
+         "good",
+         "worn",
+         "needs-repair"
+        ],
+        "default": "good"
+       },
+       "description": {
+        "predicate": "we://shape/cartridge-item/description",
+        "type": "string",
+        "control": "textarea"
+       },
+       "owner": {
+        "predicate": "we://shape/cartridge-item/owner",
+        "type": "string"
+       }
+      },
+      "relations": {
+       "photo": {
+        "predicate": "we://shape/cartridge-item/photo",
+        "target": "ImageBlock",
+        "cardinality": "one"
+       }
+      },
+      "display": {
+       "title": "name",
+       "summary": "description"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "Loan",
+   "icon": "handshake",
+   "description": "One member borrowing one item, until a date.",
+   "manifest": {
+    "version": "1",
+    "entities": {
+     "Loan": {
+      "extends": "WeNode",
+      "properties": {
+       "status": {
+        "predicate": "we://shape/cartridge-loan/status",
+        "type": "string",
+        "options": [
+         "requested",
+         "out",
+         "overdue",
+         "returned"
+        ],
+        "default": "requested"
+       },
+       "borrower": {
+        "predicate": "we://shape/cartridge-loan/borrower",
+        "type": "string",
+        "required": true
+       },
+       "dueDate": {
+        "predicate": "we://shape/cartridge-loan/due_date",
+        "type": "datetime"
+       },
+       "note": {
+        "predicate": "we://shape/cartridge-loan/note",
+        "type": "string"
+       }
+      },
+      "relations": {
+       "item": {
+        "predicate": "we://shape/cartridge-loan/item",
+        "target": "Item",
+        "cardinality": "one"
+       }
+      },
+      "display": {
+       "title": "status"
+      }
+     }
+    }
+   }
+  }
+ ]
+}

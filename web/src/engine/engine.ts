@@ -1,13 +1,11 @@
 /** The engine on the page: loads the wasm, holds the trees, and runs one session per mounted view. */
-import { getFunction } from '@we/expressions';
-import { catalogFunctions } from '@we-src/functions';
-
 import { createComponent, render } from 'solid-js/web';
 
 import { asAct, confirmFor, outcome, type Went } from './can';
 import { Drawn, type Patch, View } from './renderer';
 import { words } from '../kinds/names';
 import { type PageSource, part, textOf, type Tree } from './tree';
+import { weFunction } from './we-functions';
 import init, { Engine } from '../wasm/engine_wasm.js';
 
 export { page, part, textOf } from './tree';
@@ -31,16 +29,14 @@ export async function start(): Promise<void> {
   starting = (async () => {
     await init();
     engine = new Engine((name: string, args: string): string | null => {
-      // We's own library and host functions, imported and not copied.
-      const catalog = catalogFunctions[name] as ((o: unknown) => unknown) | undefined;
-      const fn = catalog ? { impl: ([o]: unknown[]) => catalog(o ?? {}) } : getFunction(name);
+      const fn = weFunction(name);
       if (!fn) {
         if (!unknown.has(name)) console.info(`function ${name}: not in this host`);
         unknown.add(name);
         return null;
       }
       try {
-        return JSON.stringify(fn.impl(JSON.parse(args), { context: {} } as never) ?? null);
+        return JSON.stringify(fn(JSON.parse(args)) ?? null);
       } catch (e) {
         console.warn(`function ${name}`, e);
         return null;
@@ -395,7 +391,7 @@ export function mountView(el: HTMLElement, view: string, source: string, host: s
   };
   // Drawn once even for a preview: a preview is a session that has stopped looking.
   session.flush();
-  const dispose = render(() => createComponent(View, { drawn: session.drawn, fire: session.fire, source, tells: (h) => session.would(h), broke }), el);
+  const dispose = render(() => createComponent(View, { drawn: session.drawn, fire: session.fire, source, view, own: () => trust.own(view), tells: (h) => session.would(h), broke }), el);
   // Nothing at all came of it: nobody can tell that from a place with nothing in it.
   if (session.drawn.cells.size <= 1) broke('it draws nothing');
   return {

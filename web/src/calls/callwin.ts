@@ -6,7 +6,7 @@
 import './callwin.css';
 import { mountView } from '../engine/engine';
 import type { Connection } from './ice';
-import { provide } from '../engine/renderer';
+import { lend } from '../components/around';
 import { Tiles } from './tiles';
 
 export type Size = 'small' | 'middle' | 'large';
@@ -41,8 +41,8 @@ export class CallWindow {
     this.tiles.changed.add(() => this.look());
     this.el.hidden = true;
     this.el.append(this.frame, this.said, this.tiles.sounds);
-    provide('CallMedia', () => this.tiles.el);
-    provide('CallConnection', () => this.ice.el);
+    lend('CallMedia', 'callbar', () => this.tiles.el);
+    lend('CallConnection', 'callbar', () => this.ice.el);
     addEventListener('resize', () => this.lay());
     new ResizeObserver(() => this.look()).observe(this.el);
   }

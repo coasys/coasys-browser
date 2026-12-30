@@ -53,7 +53,7 @@ draw('architecture', 'The parts of the browser: the page, the engine, the port, 
   // right
   box(700, 66, 270, 112, TREE, 'Views are trees', ['trees/*.tree, or a text that', 'somebody put into a space']);
   arrow([[835, 184], [835, 224], [440, 224], [440, 262]], TREE);
-  box(700, 268, 270, 158, WE, 'Taken from WE', ['Components, themes, icons.', 'The rules of its expressions.', 'Three templates, turned into', 'trees by a script.']);
+  box(700, 268, 270, 158, WE, 'Taken from WE', ['Components, themes, icons.', 'The rules of its expressions.', 'Three templates,', 'translated into trees.']);
   arrow([[694, 300], [630, 300], [630, 184]], WE); arrow([[694, 390], [476, 390]], WE);
   box(700, 460, 270, 156, PAST, 'Past the port', ['Not trees, on purpose:', '· the sign-in', '· sound and picture of a call', '· sound for the speech model']);
   arrow([[835, 622], [835, 712]], PAST, { both: true });

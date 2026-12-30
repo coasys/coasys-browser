@@ -22,8 +22,6 @@ export default {
     ...config.resolve,
     alias: {
       ...config.resolve?.alias,
-      // The window's stylesheet. The build reads it; the screen does not import the page.
-      '@we/tokens/css': at('../.we/packages/design-system/1-tokens/dist/css/index.css'),
     },
   },
 };

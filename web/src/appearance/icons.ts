@@ -3,8 +3,7 @@
  * whole set of Phosphor (MIT, see NOTICE.md), for a shape may name any of them; one file for each weight, which is
  * loaded when something is drawn in it. A name that is none of theirs is drawn as the neutral one.
  */
-import { setIconResolver } from '@we/primitives';
-
+import { setIconResolver } from '../components/libraries/we';
 import { NEUTRAL } from './icon';
 
 type Set = Record<string, string>;

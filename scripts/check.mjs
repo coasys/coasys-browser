@@ -27,7 +27,7 @@ const bar = (label) => page.locator('.bar').getByText(label, { exact: true }).fi
 
 await page.goto(`http://127.0.0.1:${port()}/`);
 await settle(800);
-ok('starts at level 0, where only what is mine is, and a place with nine examples', (await page.evaluate(() => [window.browser.world.links('home').map((l) => l.child).join(), window.browser.world.links('examples|').length].join())) === 'examples|,9');
+ok('starts at level 0, where only what is mine is, and a place with ten examples', (await page.evaluate(() => [window.browser.world.links('home').map((l) => l.child).join(), window.browser.world.links('examples|').length].join())) === 'examples|,10');
 await into('examples|');
 
 await into('coasys|');

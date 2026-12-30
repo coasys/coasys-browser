@@ -20,11 +20,6 @@ const PAID_ONLY = new Set(['prices', 'wallet']);
 /** What a money button says, instead of sending. The same words as the node's `held` line. */
 export const HELD = 'This browser shows it and does not send it';
 
-export const MARKER = {
-  paid: 'Paid hosting · HoloFuel',
-  free: 'Free hosting · Free for everyone',
-} as const;
-
 export type WizardStep = 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard';
 
 export interface SurfaceInput {

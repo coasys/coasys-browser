@@ -1,0 +1,133 @@
+{
+ "name": "Field Guide",
+ "recordTypes": [
+  {
+   "name": "Species",
+   "icon": "leaf",
+   "description": "A kind of living thing the group records.",
+   "manifest": {
+    "version": "1",
+    "entities": {
+     "Species": {
+      "extends": "WeNode",
+      "interpretationHint": "A species, by its common name, with its scientific name and the group it belongs to.",
+      "properties": {
+       "commonName": {
+        "predicate": "we://shape/cartridge-species/common_name",
+        "type": "string",
+        "required": true,
+        "identity": true
+       },
+       "scientificName": {
+        "predicate": "we://shape/cartridge-species/scientific_name",
+        "type": "string"
+       },
+       "group": {
+        "predicate": "we://shape/cartridge-species/group",
+        "type": "string",
+        "options": [
+         "bird",
+         "mammal",
+         "insect",
+         "plant",
+         "fungus",
+         "reptile"
+        ],
+        "default": "bird"
+       },
+       "status": {
+        "predicate": "we://shape/cartridge-species/status",
+        "type": "string",
+        "options": [
+         "common",
+         "uncommon",
+         "rare",
+         "protected"
+        ],
+        "default": "common"
+       },
+       "description": {
+        "predicate": "we://shape/cartridge-species/description",
+        "type": "string",
+        "control": "textarea"
+       }
+      },
+      "relations": {
+       "photo": {
+        "predicate": "we://shape/cartridge-species/photo",
+        "target": "ImageBlock",
+        "cardinality": "one"
+       }
+      },
+      "display": {
+       "title": "commonName",
+       "summary": "scientificName"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "Sighting",
+   "icon": "binoculars",
+   "description": "One observation of a species, at a place and a time.",
+   "manifest": {
+    "version": "1",
+    "entities": {
+     "Sighting": {
+      "extends": "WeNode",
+      "interpretationHint": "Somebody saw a species somewhere: what, where, when, how many, and how sure they are.",
+      "properties": {
+       "title": {
+        "predicate": "we://shape/cartridge-sighting/title",
+        "type": "string",
+        "required": true
+       },
+       "seenAt": {
+        "predicate": "we://shape/cartridge-sighting/seen_at",
+        "type": "datetime",
+        "required": true
+       },
+       "count": {
+        "predicate": "we://shape/cartridge-sighting/count",
+        "type": "number",
+        "default": 1
+       },
+       "certainty": {
+        "predicate": "we://shape/cartridge-sighting/certainty",
+        "type": "string",
+        "options": [
+         "certain",
+         "likely",
+         "unsure"
+        ],
+        "default": "certain"
+       },
+       "notes": {
+        "predicate": "we://shape/cartridge-sighting/notes",
+        "type": "string",
+        "control": "textarea"
+       }
+      },
+      "relations": {
+       "species": {
+        "predicate": "we://shape/cartridge-sighting/species",
+        "target": "Species",
+        "cardinality": "one"
+       },
+       "place": {
+        "predicate": "we://shape/cartridge-sighting/place",
+        "target": "LocationBlock",
+        "cardinality": "one"
+       }
+      },
+      "display": {
+       "title": "title",
+       "summary": "notes"
+      }
+     }
+    }
+   }
+  }
+ ]
+}

@@ -13,6 +13,8 @@
     "test": "node --test test/*.test.js"
   },
   "devDependencies": {
+    "@we/themes": "npm:@coasys/we-themes@^0.1.0",
+    "@we/tokens": "npm:@coasys/we-tokens@^0.1.0",
     "electron": "44.10.1",
     "electron-builder": "26.18.1",
     "happy-dom": "21.0.4",

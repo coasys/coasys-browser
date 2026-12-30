@@ -28,6 +28,8 @@ import { MapSide } from './mapside';
 import { Tilt } from './tilt'; // SEAM(map-m1)
 import { branch, elbow } from './byhand';
 import { tieOfMap } from './connect';
+import { InHand, type Held } from './inhand';
+export type { Held };
 import { BOX } from './treeplace';
 import { cutWords, roomFor } from './who';
 
@@ -62,11 +64,6 @@ const LEAF = new Path2D('M20.5 3.5C10 3.5 4 8.6 4 15.6c0 1.3.2 2.4.6 3.4C7.200 1
 /** From here on a mark is a word of a field, and not of a flow. */
 const B0 = BANDS.length;
 interface Colours { bands: string[]; /** On the way, from the beginning to the end. */ ramp: string[]; tints: Map<string, string>; /** Of the words of a field that name a colour. */ says: Map<string, string>; text: string; dim: string; line: string; ground: string; flow: string; font: string }
-
-/** A thing in a hand, with all that hangs on it: where it is held, in diameters of the level. */
-export interface Held { id: string; x: number; y: number; /** Where it stood. */ x0: number; y0: number; /** What it would go below, if it were let go now. */ onto?: string; /** It was let go then: from there it goes to its place. */ over?: number; /** It is not at its place before it hangs on this one. */ until?: string; /** The hand of somebody else: where it is drawn follows what they say. */ to?: { x: number; y: number }; late?: number }
-/** So long it goes from the hand to its place, and so long it waits at most. */
-const [LETS, WAITS] = [260, 2500];
 
 /** A point of a bent line: from one end over its bend to the other. */
 const onCurve = ([a, b, c, d, e, f]: [number, number, number, number, number, number], t: number): [number, number] => [(1 - t) ** 2 * a + 2 * t * (1 - t) * c + t * t * e, (1 - t) ** 2 * b + 2 * t * (1 - t) * d + t * t * f];
@@ -282,30 +279,17 @@ export class MapView {
   }
   // ---- in the hand ----
 
-  private helds: Held[] = [];
+  /** What is held, and which things are drawn away from where they hang. */
+  private hands = new InHand({ soon: () => this.soon(), hideTip: () => { this.tip.hidden = true; }, map: () => this.level?.map });
   /** Whether the ground is tipped: then nothing is taken with the hand. */
   get tipped(): boolean { return this.tilt.tips; }
-  take(id: string): Held | undefined {
-    const m = this.level?.map;
-    const i = m?.at.get(id);
-    return m && i !== undefined ? { id, x: m.x[i]!, y: m.y[i]!, x0: m.x[i]!, y0: m.y[i]! } : undefined;
-  }
-  hold(h: Held): void { this.helds = [...this.helds.filter((x) => x.id !== h.id), h]; this.tip.hidden = true; this.soon(); }
+  take(id: string): Held | undefined { return this.hands.take(id); }
+  hold(h: Held): void { this.hands.hold(h); }
   /** It goes to where the map has it, at once or as soon as it hangs on `until`. */
-  letGo(h: Held, until?: string): void { h.onto = undefined; if (until) (h.until = until), (h.late = performance.now() + WAITS); else h.over = performance.now(); this.soon(); }
-  get inHand(): boolean { return this.helds.length > 0; }
+  letGo(h: Held, until?: string): void { this.hands.letGo(h, until); }
+  get inHand(): boolean { return this.hands.some; }
   /** What somebody else has in the hand, by the thing. */
-  theirs(now: Map<string, { x: number; y: number }>): void {
-    for (const [id, to] of now) {
-      const had = this.helds.find((h) => h.id === id);
-      if (had && !had.to) continue;
-      if (had) (had.to = to), (had.over = had.late = undefined);
-      else { const h = this.take(id); if (h) (h.to = to), this.hold(h); }
-    }
-    // They let it go: their word where it stands is on its way.
-    for (const h of this.helds) if (h.to && !now.has(h.id)) h.late ??= performance.now() + 900;
-    if (this.helds.length) this.soon();
-  }
+  theirs(now: Map<string, { x: number; y: number }>): void { this.hands.theirs(now); }
   /** All that hangs on a thing, and itself. */
   branchOf(id: string): Set<string> { const m = this.level?.map; const i = m?.at.get(id); return new Set(m && i !== undefined ? branch(m, i).map((k) => m.things[k]!.id) : [id]); }
   /** Whether a thing takes most of the window. */
@@ -316,31 +300,6 @@ export class MapView {
     const i = m?.at.get(id);
     if (!m || i === undefined || this.al[i]! < 0.1) return undefined;
     return this.extent(m, i);
-  }
-  /** Those that are drawn away from what they hang on: their line goes there, wherever they are. */
-  private loose = new Set<number>();
-  /** What is in a hand is drawn there. `S`: how big the level is drawn. */
-  private inHands(m: Drawing, S: number): void {
-    this.loose.clear();
-    if (!this.helds.length) return;
-    const now = performance.now();
-    const { sx, sy, ex, ey } = this;
-    this.helds = this.helds.filter((h) => {
-      const i = m.at.get(h.id);
-      if (i === undefined) return false;
-      if (h.to) {
-        // From one word of theirs to the next it goes smoothly.
-        (h.x += (h.to.x - h.x) * 0.3), (h.y += (h.to.y - h.y) * 0.3);
-        if (h.late && now > h.late) (h.to = undefined), (h.over = now);
-      } else if (h.until && (m.things[m.by[i]!]?.id === h.until || now > h.late!)) (h.until = undefined), (h.over = now);
-      const u = h.over === undefined ? 0 : soft(0, 1, (now - h.over) / LETS);
-      if (u >= 1) return false;
-      const [dx, dy] = [(h.x - m.x[i]!) * S * (1 - u), (h.y - m.y[i]!) * S * (1 - u)];
-      for (const k of branch(m, i)) (sx[k]! += dx), (sy[k]! += dy), (ex[k]! += dx), (ey[k]! += dy);
-      this.loose.add(i);
-      if (h.to || h.until || h.over !== undefined) this.soon();
-      return true;
-    });
   }
   /** In the tree: where a thing would stand under this one, below the last that hangs on it. The line for it lies over the boxes. */
   slotAt(id: string, onto: string): { x: number; y: number; w: number } | undefined {
@@ -353,21 +312,6 @@ export class MapView {
     // Clear of the ring round the one it goes below.
     return last === undefined ? { x: this.sx[t]! - w * 0.38, y: this.sy[t]! + h / 2 + 16, w } : { x: this.sx[last]! - w / 2, y: this.sy[last]! + h / 2 + 5, w };
   }
-  /** Where it would hang if it were let go now: a line to that one. */
-  private aims(m: Drawing, c: Colours): void {
-    const { ctx, sx, sy } = this;
-    for (const h of this.helds) {
-      const [i, t] = [m.at.get(h.id), h.onto === undefined ? undefined : m.at.get(h.onto)];
-      if (i === undefined || t === undefined) continue;
-      ctx.save();
-      ctx.strokeStyle = ctx.fillStyle = c.bands[DONE]!;
-      ctx.lineWidth = 2.4;
-      ctx.lineCap = 'round';
-      if (!(this.boxed && this.isBox(m, t))) { ctx.setLineDash([7, 6]); ctx.beginPath(); ctx.moveTo(sx[t]!, sy[t]!); ctx.lineTo(sx[i]!, sy[i]!); ctx.stroke(); }
-      ctx.restore();
-    }
-  }
-
   /** What is drawn at a point of the window, for a press; with `near`, or so many pixels beside it. `but`: not one of these. */
   idAt(x: number, y: number, near = 0, but?: ReadonlySet<string>): string | undefined {
     if (!this.on || this.plane.moving) return undefined;
@@ -603,7 +547,7 @@ export class MapView {
     if (this.world.stepLay(m)) this.soon();
     const fade = this.world.lineFade(it.path.at(-1)!);
     // Before anything is written: what is asked for after that makes the page work out all of it again.
-    if (!this.plane.moving && !this.helds.length) {
+    if (!this.plane.moving && !this.hands.some) {
       this.covers = [...document.querySelectorAll('.viewswitch, .rail, .map-side, .side-in, .dock, .west, .tools, .askline, .writer, .sift, .since, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
       const css = getComputedStyle(document.documentElement);
       const [west, call, right, low] = ['--west', '--beside-call', '--east', '--line-room'].map((n) => parseFloat(css.getPropertyValue(n)) || 0) as [number, number, number, number];
@@ -671,7 +615,7 @@ export class MapView {
       });
     }
     if (bare) for (let i = 0; i < n; i++) al[i]! *= bySize(sr[i]! * 2);
-    if (here && ke === 0) this.inHands(m, S);
+    if (here && ke === 0) this.hands.place(m, S, sx, sy, ex, ey);
     const out = this.world.siftedOut(it.path.at(-1)!);
     // Not saved yet: paler, till the node has it.
     for (let i = 0; i < n; i++) if (m.things[i]!.waits) al[i]! *= 0.5;
@@ -693,7 +637,7 @@ export class MapView {
     else if (fade > 0.03) this.lines(m, middle, whole * (1 - ke) * fade * veil, c); // SEAM(map-m2)
     if (fade > 0.03 || this.boxed) this.ties(m, rest ? [this.hover, chosen ?? -1] : [], c);
     if (middle) this.middle(m, middle, sums, whole * (1 - ke) * veil, c);
-    this.aims(m, c);
+    this.hands.aim(m, c, ctx, sx, sy, this.isBox);
     // Points first, many of one colour at once; then the orbs over the lines that lead to them.
     const by = new Map<string, number[]>();
     const orbs: number[] = [];
@@ -734,7 +678,7 @@ export class MapView {
     this.whoTakes(m, title);
     this.names(m, middle, c, into, ke);
     if (ke === 0) this.shine(m, c);
-    this.beside_(m, rest && !this.plane.moving && !this.helds.length && !this.places.whole(this.plane.current) ? chosen : undefined);
+    this.beside_(m, rest && !this.plane.moving && !this.hands.some && !this.places.whole(this.plane.current) ? chosen : undefined);
     ctx.globalAlpha = 1;
     this.people.follow(true); // SEAM(map-m4)
     this.edges = undefined;
@@ -765,7 +709,7 @@ export class MapView {
       if (!p.length || al[i]! < 0.03) return;
       const up = m.by[i]!;
       const [x, y] = [sx[i]!, sy[i]!];
-      const free = this.loose.has(i) && up >= 0 && m.box!.w[up]! > 0;
+      const free = this.hands.held(i) && up >= 0 && m.box!.w[up]! > 0;
       if (free) p = elbow(this.sides(m, up), this.sides(m, i));
       const S = free ? 1 : this.sr[i]! / m.r[i]!;
       const [x0, y0] = [x + p[0]! * S, y + p[1]! * S];
@@ -1574,8 +1518,8 @@ export class MapView {
       const a = this.al[i]! * (m.below[i] ? 1 : this.cardly(m, i));
       e.style.opacity = a > 0.99 ? '' : a.toFixed(2);
       e.toggleAttribute('data-chosen', i === chosen);
-      e.toggleAttribute('data-held', this.loose.has(i));
-      e.toggleAttribute('data-over', this.loose.has(i) && this.helds.some((h) => h.onto && m.at.get(h.id) === i));
+      e.toggleAttribute('data-held', this.hands.held(i));
+      e.toggleAttribute('data-over', this.hands.over(m, i));
     }
     for (const [i, e] of this.cards) if (!keep.has(i)) e.remove(), this.cards.delete(i);
   }

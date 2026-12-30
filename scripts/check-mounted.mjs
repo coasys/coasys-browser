@@ -57,6 +57,10 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
   await p.go('hall|');
   const where = await p.at();
   await near(p, id);
+  // A chosen thing has its strip beside it: that and the zoom are of the map.
+  await p.page.evaluate((i) => window.browser.map.choose(i), id);
+  // The panel opens, and the map makes room for it.
+  await p.settle(REST);
   await open(p, id);
   await p.shot('open');
   const got = await p.page.evaluate(seen);
@@ -64,6 +68,8 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
   const covers = !got.none && Math.abs(got.x - page.x) <= 24 && Math.abs(got.y - page.y) <= 24 && Math.abs(got.w - page.w) <= 24 && Math.abs(got.h - page.h) <= 24;
   ok(`${theme} ${width}: the view opened from a thing covers the page`, covers, got);
   ok(`${theme} ${width}: Back is there and can be pressed`, got.back === 'Back' && got.label === 'Back' && got.hit && (width >= 700 || got.tall >= 40), got);
+  const on = await p.page.evaluate(() => [...document.querySelectorAll('.map-strip, .zoomer, .map-steps')].filter((e) => !e.hidden && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map((e) => e.className));
+  ok(`${theme} ${width}: nothing of the map lies on the open view`, !on.length, on);
   await box(p, id).locator('button[data-to=map]').click();
   await p.until(([i]) => (document.querySelector(`.map-place[data-id="${i}"]`)?.dataset.mode ?? 'map') !== 'view', [id], 3000);
   await p.settle(200);

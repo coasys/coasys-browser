@@ -185,6 +185,8 @@ i[data-sign='leaf']::after { content: ''; position: absolute; inset: 12%; backgr
    has none: it is chosen at the top. Nothing is drawn above a thing to say a view exists. The box is the same wall as
    `.rect` in `plane.css`: `safe.ts` counts on it. What is in it is never seen or pressed outside of it, nor over the switch that says whose it is. */
 .map-places { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+/* A view opened from a thing fills the page: what stands on the map beside a chosen thing, and the zoom, would lie on it. */
+body:has(.map-place[data-mode='view']:not([data-held])) :is(.map-strip, .map-steps, .zoomer) { visibility: hidden; }
 .map-place { position: absolute; left: 0; top: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 .map-place .switch { pointer-events: auto; align-self: center; display: flex; align-items: center; gap: 4px; width: max-content; max-width: min(420px, 92vw); padding: 3px 6px 3px 4px; border-radius: 14px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .map-place .switch button { font: inherit; font-weight: 650; min-height: 26px; max-width: 180px; padding: 0 10px; border: 0; border-radius: 11px; background: transparent; color: var(--dim); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

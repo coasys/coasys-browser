@@ -16,9 +16,9 @@ import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, typ
 import { forest } from '../map/forest';
 import { hanging, type Row, standing } from '../kinds/hanging';
 import { iconName, NEUTRAL } from '../appearance/icon';
-import { branch, byHand, type Hand, landing } from '../map/byhand';
+import { byHand, type Hand } from '../map/byhand';
 import { placed } from '../map/place';
-import { spotOf as readSpot, SPOTS } from '../map/spots';
+import { SPOTS } from '../map/spots';
 import { bandOf, chart, type Chart, NONE as NO_WAY, WAY, type Way, wayOf, YES } from '../map/map';
 import { type Member, type Taker, takerOf, type WhoField, whoField, writtenFor } from '../kinds/takes';
 import { agreed, choiceOf, cssOf, FLOWS, type Mark, marksOf, ringOf, sumUp } from '../kinds/stand';
@@ -34,6 +34,7 @@ import { HEAD, node, page, part, textOf, type Tree } from '../engine/tree';
 import { DRAFT_NAME } from '../me/public';
 import { News } from './news';
 import { Pins, samePin, samePlace } from './pins';
+import { Placing } from './placing';
 import { coded, EXAMPLES, split, Visit } from './visit';
 
 export { coded, EXAMPLES, split };
@@ -204,6 +205,8 @@ export class Levels {
   field: Field = WIDE;
   /** The way somebody came, which sources are quiet, and who has been in them. */
   private visit: Visit;
+  /** Where somebody put a thing by hand, until the place says so too. */
+  private placing: Placing;
   private get path(): string[] { return this.visit.pathOf(); }
   private set path(ids: string[]) { this.visit.setPath(ids); }
   /** Whether there is a call at a level now, for its look. */
@@ -281,6 +284,19 @@ export class Levels {
       onMap: (source, id) => Boolean(this.whole(source)?.at.has(id)),
       held: (id, source) => this.trees.get(id) ?? this.port.open(source, '', HEAD),
       watchKey: () => this.port.watchKey,
+    });
+    this.placing = new Placing(ANSWER, {
+      tree: (source) => Boolean(this.mine(source, '').tree),
+      spots: (source) => this.port.open(source, SPOTS),
+      asleep: (source) => this.asleep(source),
+      one: () => Boolean(this.setting.one),
+      map: (level) => this.map(level),
+      field: () => this.field,
+      sending: <T>(title: string, run: () => T): T => this.sending(title, run),
+      send: (source, address, action, values) => this.port.send(source, address, action, values),
+      answerTo: (source, receipt) => this.port.answerTo(source, receipt),
+      trouble: (why) => { this.trouble?.(why); },
+      changed: this.changed,
     });
     for (const s of [...setting.sources, ...(setting.node ? [setting.node] : []), ...(setting.beneath ?? [])]) port.watch(s, this.changed);
   }
@@ -1324,94 +1340,33 @@ export class Levels {
 
   // ---- where somebody put things by hand ----
 
-  private how = (source: string): 'round' | 'tree' => (this.mine(source, '').tree ? 'tree' : 'round');
-  /** What I put somewhere, or let go, until the place says so too. */
-  private put = new Map<string, { x?: number; y?: number; had: string; until: number }>();
-  private putKey = (source: string, how: string, inside: string, address: string): string => JSON.stringify([source, how, inside, address]);
-  /** Those with a spot of their own on a map, by address. `inside`: the thing it is the map of, or nothing for the place. */
-  private spotsAt(source: string, inside: string): Map<string, Hand> {
-    const how = this.how(source);
-    const out = new Map<string, Hand>();
-    for (const t of this.port.open(source, SPOTS)?.[3] ?? []) { if (t[0] !== 'SPOT') continue; const s = readSpot(t); if (s.how === how && s.inside === inside) out.set(s.id, { x: s.x, y: s.y, at: s.at }); }
-    for (const [key, p] of this.put) {
-      const [src, w, ins, id] = JSON.parse(key) as string[];
-      if (src !== source || w !== how || ins !== inside) continue;
-      const now = out.get(id!);
-      const said = now ? `${now.x} ${now.y}` : '';
-      // The place says it too, or somebody put it elsewhere since, or nobody answered.
-      if (Date.now() > p.until || (p.x === undefined ? !now : now && Math.hypot(now.x - p.x, now.y - p.y!) < 1e-4) || said !== p.had) this.put.delete(key);
-      else if (p.x === undefined) out.delete(id!);
-      else out.set(id!, { x: p.x, y: p.y!, at: new Date().toISOString() });
-    }
-    return out;
-  }
   /** The same by their number on a map, in diameters of the level. */
   private hands(source: string, inside: string, at: ReadonlyMap<string, number>): Map<number, Hand> {
-    const { w, h } = this.field;
-    return new Map([...this.spotsAt(source, inside)].flatMap(([id, s]): [number, Hand][] => { const i = at.get(id); return i === undefined ? [] : [[i, { x: s.x * w, y: s.y * h, at: s.at }]]; }));
+    return this.placing.hands(source, inside, at);
   }
   /** Whether things can be put somewhere here, for everybody. */
-  places = (level: string): boolean => { const { source } = split(level); const t = this.asleep(source) ? null : this.port.open(source, SPOTS); return Boolean(t && offered(t).some((a) => a.name === 'spots')) && this.isWholeOrIn(level); };
-  private isWholeOrIn = (level: string): boolean => Boolean(this.setting.one) && Boolean(this.map(level));
+  places = (level: string): boolean => this.placing.places(level);
   /** Whether a hand may take this one: not the heap, and not the one everything here hangs on. */
   takesHand(level: string, id: string): boolean {
-    const m = this.map(level);
-    const i = m?.at.get(id);
-    return m !== undefined && i !== undefined && i !== m.heap && !(m.tops[0] === i && !m.middle) && split(id).address !== '' && this.places(level);
+    return this.placing.takesHand(level, id);
   }
   /** Whether somebody put it where it is; and how many here have a spot. */
   byHand(level: string, id?: string): number {
-    const m = this.map(level);
-    if (!m?.hand) return 0;
-    return id === undefined ? m.hand.reduce((a, b) => a + b, 0) : (m.hand[m.at.get(id) ?? -1] ?? 0);
+    return this.placing.byHand(level, id);
   }
   /** On all maps where one of these has a spot, for who takes them away: how, inside which thing, and which. */
   spotsOf(source: string, ids: ReadonlySet<string>): { how: string; inside: string; node: string[] }[] {
-    const out = new Map<string, { how: string; inside: string; node: string[] }>();
-    for (const t of this.port.open(source, SPOTS)?.[3] ?? []) { if (t[0] !== 'SPOT' || !ids.has(String(t[1]))) continue; const s = readSpot(t); const key = `${s.how} ${s.inside}`; (out.get(key) ?? out.set(key, { how: s.how, inside: s.inside, node: [] }).get(key)!).node.push(s.id); }
-    return [...out.values()];
-  }
-  private spot_(level: string, title: string, nodes: string[], to?: [number, number][]): string | undefined {
-    const { source, address: inside } = split(level);
-    const how = this.how(source);
-    const now = this.spotsAt(source, inside);
-    const r = (v: number): number => Math.round(v * 1e5) / 1e5;
-    const at = to?.map(([x, y]) => [r(x / this.field.w), r(y / this.field.h)] as const);
-    const answer = this.sending(title, () => this.port.send(source, SPOTS, 'spots', { in: how, ...(inside ? { inside } : {}), node: nodes, ...(at ? { x: at.map((p) => p[0]), y: at.map((p) => p[1]) } : {}) }));
-    if (answer[0] !== 'RECEIPT') return refusalText(answer);
-    nodes.forEach((id, k) => { const had = now.get(id); this.put.set(this.putKey(source, how, inside, id), { ...(at ? { x: at[k]![0], y: at[k]![1] } : {}), had: had ? `${had.x} ${had.y}` : '', until: Date.now() + ANSWER }); });
-    void this.port.answerTo(source, answer).then((went) => {
-      if (went?.state === 'done') return;
-      for (const id of nodes) this.put.delete(this.putKey(source, how, inside, id));
-      this.trouble?.(`It could not be put there: ${went?.text ?? 'no answer'}`);
-      this.changed();
-    });
-    this.changed();
-    return undefined;
+    return this.placing.spotsOf(source, ids);
   }
   /** What is sent in here is one step with a name, for who takes it back. */
   sending = <T>(_title: string, run: () => T): T => run();
   /** Somebody let a thing go so far from where it stood, in diameters of the level: there it stays, for everybody, with all that hangs on it. */
   putThere(level: string, id: string, dx: number, dy: number): string | undefined {
-    const m = this.map(level);
-    const i = m?.at.get(id);
-    if (!m || i === undefined) return undefined;
-    // Where all of it will be, when something is still on its way.
-    const to = gliding(m) ?? m;
-    const [a, b] = landing(to, i, dx + m.x[i]! - to.x[i]!, dy + m.y[i]! - to.y[i]!, this.field);
-    const { source, address } = split(level);
-    const has = this.spotsAt(source, address);
-    // Those of its own that were put somewhere go along, too.
-    const all = branch(m, i).filter((k) => k === i || has.has(split(m.things[k]!.id).address));
-    return this.spot_(level, `${clip(m.things[i]!.name, 48)} moved`, all.map((k) => split(m.things[k]!.id).address), all.map((k) => [to.x[k]! + a, to.y[k]! + b]));
+    return this.placing.putThere(level, id, dx, dy);
   }
   /** One goes back to where the map puts it, or all. */
   letBack(level: string, id?: string): string | undefined {
-    const m = this.map(level);
-    if (!m?.hand) return undefined;
-    const all = id === undefined ? m.things.map((_, i) => i).filter((i) => m.hand![i]) : [m.at.get(id) ?? -1].filter((i) => m.hand![i]);
-    if (!all.length) return undefined;
-    return this.spot_(level, id === undefined ? `${all.length} ${all.length === 1 ? 'thing' : 'things'} tidied up` : `${clip(m.things[all[0]!]!.name, 48)} tidied up`, all.map((i) => split(m.things[i]!.id).address));
+    return this.placing.letBack(level, id);
   }
 
   /** From where to where: when a map is another than the one that was drawn last, those that stand elsewhere go there in one movement. */

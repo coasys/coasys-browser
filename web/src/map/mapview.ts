@@ -9,13 +9,12 @@
  * arrives. In a thing with nothing on it the level that is in it comes, the same as from any other arrangement.
  */
 import { botMark, botWords } from '../kinds/botof';
-import { words } from '../kinds/names';
 import { icon } from '../appearance/icon';
 import { split, type Drawing, type Levels } from '../workspace/levels';
 import { tintOf } from '../appearance/look';
-import { BANDS, DONE, flowSaid, HELD, NONE, NOT, ROOM, WAY, YES } from './map';
+import { BANDS, DONE, NONE, NOT, ROOM, WAY } from './map';
 import type { Ground } from '../calls/mapcall';
-import { HUES, agreed, cssOf, ringOf, sumUp } from '../kinds/stand';
+import { HUES, agreed, cssOf, ringOf } from '../kinds/stand';
 import { lamp } from './lamp';
 import { Strip } from './strip';
 import { faceOf } from '../kinds/takes';
@@ -29,6 +28,7 @@ import { Tilt } from './tilt'; // SEAM(map-m1)
 import { branch, elbow } from './byhand';
 import { Curves } from './curves';
 import { Doors } from './doors';
+import { Legend, round } from './legend';
 import { InHand, type Held } from './inhand';
 export type { Held };
 import { BOX } from './treeplace';
@@ -44,13 +44,10 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const soft = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** The ring of what hangs below begins with what is done, and goes on with the words of a field, in their order. */
 /** So small may the letters of a name become, so that no word of it is cut. */
 const SMALLEST = 8.5;
 /** In a circle they stay this large, and the name may be this wide. */
 const [SMALL, WIDEST] = [11, 190];
-const ROUND = [DONE, WAY, YES, HELD, NOT, NONE];
-const round = (m: Drawing): number[] => [...ROUND, ...m.marks.keys()].filter((b, k) => k < ROUND.length || b >= ROUND.length);
 /** The bar, and what may lie under it at the upper edge. */
 const TOP = 64;
 const HEAD = '.viewswitch, .sift, .whohere, .map-side, .hello, .saybar, .since, .horizon b, .call[data-size=small]';
@@ -91,9 +88,20 @@ export class MapView {
   private ey = new Float64Array(0);
   private er = new Float64Array(0);
   private al = new Float32Array(0);
-  private key_ = el('div', 'map-legend');
   /** Where the legend and the tilt stand. */
   readonly column: MapSide;
+  /** Which flow is said, and what the colours mean. */
+  private legend = new Legend({
+    soon: () => this.soon(),
+    whole: () => this.places.whole(this.plane.current),
+    hide: () => this.column.hide(),
+    side: () => this.column.el,
+    look: (name, colours, said) => this.column.look(name, colours, said),
+    byHand: () => this.world.byHand(this.plane.current),
+    places: () => this.world.places(this.plane.current),
+    letBack: () => { this.world.letBack(this.plane.current); },
+    strays: () => this.world.strays?.(split(this.plane.current).source),
+  });
   /** The ways out of a thing one is in: the buttons, and where they stand. */
   private doors = new Doors({
     soon: () => this.soon(),
@@ -109,18 +117,12 @@ export class MapView {
     choose: (id) => this.choose(id),
     show: (id) => this.show(id),
   });
-  /** The flow whose own words are said, by its number; and which things a word is pointed at for. */
-  private words_?: number;
-  /** The same flow, as it is found again when the map is another one. */
-  private saying?: { name: string; at: number };
-  private lit?: (i: number, m: Drawing) => boolean;
   /** What lies over the canvas, and hides what is under it. */
   private covers: DOMRect[] = [];
   /** What stands at the sides of the map and at its lower edge. */
   private free = { left: 0, right: 0, low: 0 };
   /** How much of that the tools take. */
   private aside = 0;
-  private legendOf = '';
   /** How long the last pictures took to draw, for who measures it. */
   readonly took: number[] = [];
   /** And which names stand on the canvas, and where, by the thing they are of. */
@@ -143,13 +145,13 @@ export class MapView {
     host.append(this.near, this.faces, this.doors.el, this.strip.el, this.tip, this.told);
     // SEAM(map-m1): the tilt of the ground, kept while the map is open.
     this.column = new MapSide(host, () => this.soon());
-    this.column.body.append(this.key_);
+    this.column.body.append(this.legend.el);
     this.tilt = new Tilt(this.column.body, plane, world, () => this.soon());
     plane.tipped = this.tilt;
     // SEAM(map-m3): a view sits at the place of a thing. The one of the place one is in is at the upper edge.
     this.places = new PlaceViews(host, (id, view) => (view === undefined ? undefined : this.offers(id).find((o) => o.view === view)) ?? offerAt(this.world as unknown as Asks, id), (offer, el, broke) => this.mountAt(offer, el, broke), () => this.soon());
     plane.holds = () => this.places.open;
-    this.key_.hidden = this.doors.el.hidden = true;
+    this.legend.el.hidden = this.doors.el.hidden = true;
     this.told.setAttribute('role', 'status');
     this.near.setAttribute('role', 'group');
     this.near.tabIndex = 0;
@@ -160,7 +162,7 @@ export class MapView {
     this.size();
     plane.listeners.camera.add(() => this.draw());
     plane.listeners.drawn.add(() => this.soon());
-    plane.listeners.path.add(() => { this.saying = this.words_ = this.lit = undefined; if (this.on) this.world.board(this.plane.current).heard.add(this.again); this.draw(); });
+    plane.listeners.path.add(() => { this.legend.forget(); if (this.on) this.world.board(this.plane.current).heard.add(this.again); this.draw(); });
     plane.listeners.bound.add(() => { this.tip.hidden = true; });
     plane.listeners.moving.add((on) => { if (!on) this.soon(); });
     host.addEventListener('pointermove', this.move);
@@ -467,10 +469,10 @@ export class MapView {
   /** Of a thing its colour: by the words all flows share, or by those of one. */
   private colourOf(m: Drawing, i: number, c: Colours): string {
     const it = m.things[i]!;
-    if (this.words_ !== undefined && it.flow !== this.words_) return c.bands[NONE]!;
+    if (this.legend.flow !== undefined && it.flow !== this.legend.flow) return c.bands[NONE]!;
     if (it.mark >= BANDS.length) return this.markOf(m, it.mark, c);
     // In no flow: then of which kind it is, for there is nothing else to say.
-    if (it.band === NONE && this.words_ === undefined) return c.tints.get(tintOf(it.tint))!;
+    if (it.band === NONE && this.legend.flow === undefined) return c.tints.get(tintOf(it.tint))!;
     return it.band === WAY ? c.ramp[Math.round(it.value * 4)]! : c.bands[it.band]!;
   }
   /** The colour of a word things stand at. */
@@ -520,16 +522,6 @@ export class MapView {
       ctx.restore();
     }
   }
-  /** What hangs below each, of the one flow whose words are said. */
-  private summed?: { map: Drawing; flow: number; sums: Int32Array };
-  private sumsOf(m: Drawing): Int32Array {
-    if (this.words_ === undefined) return m.sums;
-    if (this.summed?.map !== m || this.summed.flow !== this.words_) {
-      const { sums } = sumUp(m.things.map((x) => (x.flow === this.words_ ? x.band : NONE)), m.by, m.order, m.marks.length);
-      this.summed = { map: m, flow: this.words_, sums };
-    }
-    return this.summed!.sums;
-  }
   private draw(): void {
     this.missed = this.stands;
     if (this.stands) return;
@@ -551,7 +543,7 @@ export class MapView {
     if (this.canvas.classList.contains('gone')) this.canvas.classList.remove('gone');
     this.level = it;
     const m = it.map;
-    this.words_ = flowSaid(m.flows, this.saying);
+    this.legend.sync(m);
     // SEAM(map-m2): the round map and the tree trade places; a tree draws no line behind a card.
     if (this.world.stepLay(m)) this.soon();
     const fade = this.world.lineFade(it.path.at(-1)!);
@@ -628,14 +620,14 @@ export class MapView {
     const out = this.world.siftedOut(it.path.at(-1)!);
     // Not saved yet: paler, till the node has it.
     for (let i = 0; i < n; i++) if (m.things[i]!.waits) al[i]! *= 0.5;
-    if (out || this.lit) for (let i = 0; i < n; i++) if (out?.[i] || (this.lit && !this.lit(i, m))) al[i]! *= 0.13;
+    if (out || this.legend.pointed) for (let i = 0; i < n; i++) if (out?.[i] || (this.legend.pointed && !this.legend.pointed(i, m))) al[i]! *= 0.13;
     const dpr = this.canvas.width / Math.max(1, this.w);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
     const inside = (i: number, r: number) => sx[i]! + r > 0 && sx[i]! - r < this.w && sy[i]! + r > 0 && sy[i]! - r < this.h;
     const middle = m.middle && { x: at.x + m.middle.x * S, y: at.y + m.middle.y * S, r: m.middle.r * S };
     if (middle && ke > 0) (middle.x = ix + (middle.x - ix) * away), (middle.y = iy + (middle.y - iy) * away);
-    const sums = this.sumsOf(m);
+    const sums = this.legend.sums(m);
     const rest = here && ke === 0;
     const chosen = this.plane.chosen === undefined ? undefined : m.at.get(this.plane.chosen);
     const veil = bySize(middle ? middle.r * 2 : 0);
@@ -681,7 +673,7 @@ export class MapView {
       if (this.isBox(m, i)) { const [w, h] = this.boxOf(m, i); ctx.roundRect(sx[i]! - w / 2 - 4, sy[i]! - h / 2 - 4, w + 8, h + 8, 7); } else ctx.arc(sx[i]!, sy[i]!, Math.max(3, sr[i]!) + 5, 0, TAU);
       ctx.strokeStyle = colour; ctx.lineWidth = wide; ctx.stroke();
     }
-    this.legend(m, here && !this.plane.moving);
+    this.legend.show(m, here && !this.plane.moving);
     this.doors.paint(m, title, here && !this.plane.moving && ke === 0, c, { ctx, sx, sy, sr, al, w: this.w, h: this.h, covers: this.covers });
     this.pieces(m, title, rest ? chosen : undefined, rest && whole === 1);
     this.whoTakes(m, title);
@@ -893,7 +885,7 @@ export class MapView {
     // the edge of the window when one is in.
     const reach = this.er[i]!;
     const near = Math.max(soft(170, 260, reach), ke);
-    const run = this.words_ === undefined || it.flow === this.words_ ? it.run : undefined;
+    const run = this.legend.flow === undefined || it.flow === this.legend.flow ? it.run : undefined;
     const p = m.by[i]!;
     const [px, py] = m.inside && p < 0 ? [x, y + 1] : p >= 0 ? [this.sx[p]!, this.sy[p]!] : middle ? [middle.x, middle.y] : [x, y - 1];
     const to = Math.atan2(py - this.ey[i]!, px - this.ex[i]!);
@@ -1182,89 +1174,6 @@ export class MapView {
     if (this.side.size > 4000) this.side.clear();
     // For those who put something else on the map: the ways out and the cards they know themselves.
     this.named = [...this.said.values()];
-  }
-
-  // ---- what the colours say ----
-
-  /** In the words every flow shares, or in those of one: of all that hangs below where one is. */
-  private legend(m: Drawing, on: boolean): void {
-    // Of a place with nothing in it there is nothing to say yet.
-    // Nor beside a view that is open: it is of the map.
-    if (!on || !m.things.length || this.places.whole(this.plane.current)) return this.column.hide();
-    this.column.el.hidden = this.key_.hidden = false;
-    const B = m.marks.length;
-    const flows = m.flows.map((_, f) => m.things.reduce((n, x) => n + (x.flow === f ? 1 : 0), 0));
-    const some = m.flows.map((_, f) => f).filter((f) => flows[f]);
-    const now = JSON.stringify([m.name, m.guess, Boolean(m.hung), m.things.length, this.words_, m.flows.map((f) => f.name), m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose, m.missing, m.things.reduce((k, x) => k + (x.off ? 1 : 0), 0), this.world.byHand(this.plane.current), this.world.places(this.plane.current)]);
-    if (now === this.legendOf) return;
-    this.legendOf = now;
-    // Where all are in one flow there is nothing to share: its own words say more.
-    if (some.length === 1 && this.words_ === undefined && flows[some[0]!] === m.things.length) { this.words_ = some[0]; this.saying = { name: m.flows[some[0]!]!.name, at: some[0]! }; this.soon(); }
-    const row = (colour: string, word: string, n: number, fits: (i: number, m: Drawing) => boolean) => {
-      const e = el('div', 'row');
-      const dot = el('i');
-      dot.style.background = colour;
-      e.append(dot, el('span', '', word), el('b', '', n.toLocaleString('en-GB')));
-      e.title = `${word}: ${n}`;
-      e.onpointerenter = () => { this.lit = fits; this.soon(); };
-      e.onpointerleave = () => { this.lit = undefined; this.soon(); };
-      return e;
-    };
-    const press = (text: string, run: () => void) => { const b = el('button', '', text); b.type = 'button'; b.onclick = () => { this.lit = undefined; run(); this.soon(); }; return b; };
-    // One that takes it from what is below it is not counted a second time.
-    const own = (i: number, d: Drawing): boolean => !d.worked[i];
-    const count = (fits: (x: Drawing['things'][number]) => boolean) => m.things.reduce((n, x, i) => n + (own(i, m) && fits(x) ? 1 : 0), 0);
-    const f = this.words_;
-    const rows: HTMLElement[] = [];
-    const colour = (b: number) => (b === WAY ? 'linear-gradient(90deg, var(--map-way), var(--map-way-far))' : `var(--map-${['not', 'way', 'yes', 'held', 'done', 'none'][b]})`);
-    if (f === undefined) {
-      const plain = m.things.every((x) => x.mark === NONE || x.mark < 0);
-      const field = m.things.some((x) => x.mark >= B0);
-      rows.push(el('h4', '', plain ? 'What is here' : 'How it stands'));
-      // Where nothing goes through a flow the colour is that of the kind.
-      if (plain) for (const kind of new Set(m.things.map((x) => x.kind).filter(Boolean))) { const of = m.things.filter((x) => x.kind === kind); const e = row('var(--h)', kind, of.length, (i, d) => d.things[i]!.kind === kind); e.dataset.tint = tintOf(of[0]!.tint); rows.push(e); }
-      else for (const b of field && !some.length ? round(m).filter((b) => b !== NONE).concat(NONE) : m.marks.keys()) {
-        const n = count((x) => x.mark === b);
-        const sign = m.marks[b]!.sign;
-        if (n) rows.push(row(b < B0 ? colour(b) : cssOf(m.marks[b], b), b === NONE && field && !some.length ? 'other things' : m.marks[b]!.word, n, (i, d) => own(i, d) && d.things[i]!.mark === b)), sign && (rows.at(-1)!.querySelector('i')!.dataset.sign = sign);
-      }
-      if (some.length) { const own = el('div', 'own'); own.append(el('span', '', 'In its own words'), ...some.map((k) => press(words(m.flows[k]!.name), () => { this.saying = { name: m.flows[k]!.name, at: k }; }))); rows.push(own); }
-    } else {
-      const { name, way } = m.flows[f]!;
-      rows.push(el('h4', '', words(name)));
-      for (const s of way.states) {
-        const v = way.value.get(s)!;
-        const band = v === 1 ? DONE : v === 0 ? NOT : way.left.has(s) ? WAY : HELD;
-        rows.push(row(band === WAY ? `color-mix(in oklab, var(--map-way-far) ${Math.round(Math.round(v * 4) * 25)}%, var(--map-way))` : colour(band), s, count((x) => x.flow === f && x.state === s && x.band !== YES), (i, d) => own(i, d) && d.things[i]!.flow === f && d.things[i]!.state === s && d.things[i]!.band !== YES));
-      }
-      const yes = count((x) => x.flow === f && x.band === YES);
-      if (yes) rows.push(row(colour(YES), BANDS[YES], yes, (i, d) => d.things[i]!.flow === f && d.things[i]!.band === YES));
-      const rest = count((x) => x.flow !== f);
-      if (rest) rows.push(row(colour(NONE), 'another flow, or none', rest, (i, d) => d.things[i]!.flow !== f));
-      if (some.length > 1 || rest) { const own = el('div', 'own'); own.append(press(some.length > 1 ? `All ${some.length} flows` : 'The words all flows share', () => { this.saying = undefined; this.legendOf = ' '; })); rows.push(own); }
-    }
-    const above = m.things.filter((x, i) => m.worked[i] && (f === undefined || x.flow === f)).length;
-    if (above) rows.push(el('p', '', `${above} more take${above === 1 ? 's' : ''} it from what is below`));
-    if (m.guess) rows.push(el('p', '', m.hung ? `What nobody put below another stands by: ${m.guess}.` : `Nothing here says what belongs to what. It stands by: ${m.guess}.`));
-    if (m.loose) rows.push(el('p', '', `${m.loose} hang on nothing here`));
-    for (const why of m.missing) rows.push(el('p', 'left-out', why));
-    const stray = this.world.strays?.(split(this.plane.current).source);
-    if (stray) { const box = el('div', 'own'); const b = press(stray.ids.length === 1 ? `Make it ${stray.sign ? 'a ' : ''}${stray.to}` : `Make all ${stray.ids.length} ${stray.sign ? `a ${stray.to}` : stray.to}`, () => stray.send()); b.dataset.say = 'strays'; box.append(el('span', '', stray.ids.length === 1 ? `1 is ${stray.from}, and nothing is below it.` : `${stray.ids.length} are ${stray.from}, and nothing is below them.`), b); rows.push(box); }
-    const n = this.world.byHand(this.plane.current);
-    if (n && this.world.places(this.plane.current)) {
-      const b = press('Tidy up', () => { this.world.letBack(this.plane.current); });
-      b.append(el('small', '', ` ${n} put by hand`));
-      b.className = 'tidy';
-      b.title = `${n} ${n === 1 ? 'thing was' : 'things were'} put somewhere by hand. Press to let ${n === 1 ? 'it' : 'them all'} go back to where the map has ${n === 1 ? 'it' : 'them'}`;
-      const place = el('div', 'own place'); // SEAM(map-m2)
-      place.append(b);
-      rows.push(place);
-    }
-    // The one that was pressed by a key is made anew: the keys stay on it, or on the one that leads back.
-    const had = this.key_.contains(document.activeElement) ? document.activeElement!.textContent : undefined;
-    this.key_.replaceChildren(...rows);
-    if (had !== undefined) { const all = [...this.key_.querySelectorAll('button')]; (all.find((b) => b.textContent === had) ?? all.at(-1))?.focus({ preventScroll: true }); }
-    this.column.look(rows[0]!.textContent!, [...this.key_.querySelectorAll<HTMLElement>('.row > i')].map((i) => i.style.background), m.missing.join(' '));
   }
 
   // ---- those one is near to ----

@@ -24,7 +24,7 @@ for the tab, and can be looked into from outside (`window.browser`).
 
 ## Without a node
 
-What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts/units.mjs`, `scripts/copy-check.mjs` (the Coasys ID term list in the strings, with `--self` for its own words), the build, `check.mjs` and `check-harm.mjs`.
+What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts/units.mjs`, `scripts/identity-tests.mjs` (We's tests of the identity window: screens, the window, the theme, devices), `scripts/copy-check.mjs` (the Coasys ID term list in the strings, with `--self` for its own words), the desktop units (they run `scripts/check-identity-walls.mjs`: the identity window imports nothing of the page, and it builds no HTML from a string), the build, `check.mjs` and `check-harm.mjs`.
 
     (cd web && pnpm exec tsc --noEmit)
     cargo test; node scripts/units.mjs
@@ -32,6 +32,9 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-land.mjs                                   # me and my device: on the line, in the corner, my side, the way in and out; with AD4M_WORLD also signed in
     node scripts/measure-way.mjs                                  # how long the way in and out takes, and how full its pictures are; alone
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
+    node scripts/check-harm-parts.mjs                             # of these only the parts of the libraries, in a view from a space
+    node scripts/check-components.mjs [folder]                    # every part of every library draws, in three themes, with pictures
+    node scripts/describe-parts.mjs --check                       # what we say that WE's parts take is what its packages say
     WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all
     node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
     node scripts/check-switch.mjs                                 # the switch at the top, the column under the tools, the last line of a call: nothing lies on anything, in four sizes
@@ -45,13 +48,15 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
     PORT=4179 node scripts/check-theme.mjs                        # any theme after any other, against a fresh page, and a space as a map
-    node scripts/check-names.mjs                                  # no file outside the adapters names a call of the executor
+    node scripts/check-names.mjs                                  # no file outside the adapters names a call of the executor, and WE is imported by the named files only
     node scripts/check-me.mjs                                     # Me over the page, with nothing invented
     node scripts/check-me-public.mjs                              # the words of the public draft, and then two hosts of its own: publish, and what the other host reads
     node scripts/check-id-window.mjs                              # master-key acts open the Coasys ID page, or a code for the phone
     node scripts/check-one-watch.mjs                              # one events.watch on a line: only web/src/node/rpc.ts calls it
 
-`check-names.mjs` is not in CI, and four of its eight parts are red (29 Dec 2026): `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
+`check-ai-tree.cjs` is red (30 Dec 2026): under the dev server the page stops with “Cannot access 'plane' before initialization”. The built page does not.
+
+CI runs only the part of `check-names.mjs` about WE (`--we`). Six of the others are red (30 Dec 2026): `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
 and `ice.ts` and `suggest.ts` import from an adapter. That no file names a call of the executor holds.
 
 ## With a throwaway node
@@ -135,6 +140,7 @@ Separate people, two executors and a link server that carries signals between th
 
 ## The node and the door
 
+    (cd web && VITE_CHECKS=1 PORT=4188 node_modules/.bin/vite) &   PORT=4188 node scripts/check-ai-tree.cjs [pictures]   # the AI settings tree over a port that is not real; needs the dev server
     AD4M_WORLD=… PORT=4179 node scripts/check-node.mjs      # two callers, create, rename, remove, lock, unlock
     AD4M_WORLD=… PORT=4179 [PART=1|2] node scripts/check-sheet.mjs     # the three places, with and without a node, and that nothing of the old settings is lost
     AD4M_WORLD=… SINGLE=… node scripts/check-host.mjs        # My host for a guest, for one's own host over the web, and in the program: what is grey, and why
@@ -154,7 +160,9 @@ the key and a computer that was linked (`signin-world.mjs`), and a node that is 
 ## The program
 
     desktop/pack.sh
-    (cd desktop && node --test test/*.test.js)
+    (cd desktop && node --test test/*.test.js)             # includes scripts/check-identity-walls.mjs
+    node scripts/check-identity-walls.mjs                 # the identity window imports nothing of the page, a tree or a view, and builds no HTML from a string
+    node scripts/identity-tests.mjs                       # We's tests of the identity window: screens, the window, the theme, devices
     TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check.mjs                 # needs a display; APP=….AppImage for the packed one
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-newid.mjs [pictures]       # a new identity
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-connect.mjs [pictures]     the whole way, with a second person

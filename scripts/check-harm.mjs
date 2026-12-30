@@ -1,7 +1,9 @@
 /**
  * Content of other people that means harm, drawn by We's block components: once with the content policy of the page and once
- * with it switched off, so that it is seen what the page itself does. Needs only the page: `scripts/serve.sh`.
+ * with it switched off, so that it is seen what the page itself does. And the parts of the libraries, used by such a person
+ * (`check-harm-parts.mjs`). Needs only the page: `scripts/serve.sh`.
  */
+import { harmOfParts } from './check-harm-parts.mjs';
 import { base, counter, launch, lookAs } from './lib.mjs';
 const { ok, end } = counter();
 const JS = 'java\tscript:top.harm=(top.harm||"")+"';
@@ -53,6 +55,7 @@ const FORMS = {
   'a file that was not resolved': JSON.stringify(JSON.stringify({ data_base64: b64(JSON.stringify(blocks)), file_type: 'application/json' })),
 };
 const browser = await launch();
+const parts = harmOfParts(browser, ok);
 for (const [form, value] of Object.entries(FORMS)) for (const bypassCSP of [true, false]) {
   const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, bypassCSP });
   const page = await context.newPage();
@@ -100,5 +103,6 @@ for (const [form, value] of Object.entries(FORMS)) for (const bypassCSP of [true
   if (process.argv[2] && form === 'text') await page.screenshot({ path: `${process.argv[2]}/harm-${bypassCSP ? 'open' : 'policy'}.png` });
   await context.close();
 }
+await parts;
 await browser.close();
 end();

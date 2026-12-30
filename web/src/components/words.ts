@@ -1,0 +1,20 @@
+/** The parts of a library in words, for an agent that writes views. Only those a view from outside the browser may use. */
+import type { Description, Property } from './registry';
+
+/** What of place and look is worth its words: the rest is there too, and seldom needed. */
+const OFTEN = ['tone', 'color', 'bg', 'border', 'r', 'p', 'px', 'py', 'm', 'gap', 'ax', 'ay', 'wrap', 'flex', 'width', 'height', 'minWidth', 'maxWidth', 'aspectRatio', 'fontWeight'];
+/** `gap 200` is a step of a scale, and the types do not say which steps there are. */
+const SCALES = 'gap, p, px, py, m and r take "100" to "700": 200 is small, 400 normal, 600 wide. width and height are CSS lengths. color is text, text-muted, accent-text, success-text, warning-text or danger-text; bg is page, surface, surface-sunken or surface-raised.';
+
+/** So many properties of one part are said. WE names the ones that matter first. */
+const MOST = 9;
+const SIZES = 'xs|sm|md|lg|xl';
+const word = (p: Property): string => (p.choices?.join('|') === SIZES ? p.name : p.type === 'boolean' ? `${p.name}?` : p.choices ? `${p.name} (${p.choices.join('|')})` : p.type === 'string' ? p.name : `${p.name} ${p.type.replaceAll(' or ', '/')}`);
+export function partWords(prefix: string, list: Description[], shared: Property[] = []): string {
+  const often = shared.filter((p) => OFTEN.includes(p.name));
+  return [
+    `With the head USES ( PREFIX ${prefix}, ADDRESS builtin:${prefix} ):`,
+    ...(often.length ? [`All with a + also take ${often.map(word).join(', ')}. ${SCALES} size, where nothing else is said, is ${SIZES}.`] : []),
+    ...list.filter((d) => !d.trusted).map((d) => `  ${prefix}:${d.name}${d.design ? '+' : ''} ${d.about}${d.properties.length ? ` ${d.properties.slice(0, MOST).map(word).join(', ')}.` : ''}${d.events.length ? ` Events: ${d.events.join(', ')}.` : ''}${d.slots.length ? ` Slots: ${d.slots.join(', ')}.` : ''}`),
+  ].join('\n');
+}

@@ -1,4 +1,4 @@
-# Sample content of We's Tool Library. Written by scripts/testdata.mts.
+# Sample content of We's Tool Library.
 NEIGHBOURHOOD tool-library
   NAME "Elm Road Tools"
   HINT "Borrow it, use it, bring it back"

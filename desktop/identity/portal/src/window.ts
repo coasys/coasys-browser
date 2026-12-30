@@ -84,6 +84,14 @@ let keptPassphrase: string | null = null;
  * restore's alike, so the retry finds it.
  */
 let picked: { key: string; value: string } | undefined;
+/** Devices the person ticked, kept when the restore screen comes again. Nothing starts ticked. */
+let ticked: string[] = [];
+/** A redraw of the email screen (the page opened again) must not start a second wait. */
+let emailHoldWait = false;
+/** Bumped when a screen that is not the email check is drawn, so a wait still out is dropped. */
+let emailWaitGen = 0;
+/** Set once the person gives the ID up, so a wait that then fails is ignored. */
+let emailDiscarding = false;
 
 /** Where a time picked for revoking the device keys `keyIds` is kept: the same set, in any order. */
 function devicesKey(keyIds: string[]): string {
@@ -97,7 +105,7 @@ function devicesKey(keyIds: string[]): string {
 function sincePicker(key: string): { label: HTMLLabelElement; input: HTMLInputElement } {
   const input = el('input', { type: 'datetime-local' });
   if (picked?.key === key) input.value = picked.value;
-  const text = input.value ? 'Missing since' : 'Missing since (leave empty for now)';
+  const text = input.value ? 'Missing since' : 'If you ticked one: missing since (empty means now)';
   return { label: el('label', {}, text, input), input };
 }
 
@@ -731,6 +739,7 @@ function body(screen: Screen): Child[] {
         const keyIds = ticks.filter((t) => t.box.checked).map((t) => t.keyId);
         const at = since.read(keyIds);
         if (at === null) return;
+        ticked = keyIds;
         void step({
           kind: 'lock-out',
           keyIds,
@@ -740,7 +749,7 @@ function body(screen: Screen): Child[] {
       };
       // No DID here: the person knows the identity by its devices, and sees a DID only where it is made.
       return [
-        ...ticks.map((t) => el('label', { className: 'check' }, t.box, `Remove ${t.label}`)),
+        ...ticks.map((t) => el('label', { className: 'check' }, t.box, `Lock out ${t.label}`)),
         ...since.field,
         name.label,
         ...since.problem,
@@ -883,6 +892,57 @@ function body(screen: Screen): Child[] {
       return [el('div', { className: 'note', textContent: vouchedLine(screen.vouched) })];
     case 'email-checked':
       return [];
+    case 'check-email-in-browser': {
+      if (emailFresh) {
+        emailFresh = false;
+        const gen = emailWaitGen;
+        void host.step({ kind: 'wait-email-check' }).then(
+          (next) => {
+            if (gen === emailWaitGen) draw(next);
+          },
+          (error) => {
+            if (gen === emailWaitGen && !emailDiscarding) draw({ screen: 'failed', message: String(error) });
+          },
+        );
+      }
+      const list = el('ol');
+      for (const line of [
+        'Press “Continue” there, and type your email address.',
+        'Type the code from the email.',
+        'Come back here. This window continues by itself.',
+      ]) list.append(el('li', { textContent: line }));
+      const row = el(
+        'div',
+        { className: 'row' },
+        button('Open the page again', openEmailPage),
+        button('Not now', stopEmail),
+      );
+      if (screen.discard) row.append(button('Give up this ID', giveUpEmail));
+      return [
+        ...errorLine(screen.note),
+        el(
+          'p',
+          {
+            className: 'lead',
+            textContent: screen.urlOpened
+              ? 'A page of Coasys ID is open in your browser. It checks your email address, so that a person makes this ID. It speaks of “the Coasys app”. That is this one.'
+              : 'Your browser did not open. Try it again.',
+          },
+        ),
+        list,
+        el('p', { className: 'lead', textContent: 'One address works for one ID. The page waits half an hour.' }),
+        row,
+      ];
+    }
+    case 'email-check-timed-out':
+      return [
+        el(
+          'div',
+          { className: 'row' },
+          button('Start it again', startEmailAgain, 'primary'),
+          button('Not now', stopEmail),
+        ),
+      ];
     case 'joined':
     case 'master-taken':
       // The identifier is shown once, when the identity is made; a device joining it needs no copy.
@@ -900,8 +960,60 @@ function body(screen: Screen): Child[] {
   }
 }
 
+/** What the person ticked, rather than what the service marked. Nothing is ticked until they tick it. */
+function asShown(screen: Screen): Screen {
+  if (screen.screen !== 'restore-devices') return screen;
+  return { ...screen, devices: screen.devices.map((d) => ({ ...d, lockOut: ticked.includes(d.keyId) })) };
+}
+
+/** The email page, opened again: the wait already out stays the one wait. */
+function openEmailPage() {
+  void host.step({ kind: 'open-email-page' }).then((next) => {
+    if (next.screen === 'check-email-in-browser') emailHoldWait = true;
+    draw(next);
+  }, (error) => draw({ screen: 'failed', message: String(error) }));
+}
+
+/** The check took too long: opening the page starts the wait over. */
+function startEmailAgain() {
+  void host.step({ kind: 'open-email-page' }).then(
+    (next) => draw(next),
+    (error) => draw({ screen: 'failed', message: String(error) }),
+  );
+}
+
+/** Gives the ID up. A wait that fails after this is ignored. */
+function giveUpEmail() {
+  emailDiscarding = true;
+  void host.step({ kind: 'discard' }).then(
+    (next) => draw(next),
+    (error) => draw({ screen: 'failed', message: String(error) }),
+  );
+}
+
+/**
+ * Not now, on the email screens. The screen stays until the call answers: two of the 12 words can
+ * stand in it, and blanking first would show them. The host's cancel ignores what was drawn.
+ */
+function stopEmail() {
+  void host.cancel(painted(page)).then(
+    (next) => {
+      if (next) draw(next);
+    },
+    (error) => draw({ screen: 'failed', message: String(error) }),
+  );
+}
+
+/** Whether this draw of the email screen should start its wait. Set for the body, just below. */
+let emailFresh = false;
+
 function draw(screen: Screen) {
+  screen = asShown(screen);
   turn.mark();
+  const emailScreen = screen.screen === 'check-email-in-browser' || screen.screen === 'email-check-timed-out';
+  if (!emailScreen) emailWaitGen++;
+  emailFresh = screen.screen === 'check-email-in-browser' && !emailHoldWait;
+  emailHoldWait = false;
   if (offerTimer !== undefined) {
     window.clearInterval(offerTimer);
     offerTimer = undefined;
@@ -935,6 +1047,14 @@ function draw(screen: Screen) {
     root.querySelector<HTMLInputElement>('input[aria-invalid="true"]') ??
     root.querySelector<HTMLInputElement>('input:not([type=checkbox])')
   )?.focus();
+  // The email screens have no field. The heading takes the focus, as it did when these screens were drawn in front.
+  if (emailScreen) {
+    const h1 = root.querySelector('h1');
+    if (h1 instanceof HTMLElement) {
+      h1.tabIndex = -1;
+      h1.focus();
+    }
+  }
 }
 
 /** Draws the window into this page and starts its step. */

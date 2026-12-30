@@ -154,7 +154,14 @@ export type Screen =
   | { screen: 'master-removed' }
   | { screen: 'revoked'; keyId: string; seq: number }
   | { screen: 'pending-refused'; did: string; message: string }
-  | { screen: 'failed'; message: string };
+  | { screen: 'failed'; message: string }
+  /**
+   * The email check runs in the person's browser. `urlOpened`: that page is open. `note`: why the last
+   * try did not open it. `discard`: the person may give this ID up.
+   */
+  | { screen: 'check-email-in-browser'; urlOpened: boolean; note: string | null; discard: boolean }
+  /** The browser page did not finish in time. Nothing of the ID was lost. */
+  | { screen: 'email-check-timed-out' };
 
 /** What another device asks of the one holding the master key. */
 export type RequestKind = 'send-master' | 'confirm-revoke';
@@ -231,7 +238,11 @@ export type StepInput =
   | { kind: 'retry-revoke'; since?: number }
   | { kind: 'remove' }
   | { kind: 'discard' }
-  | { kind: 'try-again' };
+  | { kind: 'try-again' }
+  /** Open the email check in the person's browser again. */
+  | { kind: 'open-email-page' }
+  /** Wait until that page has checked the address. */
+  | { kind: 'wait-email-check' };
 
 /** "4:52" — how long an offer still works. */
 export function remaining(expires: number, nowSeconds: number): string {
@@ -498,14 +509,21 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       return wordsHeading(screen.purpose, noun);
     case 'restore-devices':
       return {
-        title: 'Remove lost devices',
+        title: 'Your other devices',
         lead: [
-          `Select each device you lost or no longer use. Your master key is rotated, and this ${noun} gets the new one.`,
+          'They all stay, and get the new master key, unless you tick one. Tick only a device that is lost, stolen or not yours any more. It is locked out of your ID at once, and can’t sign in as you again.',
           canDateRevocation(noun)
-            ? 'Say since when they were missing: anything from them that arrives from then on may no longer show as yours, even if it was made earlier.'
+            ? 'For a ticked one you can say since when it was missing: what arrives from it from then on may no longer show as yours.'
             : `They are removed from now: anything from them that arrives from now on may no longer show as yours, even if it was made earlier. This ${noun} can't set an earlier time.`,
           ...(screen.note ? [screen.note] : []),
         ].join(' '),
+      };
+    case 'check-email-in-browser':
+      return { title: 'Continue in your browser', lead: '' };
+    case 'email-check-timed-out':
+      return {
+        title: 'The email check took too long',
+        lead: 'Nothing was lost. Your recovery phrase stays the same.',
       };
     case 'master-rotated':
       return {

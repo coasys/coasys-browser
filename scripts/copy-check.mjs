@@ -141,8 +141,8 @@ export function scanRepo(dir) {
   const out = [];
   for (const file of files) {
     if (!SCOPE.test(file) || /\.test\.ts$|\.d\.ts$|\/node_modules\//.test(file)) continue;
-    // We's identity window, at the commit in scripts/setup.sh. A person already sees these sentences
-    // (a few are replaced when the window is built). Rewriting them here would change the window.
+    // We's identity window, at the commit in scripts/setup.sh, plus the sentences a person already sees
+    // (the other devices, the email check). Rewriting them here would change the window.
     if (file.startsWith('desktop/identity/portal/')) continue;
     let source;
     try { source = readFileSync(`${dir}/${file}`, 'utf8'); } catch { continue; }

@@ -105,7 +105,7 @@ and the lines are records again (`web/src/calls/transcript.ts`). → [docs/calls
 |---|---|
 | Components, the block editor, icons, the code that applies themes: linked from `.we`, at one fixed commit (`scripts/setup.sh`) | Its stores. Data comes through the port only |
 | The expression language: `crates/we-expr` is a copy in Rust, with one change (its `NOTICE.md`) | Its renderer, and its JSON templates at run time |
-| Three templates, turned into trees by a script (`trees/ported`, `scripts/port.mts`) | |
+| Three templates, translated into trees once (`trees/ported`) | |
 | The names of some kinds, for chat, calls and goals, so that both programs read the same records (`web/src/ad4m/we.ts`, `trees/bundles`) | The map, the home, the page around a place |
 | In the desktop program: how the executor is started, and the window for the ID (`desktop/electron/we`) | |
 

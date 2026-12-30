@@ -20,7 +20,7 @@ text, and there is no code in it. `trees/examples/books.tree` is a short one.
 - `crates/ui-tree`: the tree, its text form, and every word of it (`vocab.rs`, `FORMAT 1`).
 - `crates/engine`: reads a `VIEW`, resolves loops, conditions, state, routes and expressions, and answers what changed.
 - `crates/we-expr`: WE's expression language, copied (MIT, see its `NOTICE.md`).
-- `trees/`: the views of the browser. `ported/` is made from WE's templates by `scripts/port.sh` (`LEFT-OUT.md` says what is missing). The others are written by hand.
+- `trees/`: the views of the browser. `ported/` was translated once from WE's templates and is edited by hand like the others. These three examples lack the enter and leave animations. `ported/coasys.tree` also has no question before a form is left, no settings panel, no panel for one page and no page of a call record, and a marker stands where the live transcript would be; `ported/field-guide.tree` has no translations.
 
 A view can come from three places: from this browser, from a space, or from me alone (kept on this device). Only the first is trusted.
 

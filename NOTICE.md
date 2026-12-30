@@ -7,6 +7,15 @@
   they guard, and are written new.
 - `crates/we-expr`: see `NOTICE.md` there.
 - The identity window's screens are `desktop/identity/portal`, from coasys/we `packages/identity-portal` at `0e712f95e42fa90fca82027ca8384b94241f9deb` (the commit in `scripts/setup.sh`). MIT. Author: Josh Field. `csp.txt` is that file, unchanged. The window still uses `@we/themes` and `@we/tokens` from that commit (`vite.js` imports the built presets; the screen imports `@we/tokens/css`). Folded into that source: the sentences a person already sees when an ID is restored, the two email screens, and that no device starts ticked. `web/src/ad4m/coasys.json` is made from We's own classes.
+- Trees, themes and sample data taken from coasys/we, MIT. Copyright: James Weir and the contributors of We, Coasys. That repository has no file with the text of the licence, so there is none here.
+  - `trees/ported/*.tree`: translated from We's templates at `0e712f95e42fa90fca82027ca8384b94241f9deb`: the space template of the Coasys app (with the feed views of `packages/module-system/feed`), Tool Library and Field Guide.
+  - `trees/data/tool-library.tree` and `trees/data/field-guide.tree`: the sample content of the Tool Library and Field Guide cartridges. `trees/host/tool-library.tree`, `field-guide.tree` and `coasys.tree`: the names and icons of those templates' views, and invented people.
+  - `trees/themes/glow-dark.tree` and `glow-light.tree`: Coasys Glow from `packages/templates/cartridges/src/coasys-core/themes.ts` at `2b6d9f20ef07f8efbd087e8236335277cb0eb409` (coasys/we#880), by Josh Field; the roles under `browser` are ours. `glow.tree`: the first theme of the Coasys app's bundle at `0e712f95e`. `moss.tree` and `workshop.tree`: the themes of the Field Guide and Tool Library cartridges.
+  - `trees/node/ai-setup.tree`: translated from `packages/templates/shell/src/appSettings/ai.ts` and `AiSettings.schema.ts` at `9f8a2f31a` (branch dev), then changed here.
+  - The pages of a host in `trees/host` (`dashboard`, `users`, `wallet` and the others) say the sentences of We's `HostMode.schema.ts`.
+  - `trees/bundles/affairs.tree`: the goal of We's bundle "Project management", with its address and predicates.
+- `web/src/ad4m/discussion.json`: the kinds, notes and flows of the Coasys app, made from We's own code by `scripts/coasys-shapes.mjs` at the commit it names.
+- `crates/engine/src/functions.rs`: written after We's TypeScript (`schema-system/expressions/src/functions.ts`, `schema-system/shared/src/spanningForest.ts`). MIT, same copyright.
 - `desktop/models.json` is taken from the model list of coasys/ad4m (CAL-1.0). The models themselves are not in the package: whoever chooses one downloads it from its publisher, under the licence shown there.
 - The package brings along `ad4m-custody` of coasys/ad4m (CAL-1.0), built from the commit in `desktop/executor.json`, unchanged. The Mac build's node is older, so `desktop/mac/executor.json` still names a `keeper`.
 - The package brings along the executor of coasys/ad4m (CAL-1.0), as AD4M's CI built it, at the commit in

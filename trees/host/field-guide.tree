@@ -1,4 +1,4 @@
-# What the host lends the Field Guide. Written by scripts/testdata.mts.
+# What the host lends the Field Guide.
 HOST
   PROFILE currentDataset
     VALUE field-guide

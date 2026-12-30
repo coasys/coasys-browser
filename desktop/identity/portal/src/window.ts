@@ -1011,7 +1011,11 @@ function draw(screen: Screen) {
   screen = asShown(screen);
   turn.mark();
   const emailScreen = screen.screen === 'check-email-in-browser' || screen.screen === 'email-check-timed-out';
-  if (!emailScreen) emailWaitGen++;
+  if (!emailScreen) {
+    emailWaitGen++;
+    // Given up was that ID. The next one in this window tells of its errors again.
+    emailDiscarding = false;
+  }
   emailFresh = screen.screen === 'check-email-in-browser' && !emailHoldWait;
   emailHoldWait = false;
   if (offerTimer !== undefined) {

@@ -30,6 +30,11 @@
 .dna-module small { display: block; margin-top: 4px; font-size: 15px; line-height: 1.35; text-wrap: balance; }
 .dna-next { align-self: center; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 22px; margin-top: 8px !important; font-size: 15px; }
 .dna-next .dna-word { text-decoration: none; font-weight: 600; color: var(--we-role-text); }
+.dna-builtin { align-self: center; width: min(1180px, 100%); }
+.dna-builtin > summary { width: fit-content; margin: 0 auto; cursor: pointer; font-size: 15px; color: var(--we-role-text-faint, var(--we-role-text)); }
+.dna-builtin-body { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+.dna-builtin-body > .dna-quiet { text-align: center; }
+.dna-builtin .md-flows { list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px solid var(--we-role-border, var(--line)); display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
 .dna-about { align-self: center; width: min(620px, 100%); margin-top: auto; padding-top: 24px; font-size: 15px; }
 .dna-about > summary { width: fit-content; margin: 0 auto; cursor: pointer; color: var(--we-role-text-faint, var(--we-role-text)); }
 .dna-about > p { margin-top: 10px; }

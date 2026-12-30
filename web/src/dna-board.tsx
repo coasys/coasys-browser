@@ -8,6 +8,7 @@
  */
 import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, onMount, Show } from 'solid-js';
 
+import { builtInOf, type ReadModel } from './builtin-models';
 import { aim, bringIn, change, deedOf, drafted, helper, line, living, mayKinds, sets, showing, toldOf } from './dna-page';
 import { offered } from './can';
 import { mayLook, renamePlace } from './dressing';
@@ -31,6 +32,54 @@ import { part, textOf, type Tree } from './tree';
 
 const upper = (s: string): string => s.replace(/^./, (c) => c.toUpperCase());
 const tint = (hue?: number): string | undefined => (hue === undefined ? undefined : tintOf(hue));
+/** The same words a model card uses for what a property holds. */
+const HOLD: Record<string, { name: string; icon: string }> = {
+  string: { name: 'text', icon: 'text-t' }, number: { name: 'number', icon: 'hash' }, boolean: { name: 'yes or no', icon: 'check-square' }, time: { name: 'date', icon: 'calendar-blank' },
+};
+
+/** Call, a chat message and a person: the same rows as any model, and no way to change one. Closed at first. */
+function BuiltIn() {
+  const section = builtInOf(sets);
+  return (
+    <details class="dna-builtin" ref={(el: HTMLDetailsElement) => { el.open = !section.closed; }}>
+      <summary>Built in</summary>
+      <div class="dna-builtin-body">
+        <p class="dna-quiet">They come with the browser, and this page only reads them.</p>
+        <div class="md-cards"><For each={section.models}>{(m) => <ReadCard m={m} />}</For></div>
+      </div>
+    </details>
+  );
+}
+function ReadCard(p: { m: ReadModel }) {
+  const m = () => p.m;
+  const hold = (type: string) => HOLD[type] ?? { name: typeName(type), icon: 'text-t' };
+  return (
+    <article class="md" data-read={m().name} aria-label={m().label}>
+      <header>
+        <span class="dna-glyph" data-tint={tint(m().colour)}><we-icon name={iconName(m().icon)} size="sm" /></span>
+        <h3>{upper(m().label)}</h3>
+      </header>
+      <Show when={m().whatFor}><p class="md-for">{m().whatFor}</p></Show>
+      <Show when={m().missing}><p class="dna-note">{m().missing}</p></Show>
+      <ul>
+        <For each={m().fields}>{(f) => (
+          <li class="md-row" data-row={f.name}>
+            <div class="md-line">
+              <span class="md-name" title={f.whatFor || undefined}>{upper(f.label)}</span>
+              <div class="md-side">
+                <span class="md-more"><Show when={f.needed}><em>needed</em></Show><Show when={f.many}><em>many</em></Show></span>
+                <Show when={f.type === 'ref'} fallback={<button type="button" class="md-kind" disabled><we-icon name={hold(f.type).icon} size="xs" />{hold(f.type).name}</button>}>
+                  <button type="button" class="md-kind md-to" disabled><we-icon name="arrow-right" size="xs" />{f.of || 'anything'}</button>
+                </Show>
+              </div>
+            </div>
+          </li>
+        )}</For>
+      </ul>
+      <Show when={m().flows.length}><ul class="md-flows"><For each={m().flows}>{(f) => <li><b>{upper(f.name)}</b> <small>takes a {m().label}</small><Show when={f.whatFor}> {f.whatFor}</Show></li>}</For></ul></Show>
+    </article>
+  );
+}
 
 /** A set of kinds one can bring in: what for, which kinds, and all of it before one takes it. */
 function Offer(p: { set: KindSet; facts: DnaFacts; source: string; came: (set: KindSet) => void }) {
@@ -392,6 +441,7 @@ export function DnaMap() {
             </section>
           </Show>
           <Show when={!may() && f().shut}><p class="dna-shut dna-quiet" role="note"><we-icon name="lock-simple" size="xs" /> You can not change what can be here. {f().shut!.replace(/[.]?$/, '.')}</p></Show>
+          <BuiltIn />
           <details class="dna-about">
             <summary>About this perspective</summary>
             <Show when={f().whatFor}><p class="dna-purpose">{f().whatFor}</p></Show>

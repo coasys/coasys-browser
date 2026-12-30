@@ -244,4 +244,8 @@ away: it is told so, and what is guarded is refused when it proposes it all the 
 The model is the one the node uses by default, or else its first for words. Without one the line says so in a sentence, with the way to set one up
 for who may. Signed in from the web it works too, see [node.md](node.md#my-host-and-the-other-two-places).
 
+An agent outside of this page writes views too, over the MCP tools of the node: a view is a record of the class `View`, with its text in the field `body`, and one with `draft` is only
+proposed. What it has to know it reads there, a page at a time (`get_documentation`, topics `views` and `components`). These pages are made here, by `scripts/agent-docs.mjs` out of
+`agent/docs.ts` and the descriptions of the parts, and AD4M carries them with the commit of this repository it is pinned to.
+
 How this is checked: [checks.md](checks.md#kinds-views-and-the-agent).

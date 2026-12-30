@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { identityWindowConfig } from '../.we/packages/identity-portal/vite.js';
+import { identityWindowConfig } from './identity/portal/vite.js';
 import { APP } from '../web/src/brand.ts';
 
 const at = (p) => path.resolve(import.meta.dirname, p);
@@ -21,7 +21,7 @@ const WORDS = [
 const words = {
   name: 'words', enforce: 'pre',
   transform(code, id) {
-    if (!id.includes('/identity-portal/src/')) return;
+    if (!id.includes('/identity/portal/src/')) return;
     for (const [file, was, now] of WORDS) if (id.endsWith(`/${file}`)) {
       if (!code.includes(was)) throw new Error(`${file} of We says something else now: ${was}`);
       code = code.replace(was, now);
@@ -34,4 +34,15 @@ const config = identityWindowConfig({
   theme: { overrides: theme('glow-dark') },
   brand: { name: APP, mark: readFileSync(at('../web/src/mark.svg'), 'utf8') },
 });
-export default { ...config, plugins: [words, ...config.plugins] };
+export default {
+  ...config,
+  plugins: [words, ...config.plugins],
+  resolve: {
+    ...config.resolve,
+    alias: {
+      ...config.resolve?.alias,
+      // The window's stylesheet. The build reads it; the screen does not import the page.
+      '@we/tokens/css': at('../.we/packages/design-system/1-tokens/dist/css/index.css'),
+    },
+  },
+};

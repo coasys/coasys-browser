@@ -3,7 +3,7 @@
  * browser is in it. One thing is other than in We's app: when an identity is brought back no device is ticked to be removed.
  * AD4M does not need one to go: the others are sent the new master key.
  */
-import { type IdentityTransport, runIdentityWindow } from '../../.we/packages/identity-portal/src/index.ts';
+import { type IdentityTransport, runIdentityWindow } from './portal/src/index.ts';
 
 import { withEmailPage } from './email';
 

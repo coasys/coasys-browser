@@ -3,7 +3,7 @@
  * person solves it. Two screens of the keeper say so (AD4M #2339) that We's window does not know yet. They are drawn here, and
  * We's window gets the screen that comes after them. When We has them, this file goes.
  */
-import type { IdentityTransport } from '../../.we/packages/identity-portal/src/index.ts';
+import type { IdentityTransport } from './portal/src/index.ts';
 
 type Screen = Awaited<ReturnType<IdentityTransport['start']>>;
 type Mine = { screen: 'check-email-in-browser'; urlOpened: boolean; note: string | null; discard: boolean } | { screen: 'email-check-timed-out' };

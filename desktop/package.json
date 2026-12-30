@@ -4,6 +4,7 @@
   "description": "A zoomable browser for Coasys spaces, with an AD4M node of its own",
   "author": "Coasys <hello@coasys.org>",
   "private": true,
+  "license": "CAL-1.0",
   "type": "module",
   "main": "electron/main.js",
   "desktopName": "org.coasys.app.dev.desktop",

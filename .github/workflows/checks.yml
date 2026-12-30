@@ -98,6 +98,11 @@ jobs:
       - name: Units
         run: node scripts/units.mjs
 
+      - name: Copy
+        run: |
+          node scripts/copy-check.mjs --self
+          node scripts/copy-check.mjs
+
       - name: Build
         run: cd web && pnpm build
 

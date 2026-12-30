@@ -66,13 +66,13 @@ ends.push(() => desk.app.close());
 const now = await until(() => desk.page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running' && s)), 90_000);
 const node = now?.access?.url;
 ok(`the program runs its node at ${node}`, Boolean(node), now);
-await desk.page.locator('[data-act="Make a new identity"]').first().waitFor({ timeout: 20_000 });
+await desk.page.locator('[data-act="Make a new ID"]').first().waitFor({ timeout: 20_000 });
 // Without a keyring it says so, on top of the buttons.
 await desk.page.setViewportSize({ width: 1440, height: 900 });
 await desk.page.locator('.gate button', { hasText: 'Got it' }).click({ timeout: 3000 }).catch(() => {});
 // Without a screen a second window has no size of its own.
 desk.app.on('window', (w) => void w.setViewportSize({ width: 520, height: 900 }).catch(() => {}));
-const { words, seen } = await ceremony(desk.app, desk.page, 'Make a new identity', { shot: (box, i) => shots && box.screenshot({ path: `${shots}/00-id-${i}.png` }).catch(() => {}) });
+const { words, seen } = await ceremony(desk.app, desk.page, 'Make a new ID', { shot: (box, i) => shots && box.screenshot({ path: `${shots}/00-id-${i}.png` }).catch(() => {}) });
 const person = await until(() => desk.page.evaluate(() => window.coasysHost.state().then((s) => s.person?.did && s.person)));
 ok('the owner has an ID, and the node is one of its devices', words?.length === 12 && Boolean(person?.did), [person, seen]);
 if (!person?.did) { console.log((await desk.page.evaluate(() => window.coasysHost.lines(400))).filter((l) => /this app|identity|custody/i.test(l)).slice(-15).join('\n')); await close(); process.exit(1); }

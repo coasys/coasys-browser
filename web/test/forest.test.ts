@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fieldOf } from '../src/arrange';
-import { forest, type Grove, type Leaf, spread } from '../src/forest';
-import type { Description } from '../src/describe';
-import { hangsOn, treeRel } from '../src/things';
+import { fieldOf } from '../src/map/arrange';
+import { forest, type Grove, type Leaf, spread } from '../src/map/forest';
+import type { Description } from '../src/kinds/describe';
+import { hangsOn, treeRel } from '../src/panels/things';
 
 const f = fieldOf(1168, 700);
 const kids = (by: string, n: number): Leaf[] => Array.from({ length: n }, (_, i) => ({ id: `${by}.${i}`, by }));

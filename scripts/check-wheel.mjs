@@ -128,7 +128,9 @@ async function big(width, height) {
   await p.settle(600);
   await page.evaluate(() => window.browser.open('outline'));
   await p.settle(500);
-  await page.locator('.outline .arrow').first().click({ timeout: 2000 });
+  // A thing with nothing inside has no arrow one can press. The list still goes down.
+  const arrow = page.locator('.outline .arrow:visible');
+  if (await arrow.count()) await arrow.first().click({ timeout: 2000 });
   await page.waitForTimeout(300);
   await wheel(p, `${size}, the outline`, '.outline');
   await page.evaluate(() => { const { map, world, plane } = window.browser; map.choose(world.map(plane.current).things.find((t) => t.id === 'orchard|t3').id); });

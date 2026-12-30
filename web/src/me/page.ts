@@ -4,12 +4,12 @@
  * picture, the name and a line, goes to `does`, which says how that went.
  */
 import { el, layer, press } from './layer';
-import { icon } from '../icon';
+import { icon } from '../appearance/icon';
 import { chooser } from './picture';
 import { KEY_ACTS, KEYS, openTop, type KeyAct } from './id';
 import { qrSvg } from './qr';
-import { rings } from './rings';
-import { type Change, inFours, type MeDevice, type MeKnown } from './words';
+import { SAYS } from './public';
+import { type Change, historyOf, inFours, type MeDevice, type MeKnown, type MeLine } from './words';
 
 export interface MePage {
   readonly el: HTMLDialogElement;
@@ -49,6 +49,8 @@ export interface MeDoes {
   key?(act: KeyAct, index?: number): KeyPlan | undefined | Promise<KeyPlan | undefined>;
   /** The ways out, at the end of the left column: none where nobody is signed in. */
   out?(): { text: string; run: () => void }[];
+  /** The public perspective, opened as a place of its own. */
+  editPublic?(): void;
 }
 
 const PICTURE = /^data:image\//i;
@@ -74,9 +76,48 @@ const line = (device: MeDevice): HTMLElement => {
   return row;
 };
 
+/** The same icon as the device that line is about. A sign-in is a browser. The ID and a new master key are not devices. */
+const iconOf = (entry: MeLine): string => {
+  if (entry.kind === 'words') return 'arrows-clockwise';
+  if (entry.kind === 'start') return 'user';
+  if (entry.of === 'signIn' || entry.title.includes('sign-in')) return 'browser';
+  return SIGNS.device;
+};
+
+/** One line of History: the device's icon, and dim when that key was removed or no longer counts. */
+const past = (entry: MeLine): HTMLElement => {
+  const row = el('li');
+  row.setAttribute('data-kind', entry.kind);
+  if (entry.kind === 'remove' || entry.ended) row.setAttribute('data-dim', '');
+  const words = el('span', 'btext');
+  words.append(el('span', 'sname', entry.title));
+  const detail = [entry.detail, entry.ended ? 'does not count any more' : ''].filter(Boolean).join(', ');
+  if (detail) words.append(el('span', 'ssub', detail));
+  row.append(icon(iconOf(entry), 'nic'), words);
+  return row;
+};
+
+/** History, closed until it is opened. A new read keeps it open when it was. */
+const history = (devices: readonly MeDevice[], log: readonly MeLine[], open: boolean): HTMLElement => {
+  const box = el('details', 'me-history');
+  if (open) box.setAttribute('open', '');
+  const summary = el('summary', '', 'History');
+  summary.setAttribute('data-history', '1');
+  box.append(summary);
+  const lines = historyOf(devices, log);
+  if (!log.length) box.append(el('p', 'me-none', 'The key log has no line.'));
+  else if (lines.length) {
+    const list = el('ul', 'me-past');
+    for (const entry of [...lines].reverse()) list.append(past(entry));
+    box.append(list);
+  }
+  box.append(el('p', 'me-lead', 'Everybody can check it, and nobody can change what is in it.'));
+  return box;
+};
+
 const told = (name: string, sub: string): HTMLElement => { const t = el('span', 'btext'); t.append(el('span', 'sname', name), el('span', 'ssub', sub)); return t; };
 
-/** The face, the name, the Coasys ID, one line per device, the key log, and what stays on your phone. */
+/** The face, the name, the Coasys ID, one line per device, its history, and what stays on your phone. */
 export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
   let known: MeKnown = {};
   let editing: Part | undefined;
@@ -249,19 +290,44 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
     } else if (known.noId) head.append(el('p', 'me-none', 'This host has no Coasys ID.'));
 
     const main = el('main');
-    const any = Boolean(known.name || known.about || shown || known.id || known.noId || known.devices || known.log || may);
+    const any = Boolean(known.name || known.about || shown || known.id || known.noId || known.devices || known.log || known.public || may);
     if (!any) {
       const none = el('p', 'me-none', 'Nothing of you is known from this host.');
       none.setAttribute('role', 'status');
       main.append(none);
     }
-    if (known.devices) {
-      const box = section('Your devices', 'me-devices', 'Each key here belongs to one of your devices.');
-      if (known.devices.length) {
+    if (known.public) {
+      const box = section(SAYS.title, 'me-read', SAYS.lead);
+      if (known.public.length) {
         const list = el('ul', 'me-devs');
-        for (const device of known.devices) list.append(line(device));
+        for (const row of known.public) {
+          const item = el('li');
+          const words = el('span', 'btext');
+          words.append(el('span', 'sname', row.title));
+          if (row.detail) words.append(el('span', 'ssub', row.detail));
+          item.append(words);
+          list.append(item);
+        }
         box.append(list);
-      } else box.append(el('p', 'me-none', 'No device is listed.'));
+      } else box.append(el('p', 'me-none', SAYS.empty));
+      // Who may not change what is theirs could make a draft and never publish it.
+      if (does?.editPublic && known.may !== false) {
+        const b = press(SAYS.edit, () => does.editPublic!(), 'me-key');
+        b.setAttribute('data-public', 'edit');
+        box.append(b);
+      }
+      main.append(box);
+    }
+    if (known.devices || known.log) {
+      const box = section('Your devices', 'me-devices', 'Each key here belongs to one of your devices.');
+      if (known.devices) {
+        if (known.devices.length) {
+          const list = el('ul', 'me-devs');
+          for (const device of known.devices) list.append(line(device));
+          box.append(list);
+        } else box.append(el('p', 'me-none', 'No device is listed.'));
+      }
+      if (known.log) box.append(history(known.devices ?? [], known.log, Boolean(cols.querySelector('.me-history')?.hasAttribute('open'))));
       main.append(box);
     }
     if (known.id) {
@@ -323,16 +389,9 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
       }
       main.append(row);
     }
-    if (known.log) {
-      const box = section('Your key log', 'me-log-title', 'Everybody can check it, and nobody can change what is in it. Your host does not say the dates.');
-      if (known.log.length) {
-        box.append(rings(known.log));
-      } else box.append(el('p', 'me-none', 'The key log has no line.'));
-      main.append(box);
-    }
     // What had the focus is made anew.
     const at = document.activeElement;
-    const had = cols.contains(at) ? (['data-way', 'data-change', 'data-key', 'data-pick', 'data-open'] as const).map((k) => [k, at?.getAttribute(k)] as const).find(([, v]) => v) : undefined;
+    const had = cols.contains(at) ? (['data-way', 'data-change', 'data-key', 'data-pick', 'data-open', 'data-history', 'data-public'] as const).map((k) => [k, at?.getAttribute(k)] as const).find(([, v]) => v) : undefined;
     cols.replaceChildren();
     cols.append(head, main);
     const out = does?.out?.() ?? [];

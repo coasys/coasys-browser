@@ -10,10 +10,10 @@
  * action that the CAN of that address holds, open, at that moment. The executor answers later, so the
  * receipt says "sent", and the answer is the `LAST` of the address, with a change.
  */
-import { addressIn } from '../goto';
+import { addressIn } from '../workspace/goto';
 import { AI_BY_CONNECT, ASK_AI, NO_AI } from './byConnect';
-import { Log } from '../log';
-import { type Change, type PageSource, part, textOf, type Tree } from '../tree';
+import { Log } from '../engine/log';
+import { type Change, type PageSource, part, textOf, type Tree } from '../engine/tree';
 import { ASK } from '../ad4m/asks';
 import { type Because, may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';

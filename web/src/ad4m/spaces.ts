@@ -3,10 +3,10 @@
  * called `<executor>/<uuid>`. That is a name for this page: another machine has the same neighbourhood under another
  * one. What is to be kept or sent goes by the shared address, the `ADDRESS` of the space.
  */
-import { addPort, dropPort, pokeAll } from '../engine';
+import { addPort, dropPort, pokeAll } from '../engine/engine';
 import type { Agents } from '../agent/port';
 import type { NodeSource, Writer } from '../node/source';
-import type { MediaSession } from '../call';
+import type { MediaSession } from '../calls/call';
 import { joinMedia } from './media';
 import { roomOf } from './we';
 import { connect, type Reader } from './reader';

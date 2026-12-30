@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Ad4mSpace } from '../src/ad4m/space';
-import { textOf } from '../src/tree';
+import { textOf } from '../src/engine/tree';
 
 test('a space whose language is not ready says no at first: it is asked again, and who is there is heard then', async () => {
   let ready = false;

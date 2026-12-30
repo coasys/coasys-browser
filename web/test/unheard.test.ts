@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Ad4mSpace } from '../src/ad4m/space';
-import type { Tree } from '../src/tree';
+import type { Tree } from '../src/engine/tree';
 
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

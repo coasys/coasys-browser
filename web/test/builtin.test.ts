@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { builtIn, ofTheChat } from '../src/builtin';
+import { builtIn, ofTheChat } from '../src/kinds/builtin';
 
 test('the same address is built in wherever it is asked', () => {
   assert.equal(builtIn('we://ModelRun'), builtIn('we://ModelRun'));

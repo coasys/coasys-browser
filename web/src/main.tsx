@@ -1,107 +1,108 @@
 // First: after a log out, what starts with what is kept finds nothing.
-import './logout';
+import './app/logout';
 import '@we/tokens/css';
 import '@we/tokens/css/fonts';
 import '@we/themes';
 import '@we/components/styles';
 import '@we/block-solid/styles';
 import '@we/primitives';
-import './plane.css';
-import './agent.css';
-import './ask.css';
+import './workspace/plane.css';
+import './panels/agent.css';
+import './panels/ask.css';
 
 import { injectDSInteropStyles } from '@we-src/dsInterop';
 
 import mark from './mark.svg?raw';
-import { Ask, type Tab } from './ask';
-import { addPort, engine, engineCosts, pokeAll, send, trust, hold, missingFunctions, mountView, open as openAt, refused, watch } from './engine';
-import { packIcons } from './icons';
-import { TemplateGraph, TreeCanvas, treeCost } from './graph';
-import { DnaMap } from './dna-board';
-import { handWorld } from './hand';
-import { coded, EXAMPLES, split } from './levels';
-import { CHECKS } from './build';
-import { Calls, type Media, type MediaSession } from './call';
-import { files, Hands } from './hands';
-import { icon } from './icon';
+import { Ask, type Tab } from './panels/ask';
+import { addPort, engine, engineCosts, pokeAll, send, trust, hold, missingFunctions, mountView, open as openAt, refused, watch } from './engine/engine';
+import { packIcons } from './appearance/icons';
+import { TemplateGraph, TreeCanvas, treeCost } from './map/graph';
+import { DnaMap } from './dna/dna-board';
+import { handWorld } from './workspace/hand';
+import { coded, EXAMPLES, split } from './workspace/levels';
+import { CHECKS } from './app/build';
+import { Calls, type Media, type MediaSession } from './calls/call';
+import { files, Hands } from './workspace/hands';
+import { icon } from './appearance/icon';
 import { door } from './ad4m/door';
-import { doorway } from './way';
-import { BEGIN } from './brand';
+import { doorway } from './workspace/way';
+import { BEGIN } from './app/brand';
+import { CONNECT } from './app/universe';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
-import { calibrate, motions, screenInterval, stats } from './meter';
-import { Hints, Horizon, Rail } from './chrome';
-import { Ground } from './ground';
-import { Home } from './home';
-import './home.css';
+import { calibrate, motions, screenInterval, stats } from './workspace/meter';
+import { Hints, Horizon, Rail } from './panels/chrome';
+import { Ground } from './workspace/ground';
+import { Home } from './home/home';
+import './home/home.css';
 import './how/ring.css';
 import './how/how.css';
 import './me/me.css';
-import { Listing, turn } from './listing';
-import { SOURCE } from './mapviews';
-import { Ways, type Way } from './viewswitch';
-import { Strip } from './sift';
-import './list.css';
-import './map.css';
-import './dna.css';
-import { MapCall } from './mapcall';
-import { MemorySpace } from './memory';
-import { type Device, MySide, type Opens, SAYS } from './myside';
-import { MapView } from './mapview';
-import { appLink, askToJoin, followed, forgetWhere, keepWhere, takeLink, wanted, whereWas } from './goto';
+import { Listing, turn } from './panels/listing';
+import { SOURCE } from './map/mapviews';
+import { Ways, type Way } from './panels/viewswitch';
+import { Strip } from './panels/sift';
+import './panels/list.css';
+import './map/map.css';
+import './dna/dna.css';
+import { MapCall } from './calls/mapcall';
+import { MemorySpace } from './workspace/memory';
+import { type Device, MySide, type Opens, SAYS } from './home/myside';
+import { MapView } from './map/mapview';
+import { appLink, askToJoin, followed, forgetWhere, keepWhere, takeLink, wanted, whereWas } from './workspace/goto';
 import { JOIN } from './node/description';
-import { takesPart } from './takes';
-import { CallNodes, nameOfCall } from './callnodes';
-import { CallPage } from './callpage';
-import { Maybes } from './maybes';
-import { Suggest } from './suggest';
-import { allowed, arranging, el, Panel } from './panel';
-import { showCard, whoFrom } from './profile';
-import './profile.css';
-import { tintOf } from './look';
-import { hueOf, plainly, titleOf } from './names';
-import { Inspector } from './inspector';
-import { Outline } from './outline';
-import { Look } from './theme';
-import { Ties } from './ties';
-import { HEAD, node, part, textOf, type Tree } from './tree';
-import { Unread } from './unread';
-import { SinceLine } from './sinceline';
-import { Plane, type World } from './plane';
-import { coverWindow, lists, MACHINES, mountDna, sheets } from './mount';
-import { type Aim, asideOf } from './aside';
-import { Flip } from './flip';
+import { takesPart } from './kinds/takes';
+import { CallNodes, nameOfCall } from './calls/callnodes';
+import { CallPage } from './calls/callpage';
+import { Maybes } from './calls/maybes';
+import { Suggest } from './calls/suggest';
+import { allowed, arranging, el, Panel } from './panels/panel';
+import { showCard, whoFrom } from './people/profile';
+import './people/profile.css';
+import { tintOf } from './appearance/look';
+import { hueOf, plainly, titleOf } from './kinds/names';
+import { Inspector } from './panels/inspector';
+import { Outline } from './panels/outline';
+import { Look } from './appearance/theme';
+import { Ties } from './map/ties';
+import { HEAD, node, part, textOf, type Tree } from './engine/tree';
+import { Unread } from './panels/unread';
+import { SinceLine } from './panels/sinceline';
+import { Plane, type World } from './workspace/plane';
+import { coverWindow, lists, MACHINES, mountDna, sheets } from './workspace/mount';
+import { type Aim, asideOf } from './dna/aside';
+import { Flip } from './dna/flip';
 import { AI_BY_CONNECT, ASK_AI, NO_AI } from './node/byConnect';
-import { provide } from './renderer';
+import { provide } from './engine/renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
-import { offered } from './can';
-import { cssOf } from './stand';
-import { bindDeed, bindTold, change, DnaPages, drafted, helper, install, line as askSeat, living, showing, sets, bringIn } from './dna-page';
+import { offered } from './engine/can';
+import { cssOf } from './kinds/stand';
+import { bindDeed, bindTold, change, DnaPages, drafted, helper, install, line as askSeat, living, showing, sets, bringIn } from './dna/dna-page';
 import { draftIn, sketch } from './agent/sketch';
 import { kindShapes } from './agent/use';
-import { treeOf } from './preview';
-import { factsOf, labelsOf, whoOf, questionsOf, setOf } from './dna-map';
-import { EmptyPlace } from './empty';
+import { treeOf } from './workspace/preview';
+import { factsOf, labelsOf, whoOf, questionsOf, setOf } from './dna/dna-map';
+import { EmptyPlace } from './dna/empty';
 import { AgentPanel, NAME, type Spot } from './agent/panel';
 import type { Known } from './agent/words';
-import { Preview } from './preview';
-import { Others } from './around';
-import { tieOfMap } from './connect';
-import { askBelow, Drag, pinPart } from './drag';
-import { Joins } from './joins';
-import { Fly } from './fly';
+import { Preview } from './workspace/preview';
+import { Others } from './people/around';
+import { tieOfMap } from './map/connect';
+import { askBelow, Drag, pinPart } from './map/drag';
+import { Joins } from './map/joins';
+import { Fly } from './calls/fly';
 import { gate } from './machine/gate';
 import { Host } from './machine/host';
 import { Sound } from './machine/sound';
-import { Guide } from './guide';
-import { EXAMPLE, BEGINNINGS } from './scenario';
-import { linkLine } from './linkpick';
-import { lookLine } from './looking';
+import { Guide } from './home/guide';
+import { EXAMPLE, BEGINNINGS } from './workspace/scenario';
+import { linkLine } from './panels/linkpick';
+import { lookLine } from './appearance/looking';
 import { dressNext } from './ad4m/dress';
 import { known as knownLinks } from './node/links';
 import { bundleDna, type Dna, dnaOf, joined, makeSpace, READY, WE_KEPT } from './ad4m/dna';
-import { ofBundle } from './dna';
+import { ofBundle } from './dna/dna';
 import type { Rpc } from './node/rpc';
 import { named, readMe } from './node/meRead';
 import { Flows } from './how/flow';
@@ -111,18 +112,21 @@ import type { Status as HowStatus } from './how/words';
 import { type Layer, layer, layerOpen } from './me/layer';
 import { byHand, canHere, desktopStep, identityPage, keyUrl, thisHand, whenSeen, type Holder, type IdentityPage, type KeyAct } from './me/id';
 import { mePage, type KeyPlan, type Part, PARTS } from './me/page';
+import { askDraft, draftBar } from './me/draft';
+import { hostSaid, SAYS as PUBLIC } from './me/public';
+import { openPublicDraft, publishPublic, reviewPublic, seePublic, throwPublic } from './node/publicDraft';
 import type { Change, MeKnown } from './me/words';
-import { file, names } from './trees';
-import { onHostSettings, openHostPages } from './hostOpen';
-import { homeOf, PAGES, type Place, Sheet } from './sheet';
-import { remembered } from './remembered';
-import { peopleIn, Side } from './side';
-import { atOnce, Hang } from './hang';
+import { file, names } from './engine/trees';
+import { onHostSettings, openHostPages } from './panels/hostOpen';
+import { homeOf, PAGES, type Place, Sheet } from './panels/sheet';
+import { remembered } from './app/remembered';
+import { peopleIn, Side } from './panels/side';
+import { atOnce, Hang } from './kinds/hang';
 import { leadsToPerson, WE_WHO, WE_WORDS } from './ad4m/words';
-import { Tools } from './tools';
-import './tools.css';
-import { DELETED } from './undo';
-import { type Mode, ONE, Shown } from './world';
+import { Tools } from './panels/tools';
+import './panels/tools.css';
+import { DELETED } from './panels/undo';
+import { type Mode, ONE, Shown } from './workspace/world';
 
 const q = new URLSearchParams(location.search);
 const num = (name: string, fallback: number) => (q.has(name) ? Number(q.get(name)) : fallback);
@@ -801,7 +805,11 @@ lists.mount = (id, el) => new Listing(id, el, {
 const rail = new Rail(world, plane);
 const horizon = new Horizon(world, plane);
 const hints = new Hints();
-document.body.append(rail.el, rail.line, horizon.el, hints.el);
+/** Filled in once the line to the host exists. A press never lands before that. */
+let publishDraft = (): void => {};
+let throwDraft = (): void => {};
+const drafts = draftBar({ publish: () => publishDraft(), throwAway: () => throwDraft() });
+document.body.append(rail.el, rail.line, horizon.el, drafts.el, hints.el);
 ways.mount(document.body, horizon.el.querySelector('b')!, strip.el);
 agent.changed = () => pokeAll(split(plane.current).source);
 const dna = new DnaPages(world.brings, (source, did) => world.at(`${source}|`)?.person(did) ?? plainly(did), preview, say);
@@ -974,6 +982,8 @@ const wanting = (): void => {
   wants.hidden = !why;
 };
 let guide: Guide | undefined;
+/** The bar of the public draft, once the place one is in is that draft. */
+let seeDraft = (): void => {};
 /** What is around the level now, and whether the plane has another room. */
 const beside = (): void => {
   attend();
@@ -1056,6 +1066,7 @@ const beside = (): void => {
   sinceLine?.look();
   ground.look(plane.currentPath, shown === world);
   horizon.look(shown === world);
+  seeDraft();
   // One way for all to stand: there is nothing to choose.
   rail.look(level && !(ONE && map.on));
   hints.look(id === world.root, shown === world && ((level && !world.hasContent(id)) || id === world.root) && !phone() && !at && !picked);
@@ -1291,7 +1302,7 @@ const newHost = (): void => {
   if (now === layers.host || now === layers.app) inSheet(now === layers.host ? 'host' : 'app', now.page, now.body);
 };
 /** The same host the sign-in page uses. A universe can name its own identity page: see `identityPage`. */
-const SIGN_IN = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'dev.coasys.id';
+const SIGN_IN = CONNECT;
 let meKnown: MeKnown = {};
 let meTicket = 0;
 /** Filled in once Me exists. A press never lands before that. */
@@ -1346,7 +1357,8 @@ const onKey = (act: KeyAct, index?: number): KeyPlan | undefined | Promise<KeyPl
   return identityOf().then((page) => (!page ? undefined : bridge ? inProgram(bridge, page, act, index) : toPage(page, act)));
 };
 /** Me: my picture, my name, my Coasys ID, my devices and my key log. */
-const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, out: () => (host || !carrier ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]), again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()), key: onKey });
+let editTheDraft = (): void => {};
+const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, out: () => (host || !carrier ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]), again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()), key: onKey, editPublic: () => editTheDraft() });
 document.body.append(meLayer.el);
 /** What is known of me, with whether this sign-in may change it: the host says that a moment later. */
 let mayNow: boolean | undefined;
@@ -1513,16 +1525,17 @@ let faceOpen = '';
 const openWho = (space: string, did: string): void => {
   const { source } = split(space);
   const tree = did && source ? world.tree(`${source}|${coded(did)}`) : null;
+  const nameOf = (of: string): string => textOf(world.tree(`${source}|${coded(of)}`) ?? node(''), 'NAME') ?? '';
   if (tree?.[0] === 'RECORD') {
     faceOpen = did;
-    showCard(whoFrom(tree), () => { faceOpen = ''; });
+    showCard(whoFrom(tree, nameOf), () => { faceOpen = ''; });
     return;
   }
   // The place already says their name. What the agent language did not write is left out, and a key is never the heading.
   const known = source ? world.label(`${source}|`).faces?.find((f) => f.did === did) : undefined;
-  if (known?.name || known?.picture) {
+  if (known?.name || known?.picture || known?.ofName) {
     faceOpen = did;
-    showCard({ name: known.name, picture: known.picture }, () => { faceOpen = ''; });
+    showCard({ name: known?.name, picture: known?.picture, ...(known?.ofName ? { ofName: known.ofName } : {}) }, () => { faceOpen = ''; });
     return;
   }
   say('Nothing more is known about them here.');
@@ -1535,7 +1548,8 @@ function tell(): void {
   if (faceOpen) {
     const { source } = split(plane.current);
     const tree = source ? world.tree(`${source}|${coded(faceOpen)}`) : null;
-    if (tree?.[0] === 'RECORD') showCard(whoFrom(tree));
+    const nameOf = (of: string): string => textOf(world.tree(`${source}|${coded(of)}`) ?? node(''), 'NAME') ?? '';
+    if (tree?.[0] === 'RECORD') showCard(whoFrom(tree, nameOf));
   }
   const id = plane.current;
   if (shown === world) coverWindow(world, (t) => world.theme(t), plane.currentPath, map.opened);
@@ -1642,6 +1656,86 @@ addEventListener('pagehide', () => { if (carrier && shown === world && !before) 
 const soon = async <T,>(get: () => T | undefined | false, ms: number): Promise<T | undefined> => {
   for (const until = performance.now() + ms; performance.now() < until; await new Promise((ok) => setTimeout(ok, 120))) { const it = get(); if (it) return it; }
   return undefined;
+};
+/** The sentence on the draft bar. Asked again only when the place changes, or a moment has passed. */
+let draftHome = '';
+let draftAt = 0;
+let draftTicket = 0;
+const refreshDraft = (force = false): void => {
+  const id = plane.current;
+  const home = `${split(id).source}|`;
+  const t = shown === world ? world.tree(home) : undefined;
+  if (!t || !part(t, 'DRAFT') || !joins) {
+    draftHome = '';
+    drafts.look(undefined);
+    return;
+  }
+  const now = performance.now();
+  if (!force && draftHome === home && now - draftAt < 1500) return;
+  draftHome = home;
+  draftAt = now;
+  const ticket = ++draftTicket;
+  const line = joins;
+  void seePublic(line).then((seen) => {
+    if (ticket !== draftTicket) return;
+    const still = `${split(plane.current).source}|`;
+    const tree = world.tree(still);
+    if (still !== home || !tree || !part(tree, 'DRAFT')) return void drafts.look(undefined);
+    drafts.look(seen);
+  }, () => { if (ticket === draftTicket) drafts.look(undefined); });
+};
+seeDraft = () => refreshDraft();
+let drafting = false;
+editTheDraft = (): void => {
+  if (drafting) return;
+  if (!joins) return say(PUBLIC.missing);
+  const line = joins;
+  drafting = true;
+  meLayer.close();
+  void openPublicDraft(line).then(async ({ uuid }) => {
+    const level = `${new URL(line.url).host}/${uuid}|`;
+    if (!(await soon(() => world.has(level), 20_000))) return say(PUBLIC.missing);
+    await plane.go(world.wayTo(level));
+    refreshDraft(true);
+    hearMe(line);
+  }, (e) => say(hostSaid(e))).finally(() => { drafting = false; });
+};
+publishDraft = (): void => {
+  if (!joins || drafting) return;
+  const line = joins;
+  drafting = true;
+  void reviewPublic(line).then((review) => {
+    drafting = false;
+    if (review.merged) return (refreshDraft(true), say(PUBLIC.meanwhile));
+    askDraft({
+      added: review.added, gone: review.gone, protect: review.protect, unsigned: review.unsigned, tooBig: review.tooBig,
+      onYes: () => {
+        if (drafting) return;
+        drafting = true;
+        void publishPublic(line, review.protect, review.shown).then((why) => {
+          if (why) say(why);
+          hearMe(line);
+          refreshDraft(true);
+        }, (e) => say(hostSaid(e))).finally(() => { drafting = false; });
+      },
+    });
+  }, (e) => { drafting = false; say(hostSaid(e)); });
+};
+throwDraft = (): void => {
+  if (!joins || drafting) return;
+  const line = joins;
+  const go = (said: boolean): void => {
+    drafting = true;
+    void throwPublic(line, said).then((why) => {
+      if (why === PUBLIC.protect) {
+        askDraft({ title: PUBLIC.throw, added: [], gone: [], protect: true, unsigned: false, tooBig: false, confirm: PUBLIC.away, onYes: () => go(true) });
+        return;
+      }
+      if (why) say(why);
+      refreshDraft(true);
+    }, (e) => say(hostSaid(e))).finally(() => { drafting = false; });
+  };
+  go(false);
 };
 /** A thing of the level one is in comes a moment after the level: then it is chosen. */
 const choose = async (id: string, ms: number, still: () => boolean): Promise<boolean> => {

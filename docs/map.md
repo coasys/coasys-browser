@@ -20,15 +20,15 @@ What one sees and does in a place, and which file does it. File names without a 
 
 ## Which file does what
 
-- `web/src/map.ts`, `treeplace.ts`: where each thing of a place stands, round or as a tree. `mapview.ts` draws it on one canvas.
-- `web/src/plane.ts`: the zoom plane. One transform on one element, written per frame, outside any UI framework.
-- `web/src/viewswitch.ts`: the switch for how one looks at a level. `mapside.ts`: what the colours of a map say, and the tilt, at the left.
-- `web/src/chrome.ts`: what the browser says around a level, the same everywhere: whose place it is, how things stand, what came.
-- `web/src/theme.ts`, `trees/themes/glow-dark.tree` and `glow-light.tree`: the look, Coasys Glow and its light side, as themes over We's
+- `web/src/map/map.ts`, `treeplace.ts`: where each thing of a place stands, round or as a tree. `mapview.ts` draws it on one canvas.
+- `web/src/workspace/plane.ts`: the zoom plane. One transform on one element, written per frame, outside any UI framework.
+- `web/src/panels/viewswitch.ts`: the switch for how one looks at a level. `mapside.ts`: what the colours of a map say, and the tilt, at the left.
+- `web/src/panels/chrome.ts`: what the browser says around a level, the same everywhere: whose place it is, how things stand, what came.
+- `web/src/appearance/theme.ts`, `trees/themes/glow-dark.tree` and `glow-light.tree`: the look, Coasys Glow and its light side, as themes over We's
   roles, written from coasys/we#880 by `scripts/port-themes.mts`. Dark unless somebody chose behind my face, or under
   “This app”. No size or colour of a component is set by hand.
-- `web/src/ground.ts`: what is behind a level. It is the space's: its `COVER`, or light in its colour, a little dimmer with each level.
-- `web/src/levels.ts`: which level is where, what can be done there and which view it gets. Trees in, no DOM. `scenario.ts`: the test
+- `web/src/workspace/ground.ts`: what is behind a level. It is the space's: its `COVER`, or light in its colour, a little dimmer with each level.
+- `web/src/workspace/levels.ts`: which level is where, what can be done there and which view it gets. Trees in, no DOM. `scenario.ts`: the test
   data and what is at the start. `mount.ts`: a view in a circle, and what the host lends it. `world.ts` puts the three together.
 - `trees/`: the views. `ported/` is made from We's templates by `scripts/port.sh` (`LEFT-OUT.md` says what is missing),
   `bar.tree`, `polls.tree`, `habits.tree`, `canvas.tree`, `record.tree` and `raw.tree` are written by hand.
@@ -95,9 +95,10 @@ of, as they were signed, and what somebody else changed since stays.
   cursor there, Enter sends, Shift+Enter begins a new line, Esc gives the keys back to the map. What was said opens over it as a sheet: closed, the last
   lines, or large, with the transcript of a call as a third tab. A pin puts it into the column at the left instead. Where a thing has no chat of its own
   one writes to the place it is in, and the line says which. What else stands at the lower edge of the map stands above it.
-- **Left, the outline** (`outline.ts`): press the last name in the bar, or O. The things of the space as a tree, on the rows of the list
-  (`things.ts`) with folds and a filter of its own: nothing opens or hides on the canvas. A press shows the thing where it stands, two go in. A
-  pin makes it a column.
+- **Left, the outline** (`outline.ts`): press the last name in the bar, or O. On the one map it is the tree the map has. A thing stands
+  under the parent the map uses, and nowhere else. Levels 0, 1 and 2 are open; what is deeper is folded, with a count of what is inside.
+  A kind, a person, and a message the browser brings are not rows. Where the one map is off, it is the rows of the list (`things.ts`).
+  Folds and the filter are its own: nothing opens or hides on the canvas. A press shows the thing where it stands, two go in. A pin makes it a column.
 - **Right, what is chosen** (`inspector.ts`): made from the description of its kind, always in the same order. What the browser can do with it
   on the canvas (open it there, connect it) is there too. About the place itself opens at the same side.
 - **Under the bar, the call** ([calls.md](calls.md)), as one row: faces, what one sends, the transcript, “more”, the window, leave. The row, the menu behind “more”
@@ -132,7 +133,7 @@ What can be done comes from the `CAN` of the node, made from the space's shapes 
   needed, one after the other. What goes wrong later is said there too, and what was typed is kept.
 - A field is written where it stands on the sheet of its record: press it. Enter keeps it, Esc leaves it. An empty one has a plus.
 - Other actions stand under the thing they are about. Those with a `CONFIRM` ask there. A refusal stands where it was asked.
-- `web/src/hands.ts` draws this, not a view. A secret goes from there to the source and through no view.
+- `web/src/workspace/hands.ts` draws this, not a view. A secret goes from there to the source and through no view.
 - `trees/record.tree` ("Record" in the switch at the top) is the fallback: forms made from the same CAN.
 
 ## Since I was here

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asideOf } from '../src/aside';
+import { asideOf } from '../src/dna/aside';
 
 test('a word of the DNA is on the back of its space, and no level of the map', () => {
   assert.equal(asideOf(['home', 'hall|', 'hall|t-1']), undefined);

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { builtIn } from '../src/builtin';
-import { describe, type Open } from '../src/describe';
-import { bareOf, factsOf, fitsOf, groupsOf, setOf } from '../src/dna-map';
-import { MemorySpace } from '../src/memory';
-import { apart, modulesOf, saysMore } from '../src/modules';
+import { builtIn } from '../src/kinds/builtin';
+import { describe, type Open } from '../src/kinds/describe';
+import { bareOf, factsOf, fitsOf, groupsOf, setOf } from '../src/dna/dna-map';
+import { MemorySpace } from '../src/workspace/memory';
+import { apart, modulesOf, saysMore } from '../src/dna/modules';
 import { data, tree } from './text';
 
 const opens = (s: MemorySpace): Open => (a, ask) => s.open(a, ask);

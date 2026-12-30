@@ -2,7 +2,55 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
 import solid from 'vite-plugin-solid';
-import { APP } from './src/brand';
+import { releaseUniverse, universe as universeRow } from '../desktop/electron/universes.js';
+import { APP } from './src/app/brand';
+
+/**
+ * The universe of this build (`COASYS_UNIVERSE`), from the one table. Set, it must be a release universe, and its page address is
+ * part of the build. Not set, the build is `development` and the page is wherever it is served (`vite`, `vite preview`).
+ * `VITE_CONNECT` and `VITE_PAGE` in the environment still win, for a sign-in page or a site of one's own.
+ */
+const explicit = process.env.COASYS_UNIVERSE;
+const universe = explicit ? releaseUniverse(explicit) : universeRow('development');
+const built = {
+  'import.meta.env.VITE_UNIVERSE': JSON.stringify(universe.name),
+  'import.meta.env.VITE_CONNECT': JSON.stringify(process.env.VITE_CONNECT || universe.connect),
+  // The program (`COASYS_DESKTOP`) is served from its own address and has no page address: its links to "this page" are the local one.
+  ...((explicit && !process.env.COASYS_DESKTOP) || process.env.VITE_PAGE ? { 'import.meta.env.VITE_PAGE': JSON.stringify(process.env.VITE_PAGE || universe.page) } : {}),
+};
+
+/**
+ * The page is given the row of its own universe and no other: a bundle must not name the identity sites or the addresses of
+ * the universes it was not built for. The source imports the whole table (`desktop/electron/universes.js`, for the tests and
+ * the program); in the build that import is this one row.
+ */
+const ownUniverse = {
+  name: 'own-universe',
+  enforce: 'pre' as const,
+  resolveId(id: string) {
+    return /(^|\/)desktop\/electron\/universes\.js$/.test(id) ? '\0own-universe' : null;
+  },
+  load(id: string) {
+    return id === '\0own-universe' ? `export const UNIVERSES = ${JSON.stringify({ [universe.name]: universe })};` : null;
+  },
+};
+
+/**
+ * A release builds against a checkout of AD4M (`AD4M_DIR`, its JS packages built): Coasys Connect from its source, and
+ * `@coasys/ad4m` from its `core`, for every importer: this page, Connect and We's packages alike. One AD4M commit then makes
+ * the app and the executor. Without it the pinned copy in `.ad4m` and the npm version are used.
+ */
+const ad4mDir = process.env.AD4M_DIR ? path.resolve(process.env.AD4M_DIR) : undefined;
+const ad4mSource = {
+  name: 'ad4m-source',
+  enforce: 'pre' as const,
+  resolveId(id: string) {
+    if (!ad4mDir) return null;
+    if (id === '@coasys/ad4m') return path.join(ad4mDir, 'core/lib/index.js');
+    if (id === '@coasys/ad4m/model') return path.join(ad4mDir, 'core/lib/model.js');
+    return null;
+  },
+};
 
 /**
  * Leaves out one rule of We's Canvas component: `[data-we-artboard] > [style*='display: contents'] > *`.
@@ -67,13 +115,15 @@ const we = path.resolve(import.meta.dirname, '../.we/packages');
 const named = { name: 'named', transformIndexHtml: (html: string) => html.replace('%APP%', APP) };
 
 export default defineConfig({
-  plugins: [named, icons, connectClient, leaveOutArtboardRule, speechFile, solid()],
+  define: built,
+  // After `connectClient`, which gives Connect its own client: the rest of the importers get the AD4M of `AD4M_DIR`.
+  plugins: [named, icons, ownUniverse, connectClient, ad4mSource, leaveOutArtboardRule, speechFile, solid()],
   resolve: {
     // One solid-js: the linked We packages would otherwise bring their own copy and lose reactivity.
     dedupe: ['solid-js', '@we/primitives', '@we/components', '@we/design-utils'],
     // Two source files of We's app-shell, imported in place: the package only exports the whole app.
     alias: {
-      '@coasys/connect': path.resolve(import.meta.dirname, '../.ad4m/connect-lib/src/index.ts'),
+      '@coasys/connect': ad4mDir ? path.join(ad4mDir, 'connect-lib/src/index.ts') : path.resolve(import.meta.dirname, '../.ad4m/connect-lib/src/index.ts'),
       '@we-src/dsInterop': path.join(we, 'app-shell/src/frameworks/solid/dsInterop.ts'),
       '@we-src/vad': path.join(we, 'module-system/transcribe/src/vad.ts'),
       '@we-src/worklet': path.join(we, 'module-system/transcribe/src/workletSource.ts'),

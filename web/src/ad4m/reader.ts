@@ -4,12 +4,12 @@
  */
 import { Ad4mClient, LinkQuery, Literal } from '@coasys/ad4m';
 
-import type { Flow, PropertyShape, Shape } from '../shapes';
+import type { Flow, PropertyShape, Shape } from '../kinds/shapes';
 
-import { readsOf } from '../stages';
+import { readsOf } from '../kinds/stages';
 import { ENTRY, FLOW_MANY, FLOW_READS, FLOW_SAYS, saidOf } from './flows';
 import { overOf, overParts } from '../node/links';
-import { withBeside } from '../dna-edit';
+import { withBeside } from '../dna/dna-edit';
 import { NOTE, readNote, textOfFile } from './kinds';
 import { patient } from './patient';
 import { known } from './we';
@@ -89,12 +89,14 @@ const noFetch = ((what: unknown) => {
 export interface Handle { uuid: string; name: string; sharedUrl?: string; state?: string; author?: string }
 export type Row = Record<string, unknown> & { id: string };
 export interface Rows { rows: Row[]; total?: number }
-/** `author` and `at`: who said it and when, where that is told. `gone`: it was taken away. */
-export interface LinkSeen { source: string; predicate: string; target: string; author?: string; at?: string; gone?: boolean }
+/** `author` and `at`: who said it and when, where that is told. `gone`: it was taken away. `verdict`, `person` and `byBot`: what the host judged, when it said. */
+export interface LinkSeen { source: string; predicate: string; target: string; author?: string; at?: string; gone?: boolean; verdict?: { kind: string; reason?: string }; person?: string; byBot?: true }
 
 /** Everything the source can ask of an executor. There is no write in it. */
 export interface Reader {
   me: string;
+  /** The did:scid this host's key speaks for, when it speaks for one. `me` stays the device key. */
+  identity?: string;
   /** The perspectives now, and again whenever one comes, goes or is renamed. */
   spaces(changed: (list: Handle[]) => void): void;
   shapes(uuid: string): Promise<Shape[]>;
@@ -144,9 +146,19 @@ export interface Reader {
   close(): void;
 }
 
-type Signed = { author?: string; timestamp?: string; data: { source: string; predicate?: string | null; target: string } };
-/** A statement, as it is, with who made it and when. */
-const seenOf = (l: Signed): LinkSeen => ({ source: l.data.source, predicate: l.data.predicate ?? '', target: l.data.target, ...(l.author && l.timestamp ? { author: l.author, at: new Date(l.timestamp).toISOString() } : {}) });
+type Signed = { author?: string; timestamp?: string; data: { source: string; predicate?: string | null; target: string }; verdict?: { kind?: string; reason?: string } | null; person?: string | null; byBot?: boolean | null };
+/** A statement, as it is, with who made it and when, and the host's verdict when that came with it. */
+const seenOf = (l: Signed): LinkSeen => {
+  const kind = l.verdict?.kind;
+  const person = typeof l.person === 'string' ? l.person.trim() : '';
+  return {
+    source: l.data.source, predicate: l.data.predicate ?? '', target: l.data.target,
+    ...(l.author && l.timestamp ? { author: l.author, at: new Date(l.timestamp).toISOString() } : {}),
+    ...(kind ? { verdict: { kind, ...(l.verdict?.reason ? { reason: l.verdict.reason } : {}) } } : {}),
+    ...(person ? { person } : {}),
+    ...(l.byBot === true ? { byBot: true as const } : {}),
+  };
+};
 
 /** The same few letters for the same profile, on every page. */
 export const faceOf = (p: Profile | null): string => { let h = 2166136261; for (const c of JSON.stringify(p && [p.name, p.about, p.picture ?? '', p.bot])) h = Math.imul(h ^ c.codePointAt(0)!, 16777619) >>> 0; return h.toString(36); };
@@ -205,12 +217,15 @@ export async function connect(url: string, token: string, patient = false): Prom
   }, line);
   const refused = new Promise<never>((_, no) => ad4m.onAuthFailed((why) => no(new Error(why))));
   const late = new Promise<never>((_, no) => patient || setTimeout(() => no(new Error(`No answer from ${url}`)), 8000));
-  const asked = async (): Promise<{ did: string }> => {
+  const asked = async (): Promise<{ did: string; identity?: string | null }> => {
     for (;;) try { return await ad4m.agent.me(); } catch (e) { if (!patient || (e as { status?: number }).status !== 408) throw e; }
   };
   let me: string;
+  let identity: string | undefined;
   try {
-    me = (await Promise.race([asked(), refused, late])).did;
+    const who = await Promise.race([asked(), refused, late]);
+    me = who.did;
+    if (typeof who.identity === 'string' && who.identity.startsWith('did:')) identity = who.identity;
   } catch (e) {
     ad4m.close();
     throw e;
@@ -269,7 +284,7 @@ export async function connect(url: string, token: string, patient = false): Prom
     if (now !== undefined) take(did, now);
   };
   return {
-    me, profile, anew,
+    me, ...(identity ? { identity } : {}), profile, anew,
     picture: (at) => (at.startsWith('data:') ? Promise.resolve(at) : picture(at)),
     face: (did, changed) => (profile(did, changed), people.get(did)?.face),
     faced(did, face, changed) {

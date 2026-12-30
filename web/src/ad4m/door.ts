@@ -16,19 +16,21 @@ import { ASK } from './asks';
 import { AI_BY_CONNECT, NO_AI } from '../node/byConnect';
 import { PopupSigner, type SignInRequest } from '@coasys/connect';
 
-import { APP, BEGIN } from '../brand';
-import { addPort, dropPort, pokeAll } from '../engine';
-import { onHostBack } from '../hostOpen';
+import { APP, BEGIN } from '../app/brand';
+import { CONNECT } from '../app/universe';
+import { addPort, dropPort, pokeAll } from '../engine/engine';
+import { onHostBack } from '../panels/hostOpen';
 import { closeHosting, mountHosting } from '../node/hostSurface';
 import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
 import type { Rpc } from '../node/rpc';
 import { NodeSource } from '../node/source';
 import { JOIN, MAKE, PASSING } from '../node/description';
+import { DRAFT_NAME } from '../me/public';
 import { Making } from './making';
-import { CHECKS } from '../build';
-import { askLogOut, left, startAnew } from '../logout';
-import { doorway } from '../way';
+import { CHECKS } from '../app/build';
+import { askLogOut, left, startAnew } from '../app/logout';
+import { doorway } from '../workspace/way';
 import type { Host } from '../machine/host';
 import { renewed } from './connectClient';
 import { Kept, LastHost, type Session } from './kept';
@@ -41,8 +43,8 @@ const NODE = 'node';
 const KEEP = 'ad4m';
 /** Which of the two was asked for, for a sign-in that left the page and comes back to it. */
 const ASKED = 'ad4m-asked';
-/** The page people sign in on: the test site for as long as coasys.id is not up. It has to know the address of this page. Set when the browser is built, never by an address: a link could name another. */
-const DOOR = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'dev.coasys.id';
+/** The page people sign in on: the identity site of the universe this browser is built for (`universe.ts`). It has to know the address of this page. Set when the browser is built, never by an address: a link could name another. */
+const DOOR = CONNECT;
 /** After so long without an answer it is said what the other window may be waiting for. */
 const QUIET = 15_000;
 /** After so long it is said that the node does not answer. */
@@ -109,7 +111,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
           <button type="button" name="yes">Connect to it</button><button type="button" name="no">No</button>
         </div>
         <div class="another" hidden>
-          <p>If coasys.id signs you in with the old ID again, first remove it from this browser at <a target="_blank" rel="noopener"></a>, then sign in here.</p>
+          <p>If <b class="door"></b> signs you in with the old ID again, first remove it from this browser at <a target="_blank" rel="noopener"></a>, then sign in here.</p>
           <div class="ways"><button type="button" name="signother" autofocus><b>${BEGIN}</b><span></span></button></div>
         </div>
         <output role="status"></output>
@@ -276,7 +278,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     if (node) void mountHosting(document.body, node.rpc, { url: node.rpc.url, carried: Boolean(host), onLeave: () => doorway.logOut() });
     ready = true;
     spaces = now;
-    if (node) node.rpc.asked = (type, params, answer) => { if (type === JOIN || (type === MAKE.space && params.name !== PASSING)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };
+    if (node) node.rpc.asked = (type, params, answer) => { if (type === JOIN || (type === MAKE.space && params.name !== PASSING && params.name !== DRAFT_NAME)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };
     making.look();
     // Which spaces there are, before it is asked whether the one somebody is in is one of them.
     if (back) await Promise.race([list, new Promise((ok) => setTimeout(ok, 5000))]);
@@ -475,6 +477,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       const { url, kind } = then.another;
       const page = new URL('/me', /^https?:/.test(DOOR) ? DOOR : `https://${DOOR}`);
       Object.assign($<HTMLAnchorElement>('.another a'), { href: page.href, textContent: `${page.host}${page.pathname}` });
+      $('.another .door').textContent = page.host;
       $('.another span').textContent = `At ${nameOf(url)}`;
       $('.another').hidden = false;
       chooseId = true;

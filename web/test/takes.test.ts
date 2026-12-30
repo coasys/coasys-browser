@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import type { Description, Field } from '../src/describe';
-import { setOf, whoOf } from '../src/dna-map';
-import { takerOf, whoField, writtenFor } from '../src/takes';
+import type { Description, Field } from '../src/kinds/describe';
+import { setOf, whoOf } from '../src/dna/dna-map';
+import { takerOf, whoField, writtenFor } from '../src/kinds/takes';
 import { tree } from './text';
 
 const people = [{ did: 'did:key:a', name: 'Ines Moor', hue: 1 }, { did: 'did:key:b', name: 'Ines Vale', hue: 2 }, { did: 'did:key:c', name: 'Bruno Ash', hue: 3 }, { did: 'did:key:d', name: '', hue: 4 }];

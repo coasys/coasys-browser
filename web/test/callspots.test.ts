@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fieldOf } from '../src/arrange';
-import { linesOf, NEW_FOR, type Rung, spotsFor, stand } from '../src/callspots';
-import { chart } from '../src/map';
-import { placeTree } from '../src/treeplace';
+import { fieldOf } from '../src/map/arrange';
+import { linesOf, NEW_FOR, type Rung, spotsFor, stand } from '../src/calls/callspots';
+import { chart } from '../src/map/map';
+import { placeTree } from '../src/map/treeplace';
 
 const call = (n: number, more: Partial<Rung> = {}): Rung => ({ id: `c${n}`, since: `2026-12-${String(n).padStart(2, '0')}`, live: false, out: 0, ...more });
 const ids = (l: Rung[]) => l.map((c) => c.id).join();

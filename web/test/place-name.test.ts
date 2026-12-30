@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PLACE, placeName } from '../src/place-name';
+import { PLACE, placeName } from '../src/kinds/place-name';
 
 test('the words a person reads for a name stand in one place', () => {
   for (const s of [PLACE.label, PLACE.save, PLACE.empty, PLACE.long, PLACE.controls, PLACE.looker, PLACE.theirs]) {

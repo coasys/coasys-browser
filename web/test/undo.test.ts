@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readDescription } from '../src/describe';
-import { MemorySpace } from '../src/memory';
-import { titleOf } from '../src/names';
-import { SPOTS } from '../src/spots';
-import { part, textOf, type Tree } from '../src/tree';
-import { held, plain, Undo } from '../src/undo';
+import { readDescription } from '../src/kinds/describe';
+import { MemorySpace } from '../src/workspace/memory';
+import { titleOf } from '../src/kinds/names';
+import { SPOTS } from '../src/map/spots';
+import { part, textOf, type Tree } from '../src/engine/tree';
+import { held, plain, Undo } from '../src/panels/undo';
 import { tree } from './text';
 
 const PLACE = `NEIGHBOURHOOD plot

@@ -2,8 +2,9 @@
  * How a perspective is shared, as a page that slides up over it (`me/layer.ts`): how it stands now, over what, who is reached, what is
  * sealed, and folded below that what a developer wants to know. It asks nobody but `HowAsks`, and only while it is open.
  */
+import { botMark, countWords } from '../kinds/botof';
 import { el, layer, press } from '../me/layer';
-import { tintOf } from '../look';
+import { tintOf } from '../appearance/look';
 import { hide } from './hide';
 import type { Face } from './ring';
 import { kindOf, type Over, signOf } from './signs';
@@ -159,6 +160,7 @@ export function howPage(asks: HowAsks): { el: HTMLDialogElement; readonly opened
     if (peopleIn.dataset.now === now) return;
     peopleIn.dataset.now = now;
     const on = all.filter((p) => p.on).length;
+    const bots = all.filter((p) => p.ofName).length;
     const list = el('ul', 'how-people');
     for (const p of all.slice(0, 60)) {
       const row = el('li');
@@ -166,10 +168,11 @@ export function howPage(asks: HowAsks): { el: HTMLDialogElement; readonly opened
       const dot = el('span', 'dot', p.picture ? '' : ([...p.name][0] ?? '?').toUpperCase());
       dot.dataset.tint = tintOf(p.hue);
       if (p.picture) dot.style.backgroundImage = `url(${JSON.stringify(p.picture)})`;
-      row.append(dot, el('span', '', p.name || 'Somebody without a name'), el('em', '', p.on ? 'here now' : 'not here'));
+      row.append(dot, el('span', '', p.name || 'Somebody without a name'), ...(p.ofName ? [botMark(p.ofName)] : []), el('em', '', p.on ? 'here now' : 'not here'));
       list.append(row);
     }
-    peopleIn.replaceChildren(el('p', '', !all.length ? (n.people.length || online ? 'Nobody else is in it, as far as your host knows.' : 'Not known: this sign-in may not ask who is in it.') : on ? (all.length === 1 ? 'The only other one.' : on === all.length ? `All ${on} others.` : `${on} of ${all.length} others.`) : n.over?.way === 'holochain' ? 'Nobody else now. What you write goes to them when they and you are here at the same time.' : n.over?.way === 'server' ? 'Nobody else now. What you write waits for them at the server.' : 'Nobody else now.'), list);
+    const counted = bots ? countWords(all.length - bots, bots) : '';
+    peopleIn.replaceChildren(el('p', '', !all.length ? (n.people.length || online ? 'Nobody else is in it, as far as your host knows.' : 'Not known: this sign-in may not ask who is in it.') : counted || (on ? (all.length === 1 ? 'The only other one.' : on === all.length ? `All ${on} others.` : `${on} of ${all.length} others.`) : n.over?.way === 'holochain' ? 'Nobody else now. What you write goes to them when they and you are here at the same time.' : n.over?.way === 'server' ? 'Nobody else now. What you write waits for them at the server.' : 'Nobody else now.')), list);
     if (all.length > 60) peopleIn.append(el('p', '', `and ${all.length - 60} more`));
   };
   const row = (box: HTMLElement, k: string, v: string): void => { if (v) box.append(el('dt', '', k), el('dd', '', v)); };

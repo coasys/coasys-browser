@@ -1,7 +1,7 @@
 {
  "name": "This node",
  "whatFor": "The program that carries your spaces and speaks for you",
- "commit": "67a4d5792f13c526b071e97a7b58781e99fb3525",
+ "commit": "a537e3db4d9fdb160cc33a68c10970f22346ba79",
  "keptBy": "me",
  "keptWhat": "Whoever runs this machine decides",
  "inside": {
@@ -1554,13 +1554,13 @@
      "label": "calls, servers in between",
      "secret": true,
      "section": "Calls",
+     "hide": true,
      "hand": [
       "section",
       "secret",
       "label",
       "hide"
-     ],
-     "hide": true
+     ]
     },
     "sfu_public_addr": {
      "type": "string",
@@ -1879,6 +1879,10 @@
       "whatFor"
      ]
     },
+    "features": {
+     "type": "json",
+     "whatFor": "Optional executor features a client can test for, for example hostingAutoPayout (the hosting.payout* RPCs)."
+    },
     "universe": {
      "type": "json",
      "whatFor": "The public universe this executor runs on, with the URLs in use: name, seedHash, holochainBootstrap, holochainRelay, hostingIndex, identityStore, linkServer, bootstrapStoreGateway, unytTrustedSigners and, when the seed s"
@@ -1947,6 +1951,10 @@
     },
     "isUnlocked": {
      "type": "boolean"
+    },
+    "features": {
+     "type": "json",
+     "whatFor": "Optional executor features a client can test for, for example hostingAutoPayout (the hosting.payout* RPCs)."
     },
     "universe": {
      "type": "json",
@@ -2324,15 +2332,15 @@
       "no_one"
      ],
      "label": "who may join",
-     "hand": [
-      "label",
-      "words"
-     ],
      "words": {
       "anyone": "everybody who has the address",
       "by_invite": "who has an invitation",
       "no_one": "nobody"
-     }
+     },
+     "hand": [
+      "label",
+      "words"
+     ]
     },
     "maxTenants": {
      "type": "number",
@@ -2492,7 +2500,10 @@
       "held": "waits",
       "detached": "gone, the data is kept",
       "deleted": "gone"
-     }
+     },
+     "hand": [
+      "words"
+     ]
     },
     "createdAt": {
      "type": "number"
@@ -3009,11 +3020,18 @@
    "one": true,
    "lazy": true,
    "fresh": 5000,
-   "live": ["tenant-joined", "tenant-left", "host-policy-changed", "config-changed"],
+   "live": [
+    "tenant-joined",
+    "tenant-left",
+    "host-policy-changed",
+    "config-changed"
+   ],
    "item": {
     "stop": {
      "method": "user.setMultiUserEnabled",
-     "fixed": { "enabled": false },
+     "fixed": {
+      "enabled": false
+     },
      "label": "Stop hosting",
      "kind": "start",
      "guard": "rights",
@@ -3039,7 +3057,12 @@
      "kind": "edit",
      "guard": "rights",
      "params": [
-      { "name": "address", "type": "string", "label": "Address for others", "optional": true }
+      {
+       "name": "address",
+       "type": "string",
+       "label": "Address for others",
+       "optional": true
+      }
      ]
     },
     "checkAddress": {
@@ -3072,17 +3095,50 @@
     }
    },
    "fields": {
-    "free": { "type": "string", "label": "free hosting" },
-    "step": { "type": "string", "label": "wizard step" },
-    "balance": { "type": "string", "label": "balance" },
-    "earned": { "type": "string", "label": "earned" },
-    "entries": { "type": "string", "label": "loaded wallet entries" },
-    "address": { "type": "string", "label": "public address" },
-    "users": { "type": "json", "label": "hosted users" },
-    "online": { "type": "json", "label": "online now" },
-    "attention": { "type": "json", "label": "needs attention" },
-    "rates": { "type": "json", "label": "prices" },
-    "recent": { "type": "json", "label": "last payments" }
+    "free": {
+     "type": "string",
+     "label": "free hosting"
+    },
+    "step": {
+     "type": "string",
+     "label": "wizard step"
+    },
+    "balance": {
+     "type": "string",
+     "label": "balance"
+    },
+    "earned": {
+     "type": "string",
+     "label": "earned"
+    },
+    "entries": {
+     "type": "string",
+     "label": "loaded wallet entries"
+    },
+    "address": {
+     "type": "string",
+     "label": "public address"
+    },
+    "users": {
+     "type": "json",
+     "label": "hosted users"
+    },
+    "online": {
+     "type": "json",
+     "label": "online now"
+    },
+    "attention": {
+     "type": "json",
+     "label": "needs attention"
+    },
+    "rates": {
+     "type": "json",
+     "label": "prices"
+    },
+    "recent": {
+     "type": "json",
+     "label": "last payments"
+    }
    }
   }
  }

@@ -72,15 +72,14 @@ open during a call only.
   screen with all of the video in it, wherever it was: on the map or in the window.
 - **Before it** (`lobby.ts`) one sees oneself, picks the devices and hears whether one is heard. It can be left out from then on.
 - **A line that breaks** is made again by the client. "Join again" makes a new one by hand; the call stays the same.
-- **One way for all:** by the relay of a node only when everybody is at it. Each says which way they go, and from person to person wins.
-  A node may say that it passes calls on and nobody gets to it: that is known when it listens on its own computer alone (`sfu.status`,
+- **One way for all:** through the host only when everybody is at it. Each says which way they go, and from person to person wins.
+  A host may say that it passes calls on and nobody gets to it: that is known when it listens on its own computer alone (`sfu.status`,
   `web/src/node/passes.ts`), and otherwise after eight seconds without a packet. Then all go from person to person.
-- **The switch** “Send the call through the node (SFU)”, behind the button with the devices, is one choice for the whole call. It goes
-  round with its number in what each says of where they are; the last one counts (`web/src/ways.ts`).
-- **No way:** who can not be reached after 25 seconds is named in a sentence. The servers in between (STUN, TURN) are those of the node's setting
+- **The call bar** says “Through the host”, and “Turn off relay” once it is on. When that line is grey because not everybody is at the same host, it says “Only when everybody is at the same host”. The same choice sits behind the devices, and it is one for the whole call (`web/src/calls/ways.ts`).
+- **No way:** who can not be reached after 25 seconds is named in a sentence. The servers in between (STUN, TURN) are those of the host's setting
   `sfu_ice_servers`; without it there is public STUN and no relay, as in We.
-- **Servers of one's own** (`ice.ts`): the part "Connection", beside the devices in a call and before it, takes addresses (stun:, turn:, turns:)
-  with a name and a password. They are kept on the device only and used beside those of the node, in calls from person to person. A call
+- **Servers of one's own** (`ice.ts`): “STUN and TURN servers”, before a call, in the call, and under This app as “Calls: STUN and TURN servers”. It takes addresses (stun:, turn:, turns:)
+  with a name and a password. They are kept on this device only, for every host, and used beside those of the host, in calls from person to person. The password is not in a log or in the tree. “Try” checks a TURN server from each of those three places. A call
   that is going on joins again by itself. Checked over a relay by `scripts/check-ice.mjs`.
 - **Whether a call runs** is said by who is heard in it, and also by its record: one with people on its list, no end, and a sign of life (its
   start or its last line) of the last 10 minutes, or 2 hours where the record says when a call is over. Signals can be late or not come at all. A
@@ -164,7 +163,7 @@ None of it is a record.
 A person is a node at their DID: `RECORD <did> ( OF person, NAME, PICTURE, about, DID )`. The source reads it from the public
 perspective of that agent, in the words of WE, Flux or the launcher (`ad4m/people.ts`), once, and again after five minutes when somebody
 looks. A name is what somebody says about themselves. So the DID is in the title of every name (not of a picture) and on the person's page, and it stands
-beside the name (`ALIKE`) where two people of a space have the same one, and where somebody is called "You". A press on a face, in a call, on the map or in the chat, opens one card (`profile.ts`) with the picture, the name, the bio, the links and whether it is a bot. What was not written is left out. With no name the heading is "Somebody", never the key. Letters of other alphabets
+beside the name (`ALIKE`) where two people of a space have the same one, and where somebody is called "You". A press on a face, in a call, on the map or in the chat, opens one card (`profile.ts`) with the picture, the name, the bio and the links. What was not written is left out. With no name the heading is "Somebody", never the key. A bot is shown as itself, with a small drawn sign and the words "bot of &lt;the person's name&gt;", only when the host's verdict on a link says so (`person` and `byBot`, read in one place, `botof.ts`). The name is that person's profile, the same one Me and the faces use, never the bot's own profile and never a flag the profile sets on itself. A revoked link, one that was not checked, or one with no verdict, has none of those words. Who is here, the ring at home, and the line of a shared place, count people without the bots and name the bots apart ("4 people, 1 bot"). Letters of other alphabets
 that look alike are not noticed. A picture comes from a language the executor has already, never from an address on the web.
 
 A shared space has a group `People`, for a session that may ask who is in it (`neighbourhood:READ`). A shared space has "Invite": an action of kind `copy`, which the host copies and sends nowhere: a link of the app into the place ([map](map.md)). It is a button at

@@ -3,6 +3,9 @@
  * The page draws what these return. It does not ask anybody itself.
  */
 
+import { UNIVERSES } from '../../../desktop/electron/universes.js';
+import { UNIVERSE } from '../app/universe';
+
 export const KEY_ACTS = ['add-device', 'add-bot', 'remove', 'replace', 'phrase'] as const;
 export type KeyAct = (typeof KEY_ACTS)[number];
 
@@ -38,11 +41,11 @@ export interface DeskStep { kind: string; keyId?: string }
 export interface Holder { did?: string | null; holdsMaster?: unknown; devices?: { keyId: string; name?: string }[] }
 
 /**
- * The identity pages there are: the `authDomain` of each build of `identity-services` (`apps/identity-site/config`).
+ * The identity page of this browser's universe: the `authDomain` of its build of `identity-services` (`apps/identity-site/config`).
  * A host says which page it uses, and anybody can run a host. So what a host names is opened at once only when it is
- * one of these, or the page this browser was built to sign in on. Compared as a whole origin, never as a part of one.
+ * this one, which is also the page this browser was built to sign in on. The pages of the other universes are not known here. Compared as a whole origin, never as a part of one.
  */
-export const IDENTITY_PAGES: readonly string[] = ['https://coasys.id', 'https://dev.coasys.id', 'https://staging.coasys.id'];
+export const IDENTITY_PAGES: readonly string[] = [`https://${UNIVERSES[UNIVERSE].connect}`];
 
 /** `known`: the acts may open it at once. Otherwise the person reads its domain first, and presses a second time. */
 export interface IdentityPage { origin: string; known: boolean }

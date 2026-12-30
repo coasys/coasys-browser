@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { describe } from '../src/describe';
-import { MemorySpace } from '../src/memory';
-import { contours, heightDamp, heightField, hereCounts, keepAt, LEVELS, measures, RISE, rollUp, sampleAt, TILT, tiltAngle, tiltPoint, unitRange } from '../src/tilt';
-import { node as n } from '../src/tree';
+import { describe } from '../src/kinds/describe';
+import { MemorySpace } from '../src/workspace/memory';
+import { contours, heightDamp, heightField, hereCounts, keepAt, LEVELS, measures, RISE, rollUp, sampleAt, TILT, tiltAngle, tiltPoint, unitRange } from '../src/map/tilt';
+import { node as n } from '../src/engine/tree';
 
 const by = [-1, 0, 0, 1];
 const order = [0, 1, 2, 3];

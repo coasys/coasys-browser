@@ -32,13 +32,11 @@ import { sameName } from './people';
 import { DRAFT_NAME, SAYS as PUBLIC } from '../me/public';
 import { Around } from './around';
 import { talkAt } from '../talk';
-import { COUNTED } from '../unread';
 import { CHILD, EXTRACTED, Found, HEARD, NOTHING, ownKind, ONLY, QUIET, RECOGNISED, SKIPPED } from './found';
 import coasys from './coasys.json';
-import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, CHANNEL, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, MESSAGE, onlySaid, ROOT, SAY, type TalkForm, talkForm, talkOf, TYPED, unheard, HOLDS_TALK, RESPONDS, talkedAbout, threadOf } from './we';
+import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, MESSAGE, onlySaid, ROOT, SAY, type TalkForm, talkForm, talkOf, unheard, HOLDS_TALK, RESPONDS, talkedAbout, threadOf } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
 import { type Deed, type Hand, LATE, Sent } from './sent';
-import { sinceTree } from './since';
 import { SINCE } from '../since';
 import { clip, titleOf } from '../names';
 import { PLACE, placeName } from '../place-name';
@@ -49,6 +47,7 @@ import { type Handle, type LinkSeen, NAMELESS, type Reader, type Row, SCHEME, SP
 import { Bots } from './bots';
 import { RoomKey } from './key';
 import { Look } from './look';
+import { Lately } from './lately';
 
 /** The most records one question is answered with. */
 export const WHOLE = 1000;
@@ -83,8 +82,6 @@ const LOST = 1500;
 const OUTSIDE = 45_000;
 /** The states of a shared space at this executor that are not simply in order. */
 const HOW: Record<string, string> = { NEIGHBOURHOOD_CREATION_INITIATED: 'sharing', NEIGHBOURHOOD_JOIN_INITIATED: 'joining', LINK_LANGUAGE_FAILED_TO_INSTALL: 'broken', LINK_LANGUAGE_INSTALLED_BUT_NOT_SYNCED: 'coming', SYNCED: 'in-order' };
-/** So many of the last lines of each kind are looked at for what is new. */
-const LATELY = 60;
 /** Who is where in the space now. */
 const AROUND = 'around:';
 /** What was found in a call. */
@@ -249,10 +246,40 @@ export class Ad4mSpace implements PageSource {
       tell: () => { this.tell(); },
       passed: (author) => { this.passed?.(author); },
     });
+    this.latelyOf = new Lately({
+      known: () => Boolean(this.groups),
+      shared: () => this.handle.sharedUrl,
+      uuid: () => this.handle.uuid,
+      me: () => this.reader.me,
+      ask: (key, work, retry) => { this.ask(key, work, retry); },
+      linksSince: (from) => this.reader.since(this.handle.uuid, from),
+      hasSpot: () => Boolean(this.ofClass(SPOT)),
+      spots: () => spotsOf(this.reader, this.handle.uuid),
+      logged: (address) => { this.log.push({ address }); },
+      changed: () => { this.log.push({ address: '' }); this.tell(); },
+      shapesRead: () => this.shapesRead,
+      runs: () => [...this.runs.of.values()].reduce((n, l) => n + l.length, 0),
+      hasProblem: (address) => this.problems.has(address),
+      problem: (address) => this.problems.get(address),
+      view: () => {
+        const shapes = [...this.groups!.values()].map((g) => g.shape);
+        const runs = new Map([...this.runs.of].flatMap(([id, list]) => list.map((r): [string, string] => [r.instance, id])));
+        return { me: this.reader.me, shapes, form: this.form, messages: this.offers!.talks([MESSAGE]).map((t) => t.shape), runs };
+      },
+      query: (uuid, cls, q) => this.reader.query(uuid, cls, q),
+      links: (uuid, q) => this.reader.links(uuid, q),
+      home: async () => (this.talk ?? await this.findHome()).home,
+      holdsTalk: () => this.holdsTalk,
+      talks: () => this.offers?.talks([MESSAGE]) ?? [],
+      hung: (id, of) => this.hung.kinds.has(id) || this.hung.calls.includes(of),
+      classes: (uuid, ids) => this.reader.classesOf(uuid, ids),
+    });
   }
 
   /** The look and the name: the dress, the look, what it is called, and their timers. */
   private lookOf: Look;
+  /** What is new: the lines since a time, what others said last, and the links a new line is known by. */
+  private latelyOf: Lately;
   /** The name its own record gives it, once that came. */
   private get name(): string { return this.lookOf.name; }
 
@@ -278,7 +305,7 @@ export class Ad4mSpace implements PageSource {
     Ad4mSpace.all.delete(this);
     clearTimeout(this.later);
     clearTimeout(this.tending);
-    clearTimeout(this.newsTimer);
+    this.latelyOf.stop();
     clearTimeout(this.airing);
     clearTimeout(this.bare?.timer);
     this.around?.stop();
@@ -330,7 +357,7 @@ export class Ad4mSpace implements PageSource {
     if (address.startsWith(HERE) && this.signals) return this.here(address.slice(HERE.length));
     if (address === VIEWS) return this.brings();
     if (address === SPOTS) return this.spotted();
-    if (address.startsWith(SINCE)) return this.since(address.slice(SINCE.length));
+    if (address.startsWith(SINCE)) return this.latelyOf.since(address.slice(SINCE.length));
     if (address.startsWith(FOUND) && this.finds) return this.finding(address.slice(FOUND.length));
     const group = this.groups?.get(address) ?? this.into(address);
     if (group) {
@@ -933,54 +960,6 @@ export class Ad4mSpace implements PageSource {
     });
   }
 
-  // ---- what was said since a time ----
-
-  /** The statements made from `from` on: asked for once, and from then on kept as they come. */
-  private lately?: { from: string; links: Map<string, LinkSeen>; ready: boolean; spots: Map<string, string>; /** How often the statements changed, and what was made of them last. */ turn: number; made?: [string, Tree] };
-  private since(from: string): Tree {
-    const address = SINCE + from;
-    if (this.groups && this.lately?.from !== from) {
-      const held = { from, links: new Map<string, LinkSeen>(), ready: false as boolean, spots: new Map<string, string>(), turn: 0 };
-      this.lately = held;
-      const read = (): void => this.ask(address, async () => {
-        const list = await this.reader.since(this.handle.uuid, from);
-        // What came as news while this was asked for is kept too.
-        for (const l of list) held.links.set(keyOf(l), l);
-        if (this.ofClass(SPOT)) for (const s of await spotsOf(this.reader, this.handle.uuid)) held.spots.set(s.row, s.id);
-        held.ready = true;
-        held.turn++;
-        this.log.push({ address });
-      }, read);
-      read();
-    }
-    // Thousands of statements are not gone through again for each who asks: only when one of them, or what they are read by, is another.
-    const of = this.lately?.from === from ? this.lately : undefined;
-    const key = `${of?.turn} ${this.shapesRead} ${[...this.runs.of.values()].reduce((n, l) => n + l.length, 0)} ${this.problems.has(address)}`;
-    if (of?.ready && of.made?.[0] === key) return of.made[1];
-    const tree = n('GROUP', null, n('NAME', SINCE));
-    const problem = this.problems.get(address);
-    if (problem) tree[3].push(problem);
-    else if (!this.lately?.ready || this.lately.from !== from) tree[3].push(pending);
-    if (this.lately?.ready && this.lately.from === from) {
-      const shapes = [...this.groups!.values()].map((g) => g.shape);
-      const runs = new Map([...this.runs.of].flatMap(([id, list]) => list.map((r): [string, string] => [r.instance, id])));
-      tree[3].push(...sinceTree(this.lately.links.values(), { me: this.reader.me, shapes, form: this.form, messages: this.offers!.talks([MESSAGE]).map((t) => t.shape), runs, spots: this.lately.spots }));
-      this.lately.made = [key, tree];
-    }
-    return tree;
-  }
-  /** One that came, or went, while the statements of a time are held. */
-  private heard(l: LinkSeen): void {
-    const held = this.lately;
-    if (!held || !l.author || !l.at) return;
-    if (l.gone) held.links.delete(keyOf(l));
-    else if (l.at >= held.from) held.links.set(keyOf(l), l);
-    else return;
-    held.turn++;
-    // A thing that somebody put somewhere for the first time: its spot says which thing it is of.
-    if (!l.gone && l.predicate === `${SPOT_FIELD}thing`) held.spots.set(l.source, l.target);
-  }
-
   // ---- what was deleted or kept, as it was before ----
 
   /** The statements of those that were deleted or kept here, as they were signed: with them all is as it was, also who said it and when. */
@@ -1170,7 +1149,8 @@ export class Ad4mSpace implements PageSource {
     const inCall = [...new Set([...(this.around?.list() ?? []).filter((w) => w.call).map((w) => w.did), ...there])];
     if (inCall.length) tree[3].push(n('CALL', null, ...inCall.map((did) => n('MEMBER', did, ...(this.said(did)?.name ? [n('NAME', this.said(did)!.name!)] : []), ...this.bots.botNode(did)))));
     if (this.members) tree[3].push(...this.members.list.map((d) => this.member(d)));
-    if (this.news) tree[3].push(n('NEWS', null, ...[...this.news].map(([at, { at: when, by, all }]) => n('PLACE', at, n('AT', when), n('BY', by), ...all.map((w) => n('WHEN', w))))));
+    const news = this.latelyOf.current();
+    if (news) tree[3].push(n('NEWS', null, ...[...news].map(([at, { at: when, by, all }]) => n('PLACE', at, n('AT', when), n('BY', by), ...all.map((w) => n('WHEN', w))))));
     return tree;
   }
   // ---- how somebody made it look ----
@@ -1272,7 +1252,7 @@ export class Ad4mSpace implements PageSource {
     };
     const calls = async () => { const all = this.writer!.knows(uuid) ? await this.writer!.online(uuid) : []; face.on = all.map((a) => a.did).sort(); face.there = face.seen.read(all); };
     if (this.social) this.askMembers(again);
-    if (!this.groups) this.askNews();
+    if (!this.groups) this.latelyOf.ask();
     // A space without such a record says no: then it is known by its name alone.
     void Promise.allSettled([own(), ...(sharedUrl && this.writer ? [calls()] : [])]).then(() => {
       Object.assign(face, { at: Date.now(), busy: false, seenTwice: again });
@@ -1375,7 +1355,7 @@ export class Ad4mSpace implements PageSource {
       if (JSON.stringify(now) === JSON.stringify(this.talk)) return;
       this.talk = now;
       this.log.push({ address: '' });
-      this.askNews();
+      this.latelyOf.ask();
     }, () => this.askHome());
   }
   private async findHome(): Promise<NonNullable<typeof this.talk>> {
@@ -1385,62 +1365,6 @@ export class Ad4mSpace implements PageSource {
       const own = urls.filter((l) => sharedUrl && l.target.replace(SCHEME, '') === sharedUrl.replace(SCHEME, '')).map((l) => l.source);
       const root = roots.find((l) => own.includes(l.source)) ?? (own.length || roots.length > 1 ? undefined : roots[0]);
       return { home: root?.target ?? HOME, there: Boolean(root) || mine.length > 0, ...(root || !own.length ? {} : { space: own[0] }), before: Boolean(root) && root!.target !== HOME && mine.length > 0 };
-  }
-
-  // ---- what others said last, and at which place ----
-
-  /** What a link of a new line is known by. */
-  private talkFlags = new Set<string>();
-  /** By place, the space's own address being empty: when somebody else wrote there last. Nothing until it was looked for. */
-  private news?: Map<string, { at: string; by: string; all: string[] }>;
-  private newsTimer: ReturnType<typeof setTimeout> | 0 = 0;
-  /** Lines come many at once: they are looked for together. */
-  private askNews(): void {
-    if (this.handle.sharedUrl) this.newsTimer ||= setTimeout(() => ((this.newsTimer = 0), this.ask('what was said last', () => this.readNews())), 400);
-  }
-  private async readNews(): Promise<void> {
-    const { uuid } = this.handle;
-    const last = async (cls: string, where?: object): Promise<Row[]> => (await this.reader.query(uuid, cls, { ...(where ? { where } : {}), order: [['timestamp', 'DESC']], limit: LATELY })).rows.filter((r) => r.author && r.author !== this.reader.me);
-    const id = (v: unknown): string => (typeof v === 'string' ? v : Array.isArray(v) ? id(v[0]) : '');
-    const out: [string, Row][] = [];
-    // A space nobody is in is not read whole: of We's kinds one can ask alone whether they are here.
-    const we = this.groups ? this.holdsTalk : (await Promise.all([LINE, COLLECTION].map((source) => this.reader.links(uuid, { source, predicate: 'ad4m://shape' })))).every((l) => l.length);
-    // It rests, and only who is in it knows its own kinds: what was known stays.
-    if (!we && !this.groups) return;
-    if (we) {
-      const talk = this.talk ?? (await this.findHome());
-      const [lines, answers] = await Promise.all([last(LINE, TYPED), last(COLLECTION, ANSWERED)]);
-      const homes = [talk.home, HOME];
-      // An answer is a part of nothing: it is where the line is that was answered first.
-      const first = (r: Row): string => id(r.inThread) || id(r.respondsTo);
-      const tops = [...new Set(lines.filter((r) => !id(r.partOf)).map(first).filter(Boolean))];
-      const under = new Map(tops.length ? (await this.reader.query(uuid, LINE, { where: { id: tops }, properties: ['partOf'] })).rows.map((r) => [r.id, id(r.partOf)]) : []);
-      const of = (r: Row): string => id(r.partOf) || (under.get(first(r)) ?? '');
-      const others = [...new Set(lines.map(of).filter((p) => p && !homes.includes(p)))];
-      // Of what else holds typed texts only a channel is a place to talk in: a call is read as a whole, and a comment is counted as one.
-      const channels = new Set(others.length ? (await this.reader.query(uuid, COLLECTION, { where: { id: others }, properties: ['kind'] })).rows.filter((r) => r.kind === CHANNEL).map((r) => r.id) : []);
-      for (const r of lines) if (homes.includes(of(r))) out.push(['', r]); else if (channels.has(of(r))) out.push([of(r), r]);
-      for (const r of answers) if (first(r)) out.push([first(r), r]);
-    }
-    for (const tie of this.offers?.talks([MESSAGE]) ?? []) for (const r of await last(tie.shape.cls)) {
-      const of = id(r[tie.field.name!]);
-      if (of && !this.hung.kinds.has(r.id) && !this.hung.calls.includes(of)) out.push([of === SELF ? '' : of, r]);
-    }
-    const now = new Map<string, { at: string; by: string; /** When each of the last ones was said, the newest first. */ all: string[] }>();
-    for (const [place, r] of out.filter(([, r]) => r.createdAt).sort((a, b) => (String(a[1].createdAt) < String(b[1].createdAt) ? 1 : -1))) {
-      const at = String(r.createdAt);
-      const had = now.get(place);
-      if (!had) now.set(place, { at, by: String(r.author), all: [at] });
-      else if (had.all.length <= COUNTED) had.all.push(at);
-    }
-    // What was said at a thing that was deleted stays where it is: it is new to nobody.
-    const things = [...now.keys()].filter(Boolean);
-    const there = things.length && this.groups ? await this.reader.classesOf(uuid, things) : undefined;
-    for (const id of things) if (there && !there[id]?.length) now.delete(id);
-    if (this.news && JSON.stringify([...now]) === JSON.stringify([...this.news])) return;
-    this.news = now;
-    this.log.push({ address: '' });
-    this.tell();
   }
 
   private weTalk(): Tree[] {
@@ -2208,7 +2132,7 @@ export class Ad4mSpace implements PageSource {
       this.canvas = placeShape(shapes);
       this.form = talkForm(shapes);
       this.askHome();
-      this.askNews();
+      this.latelyOf.ask();
       this.hung.stale = true;
       void this.empty(!shapes.some((s) => !s.cls.startsWith('ad4m://'))).then(() => this.tell());
       const books = this.books();
@@ -2216,7 +2140,7 @@ export class Ad4mSpace implements PageSource {
       const carries = this.offers?.carries ?? [];
       this.offers = new Offers(new Map(named.filter(([name]) => !books.includes(name))), this.flows);
       this.offers.carries = carries;
-      this.talkFlags = new Set(this.offers.talks([MESSAGE]).flatMap((t) => t.shape.properties.filter((p) => p.has_value !== undefined).map((p) => p.path)));
+      this.latelyOf.flags(this.offers.talks([MESSAGE]).flatMap((t) => t.shape.properties.filter((p) => p.has_value !== undefined).map((p) => p.path)));
       this.places.clear();
       if (this.flows.length) this.readRuns();
       this.shapesRead = read;
@@ -2415,7 +2339,7 @@ export class Ad4mSpace implements PageSource {
       this.echoed.set(key, Boolean(link.gone));
       if (this.echoed.size > ECHOES) this.echoed.delete(this.echoed.keys().next().value!);
     }
-    this.heard(link);
+    this.latelyOf.heard(link);
     this.seen.links.push(link);
     this.seen.timer ||= setTimeout(this.lookAgain, this.pace());
     if (judged) this.bots.restamp();
@@ -2462,10 +2386,10 @@ export class Ad4mSpace implements PageSource {
     if (this.spots && (all || links.some((l) => l.predicate.startsWith(SPOT_FIELD) || l.target === SPOT))) (this.spots.stale = true), this.log.push({ address: SPOTS });
     this.found?.heard(links, all);
     // What was missed is asked for again, all of it.
-    if (this.lately && all) this.lately = undefined;
-    if (this.lately) this.log.push({ address: SINCE + this.lately.from });
+    const sinceAt = this.latelyOf.missed(all);
+    if (sinceAt) this.log.push({ address: sinceAt });
     if (this.quietRead && (all || links.some((l) => l.predicate === QUIET))) void this.readQuiet();
-    if (this.groups && (all || links.some((l) => l.predicate === SPACE.type || l.predicate === this.form?.type[0] || this.talkFlags.has(l.predicate)))) this.askNews();
+    if (this.groups && (all || links.some((l) => l.predicate === SPACE.type || l.predicate === this.form?.type[0] || this.latelyOf.hears(l.predicate)))) this.latelyOf.ask();
     this.lookOf.note(links, all);
     const { form } = this;
     if (form && (all || links.some((l) => l.predicate === EXTRACTED || l.predicate === ONLY || l.predicate.startsWith('ad4m://interp') || l.predicate === form.type[0] || !form.to.held && l.predicate === form.to.path || this.hung.calls.includes(l.source) || this.hung.kinds.has(l.source)))) this.hung.stale = true, this.guess(links, form), this.log.push({ address: '' });
@@ -2474,7 +2398,7 @@ export class Ad4mSpace implements PageSource {
     const of = (field: string) => all || links.some((l) => l.predicate.startsWith(field));
     if (of(VIEW_FIELD)) (this.viewsStale = true), this.log.push({ address: VIEWS });
     if (of(MARK_FIELD) && this.groups) this.readMarks();
-    let tell = all || Boolean(this.lately) || this.viewsStale || this.staleShapes || failed || Boolean(this.spots?.stale) || [...this.places.values()].some((p) => p.stale);
+    let tell = all || this.latelyOf.holding() || this.viewsStale || this.staleShapes || failed || Boolean(this.spots?.stale) || [...this.places.values()].some((p) => p.stale);
     /** Records that are read with an answer they are in. */
     const asked = new Set<string>();
     /** Fields that were taken away, and those that got a word: one that is only in the first lost it, one that is in both has another. */
@@ -2613,7 +2537,7 @@ export class Ad4mSpace implements PageSource {
     this.viewsStale = true;
     this.files.clear();
     this.made.clear();
-    this.lately = undefined;
+    this.latelyOf.drop();
     this.tied.clear();
     this.records.clear();
     this.sent.clear();

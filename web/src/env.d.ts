@@ -20,8 +20,6 @@ declare module '@we/tokens/css';
 declare module '@we/themes';
 declare module '@we/components/styles';
 declare module '@we/graph-solid/styles';
-declare module '@we-src/dsInterop' { export function injectDSInteropStyles(): void }
-declare module '@we-src/functions' { export const catalogFunctions: Readonly<Record<string, unknown>> }
 declare module '@we/block-solid/styles';
 declare module '@we/tokens/css/fonts';
 /** The icons of one weight, by name: what stands inside of each drawing. Made by `web/vite.config.ts`. */

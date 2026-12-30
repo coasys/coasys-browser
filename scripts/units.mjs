@@ -15,8 +15,7 @@ let status = 1;
 try {
   // The browser mount pulls the engine and We's function catalog. Unit tests paint without it.
   const external = (id) => id.replaceAll('\\', '/').includes('/node/hostMount');
-  // What puts WE's look on stands beside the themes, and WE's package does not give it out.
-  await build({ configFile: false, root: web, resolve: { alias: { '@we-src/dsInterop': path.join(web, '../.we/packages/app-shell/src/frameworks/solid/dsInterop.ts') } }, logLevel: 'warn', build: { ssr: true, outDir: out, target: 'esnext', minify: false, rolldownOptions: { input, external } } });
+  await build({ configFile: false, root: web, logLevel: 'warn', build: { ssr: true, outDir: out, target: 'esnext', minify: false, rolldownOptions: { input, external } } });
   const built = readdirSync(out).filter((f) => /\.test\.m?js$/.test(f)).map((f) => path.join(out, f));
   // A file may leave something running. Node's `--test-force-exit` ends it then, and loses results that are still on their way: so
   // each file ends itself, a moment after its last test.

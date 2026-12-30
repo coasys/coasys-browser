@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { counter, launch, person } from './lib.mjs';
 const { ok, end } = counter();
-const set = new URL('../.we/packages/design-system/3-primitives/node_modules/@phosphor-icons/core/assets/', import.meta.url);
+const set = new URL('../web/node_modules/@phosphor-icons/core/assets/', import.meta.url);
 const names = readdirSync(new URL('regular/', set)).map((f) => f.slice(0, -4));
 const trees = readdirSync(new URL('../trees/', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.tree')).map((f) => readFileSync(new URL(`../trees/${f}`, import.meta.url), 'utf8'));
 const said = [...new Set(trees.flatMap((t) => [...t.matchAll(/^\s+ICON "?([\w-]+)"?/gm)].map((m) => m[1])))];

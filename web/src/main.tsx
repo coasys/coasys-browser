@@ -129,6 +129,7 @@ import { DELETED } from './panels/undo';
 import { type Mode, ONE, Shown } from './workspace/world';
 import { Visited, type Was } from './visited';
 import { Asked, type Left } from './asked';
+import { GREETING, Hello } from './hello';
 
 const q = new URLSearchParams(location.search);
 const num = (name: string, fallback: number) => (q.has(name) ? Number(q.get(name)) : fallback);
@@ -350,17 +351,18 @@ const underCall = (): number => (calls?.where && calls.size === 'small' ? STRIP 
 let calls: Calls | undefined;
 let mySide: MySide | undefined;
 let sinceLine: SinceLine | undefined;
-/** The line that says what a place is for has its own room above the things of the level, until it is read. */
-const GREETING = 88;
-const KNOWN = 'been-in';
-const been = new Set(JSON.parse(localStorage.getItem(KNOWN) ?? '[]') as string[]);
-let greeted: string | undefined;
-const greets = (id?: string): boolean => {
-  if (!id || phone() || shown !== world || world.hasContent(id)) return false;
-  if (greeted === id) return true;
-  const it = world.intro(id);
-  return Boolean(it && !been.has(it.key));
-};
+/** The first line of a place. Who has been there, and the line, live in `hello`. */
+const hello = new Hello({
+  phone,
+  live: () => shown === world,
+  hasContent: (id) => world.hasContent(id),
+  intro: (id) => world.intro(id),
+  name: () => world.label(plane.current).name,
+  tint: () => ground.tint,
+  here: () => plane.current,
+  moving: () => plane.moving,
+  settle: () => plane.settle(),
+});
 let besideNow = '';
 /** Something is chosen, and the inspector shows it. */
 let pickedNow = false;
@@ -377,7 +379,7 @@ const plane: Plane = new Plane(stage, shown, {
   // Only a page that fills a level ends above the line. On the others it is the same everywhere: so nothing is measured anew on the way into a place.
   // On a phone why one can not write takes a line more, beside me there is no room for it.
   foot: (id) => (!writesAt(id) && world.hasContent(id) ? 0 : writesAt(id) && phone() && document.documentElement.hasAttribute('data-why') ? 134 : LINE),
-  said: (id) => (greets(id) ? GREETING : id === plane?.current ? (sinceLine?.high ?? 0) : 0),
+  said: (id) => (hello.shows(id) ? GREETING : id === plane?.current ? (sinceLine?.high ?? 0) : 0),
   edges,
 });
 /** What is on the other side of the space one is in: its DNA. Made before all that hears keys, so that on the back none of them is for the map. */
@@ -1051,23 +1053,7 @@ const beside = (): void => {
   hints.look(id === world.root, shown === world && ((level && !world.hasContent(id)) || id === world.root) && !phone() && !at && !picked);
   if (!plane.moving && Date.now() > resting) plane.settle();
 };
-/** The first time somebody comes into a place: one line that says what it is for. */
-const hello = el('div', 'hello');
-hello.hidden = true;
-document.body.append(hello);
-const greet = (): void => {
-  const it = shown === world ? world.intro(plane.current) : undefined;
-  if (!it || been.has(it.key)) return;
-  greeted = plane.current;
-  been.add(it.key);
-  localStorage.setItem(KNOWN, JSON.stringify([...been].slice(-200)));
-  hello.dataset.tint = ground.tint;
-  const got = el('button', '', 'Got it');
-  got.type = 'button';
-  got.onclick = () => { hello.hidden = true; greeted = undefined; if (!plane.moving) plane.settle(); };
-  hello.replaceChildren(el('b', '', world.label(plane.current).name), el('span', 'say', it.text), got);
-  hello.hidden = false;
-};
+hello.mount();
 // A letter alone is no name: a finger has nothing to rest with, so a press says it, and opens the same card as any other face.
 stage.addEventListener('click', (e) => {
   const d = e.target instanceof Element ? e.target.closest<HTMLElement>('.faces .dot') : null;
@@ -1589,11 +1575,10 @@ plane.listeners.path.add((path) => {
   listed = undefined;
   others.arrived();
   side.look(talksAt(plane.current), chosenThing());
-  hello.hidden = true;
-  if (greeted !== plane.current) greeted = undefined;
+  hello.left();
   beside();
   canvas();
-  greet();
+  hello.greet();
   // A thing with nothing on it is alone on its map: what there is to know about it is beside it.
   const alone = plane.current;
   if (ONE && !visited.busy() && !phone() && map.on && world.map(alone)!.things.length === 1) void Promise.resolve().then(rest).then(() => { if (plane.current === alone && map.on && !(hands.chosen && plane.where(hands.chosen))) hands.choosing(alone); });

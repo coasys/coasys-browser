@@ -102,10 +102,21 @@ export class Lately {
     // A thing that somebody put somewhere for the first time: its spot says which thing it is of.
     if (!l.gone && l.predicate === `${SPOT_FIELD}thing`) held.spots.set(l.source, l.target);
   }
-  /** A gap drops what was held. The address of what is still held, when there is some. */
+  /** A gap keeps what was held and reads on from the newest statement. The address of what is still held, when a gap did not just ask. */
   missed(all: boolean): string | undefined {
-    if (this.lately && all) this.lately = undefined;
-    return this.lately ? SINCE + this.lately.from : undefined;
+    const held = this.lately;
+    if (held && all) {
+      let from = held.from;
+      for (const l of held.links.values()) if (l.at && l.at > from) from = l.at;
+      void this.need.linksSince(from).then((list) => {
+        if (this.lately !== held) return;
+        for (const l of list) held.links.set(keyOf(l), l);
+        held.turn++;
+        this.need.logged(SINCE + held.from);
+      }).catch(() => {});
+      return undefined;
+    }
+    return held ? SINCE + held.from : undefined;
   }
   /** Something since a time is held. */
   holding(): boolean {

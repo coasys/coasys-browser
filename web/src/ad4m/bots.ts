@@ -18,6 +18,8 @@ export class Bots {
   private deviceOf = new Map<string, string>();
   private itemBot = new Map<string, Map<string, { bot?: string }>>();
   private judgedOnce = false;
+  /** The newest statement time already read. A later read, after a gap, starts there. */
+  private readFrom = '';
 
   constructor(private need: {
     me(): string;
@@ -57,6 +59,7 @@ export class Bots {
     return true;
   }
   noteVerdict(link: LinkSeen): boolean {
+    if (link.at && link.at > this.readFrom) this.readFrom = link.at;
     if (!link.author || !link.verdict?.kind || link.gone) return false;
     const deviceChanged = this.noteDevice(link);
     const author = link.author;
@@ -116,8 +119,10 @@ export class Bots {
   askJudgements(): void {
     const since = this.need.since();
     if (!since) return;
+    // The first read, and the one a moment later, start at the beginning. A gap reads from the newest statement already held.
+    const start = this.readFrom || new Date(0).toISOString();
     const pull = (): void => {
-      void since(this.need.uuid(), new Date(0).toISOString()).then((links) => {
+      void since(this.need.uuid(), start).then((links) => {
         let changed = false;
         for (const l of links) if (this.noteVerdict(l)) changed = true;
         if (changed) this.restamp();

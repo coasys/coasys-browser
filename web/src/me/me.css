@@ -138,3 +138,63 @@ video.me-cut { scale: -1 1; }
   .me-page main { grid-area: 1 / 2 / span 2; }
   .me-out { grid-area: 2 / 1; }
 }
+
+/* The draft of what everybody can read: a bar under the line that says whose place this is. */
+.draft-bar {
+  position: fixed;
+  left: var(--west, 0px);
+  right: var(--east, 0px);
+  top: calc(var(--bar, 60px) + 52px);
+  z-index: 32;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  margin: 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--we-role-text);
+  box-shadow: var(--shadow);
+}
+.draft-bar p { flex: 1 1 200px; margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35; }
+.draft-bar button, .draft-ask button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.draft-bar button.fill, .draft-ask button.fill { background: var(--we-role-accent); color: var(--we-role-on-accent, #fff); border-color: transparent; }
+.draft-bar button:disabled, .draft-ask button:disabled { opacity: 0.45; cursor: default; }
+.draft-bar button:focus-visible, .draft-ask button:focus-visible { outline: 2px solid var(--mint, var(--we-role-accent)); outline-offset: 2px; }
+.draft-ask {
+  width: min(480px, calc(100vw - 32px));
+  max-height: min(80vh, 640px);
+  margin: auto;
+  padding: 20px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--page, var(--we-role-page, var(--we-role-ground)));
+  color: var(--we-role-text);
+  box-shadow: var(--shadow);
+}
+.draft-ask::backdrop { background: color-mix(in oklab, var(--we-role-ground) 55%, transparent); }
+.draft-ask h2 { margin: 0 0 8px; font-size: 18px; }
+.draft-ask h3 { margin: 14px 0 4px; font-size: 13px; }
+.draft-ask ul { margin: 0; padding: 0; list-style: none; }
+.draft-ask li { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.draft-ask p { margin: 8px 0; line-height: 1.4; }
+.draft-end { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+@media (max-width: 700px) {
+  .draft-bar { top: calc(var(--bar, 52px) + 44px); margin: 0 8px; }
+}

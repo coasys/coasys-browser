@@ -111,6 +111,9 @@ import type { Status as HowStatus } from './how/words';
 import { type Layer, layer, layerOpen } from './me/layer';
 import { byHand, canHere, desktopStep, identityPage, keyUrl, thisHand, whenSeen, type Holder, type IdentityPage, type KeyAct } from './me/id';
 import { mePage, type KeyPlan, type Part, PARTS } from './me/page';
+import { askDraft, draftBar } from './me/draft';
+import { hostSaid, SAYS as PUBLIC } from './me/public';
+import { openPublicDraft, publishPublic, reviewPublic, seePublic, throwPublic } from './node/publicDraft';
 import type { Change, MeKnown } from './me/words';
 import { file, names } from './trees';
 import { onHostSettings, openHostPages } from './hostOpen';
@@ -801,7 +804,11 @@ lists.mount = (id, el) => new Listing(id, el, {
 const rail = new Rail(world, plane);
 const horizon = new Horizon(world, plane);
 const hints = new Hints();
-document.body.append(rail.el, rail.line, horizon.el, hints.el);
+/** Filled in once the line to the host exists. A press never lands before that. */
+let publishDraft = (): void => {};
+let throwDraft = (): void => {};
+const drafts = draftBar({ publish: () => publishDraft(), throwAway: () => throwDraft() });
+document.body.append(rail.el, rail.line, horizon.el, drafts.el, hints.el);
 ways.mount(document.body, horizon.el.querySelector('b')!, strip.el);
 agent.changed = () => pokeAll(split(plane.current).source);
 const dna = new DnaPages(world.brings, (source, did) => world.at(`${source}|`)?.person(did) ?? plainly(did), preview, say);
@@ -974,6 +981,8 @@ const wanting = (): void => {
   wants.hidden = !why;
 };
 let guide: Guide | undefined;
+/** The bar of the public draft, once the place one is in is that draft. */
+let seeDraft = (): void => {};
 /** What is around the level now, and whether the plane has another room. */
 const beside = (): void => {
   attend();
@@ -1056,6 +1065,7 @@ const beside = (): void => {
   sinceLine?.look();
   ground.look(plane.currentPath, shown === world);
   horizon.look(shown === world);
+  seeDraft();
   // One way for all to stand: there is nothing to choose.
   rail.look(level && !(ONE && map.on));
   hints.look(id === world.root, shown === world && ((level && !world.hasContent(id)) || id === world.root) && !phone() && !at && !picked);
@@ -1346,7 +1356,8 @@ const onKey = (act: KeyAct, index?: number): KeyPlan | undefined | Promise<KeyPl
   return identityOf().then((page) => (!page ? undefined : bridge ? inProgram(bridge, page, act, index) : toPage(page, act)));
 };
 /** Me: my picture, my name, my Coasys ID, my devices and my key log. */
-const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, out: () => (host || !carrier ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]), again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()), key: onKey });
+let editTheDraft = (): void => {};
+const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, out: () => (host || !carrier ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]), again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()), key: onKey, editPublic: () => editTheDraft() });
 document.body.append(meLayer.el);
 /** What is known of me, with whether this sign-in may change it: the host says that a moment later. */
 let mayNow: boolean | undefined;
@@ -1644,6 +1655,86 @@ addEventListener('pagehide', () => { if (carrier && shown === world && !before) 
 const soon = async <T,>(get: () => T | undefined | false, ms: number): Promise<T | undefined> => {
   for (const until = performance.now() + ms; performance.now() < until; await new Promise((ok) => setTimeout(ok, 120))) { const it = get(); if (it) return it; }
   return undefined;
+};
+/** The sentence on the draft bar. Asked again only when the place changes, or a moment has passed. */
+let draftHome = '';
+let draftAt = 0;
+let draftTicket = 0;
+const refreshDraft = (force = false): void => {
+  const id = plane.current;
+  const home = `${split(id).source}|`;
+  const t = shown === world ? world.tree(home) : undefined;
+  if (!t || !part(t, 'DRAFT') || !joins) {
+    draftHome = '';
+    drafts.look(undefined);
+    return;
+  }
+  const now = performance.now();
+  if (!force && draftHome === home && now - draftAt < 1500) return;
+  draftHome = home;
+  draftAt = now;
+  const ticket = ++draftTicket;
+  const line = joins;
+  void seePublic(line).then((seen) => {
+    if (ticket !== draftTicket) return;
+    const still = `${split(plane.current).source}|`;
+    const tree = world.tree(still);
+    if (still !== home || !tree || !part(tree, 'DRAFT')) return void drafts.look(undefined);
+    drafts.look(seen);
+  }, () => { if (ticket === draftTicket) drafts.look(undefined); });
+};
+seeDraft = () => refreshDraft();
+let drafting = false;
+editTheDraft = (): void => {
+  if (drafting) return;
+  if (!joins) return say(PUBLIC.missing);
+  const line = joins;
+  drafting = true;
+  meLayer.close();
+  void openPublicDraft(line).then(async ({ uuid }) => {
+    const level = `${new URL(line.url).host}/${uuid}|`;
+    if (!(await soon(() => world.has(level), 20_000))) return say(PUBLIC.missing);
+    await plane.go(world.wayTo(level));
+    refreshDraft(true);
+    hearMe(line);
+  }, (e) => say(hostSaid(e))).finally(() => { drafting = false; });
+};
+publishDraft = (): void => {
+  if (!joins || drafting) return;
+  const line = joins;
+  drafting = true;
+  void reviewPublic(line).then((review) => {
+    drafting = false;
+    if (review.merged) return (refreshDraft(true), say(PUBLIC.meanwhile));
+    askDraft({
+      added: review.added, gone: review.gone, protect: review.protect, unsigned: review.unsigned, tooBig: review.tooBig,
+      onYes: () => {
+        if (drafting) return;
+        drafting = true;
+        void publishPublic(line, true).then((why) => {
+          if (why) say(why);
+          hearMe(line);
+          refreshDraft(true);
+        }, (e) => say(hostSaid(e))).finally(() => { drafting = false; });
+      },
+    });
+  }, (e) => { drafting = false; say(hostSaid(e)); });
+};
+throwDraft = (): void => {
+  if (!joins || drafting) return;
+  const line = joins;
+  const go = (said: boolean): void => {
+    drafting = true;
+    void throwPublic(line, said).then((why) => {
+      if (why === PUBLIC.protect) {
+        askDraft({ title: PUBLIC.throw, added: [], gone: [], protect: true, unsigned: false, tooBig: false, confirm: PUBLIC.away, onYes: () => go(true) });
+        return;
+      }
+      if (why) say(why);
+      refreshDraft(true);
+    }, (e) => say(hostSaid(e))).finally(() => { drafting = false; });
+  };
+  go(false);
 };
 /** A thing of the level one is in comes a moment after the level: then it is chosen. */
 const choose = async (id: string, ms: number, still: () => boolean): Promise<boolean> => {

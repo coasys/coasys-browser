@@ -8,6 +8,7 @@ import { icon } from '../icon';
 import { chooser } from './picture';
 import { KEY_ACTS, KEYS, openTop, type KeyAct } from './id';
 import { qrSvg } from './qr';
+import { SAYS } from './public';
 import { type Change, historyOf, inFours, type MeDevice, type MeKnown, type MeLine } from './words';
 
 export interface MePage {
@@ -48,6 +49,8 @@ export interface MeDoes {
   key?(act: KeyAct, index?: number): KeyPlan | undefined | Promise<KeyPlan | undefined>;
   /** The ways out, at the end of the left column: none where nobody is signed in. */
   out?(): { text: string; run: () => void }[];
+  /** The public perspective, opened as a place of its own. */
+  editPublic?(): void;
 }
 
 const PICTURE = /^data:image\//i;
@@ -287,11 +290,32 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
     } else if (known.noId) head.append(el('p', 'me-none', 'This host has no Coasys ID.'));
 
     const main = el('main');
-    const any = Boolean(known.name || known.about || shown || known.id || known.noId || known.devices || known.log || may);
+    const any = Boolean(known.name || known.about || shown || known.id || known.noId || known.devices || known.log || known.public || may);
     if (!any) {
       const none = el('p', 'me-none', 'Nothing of you is known from this host.');
       none.setAttribute('role', 'status');
       main.append(none);
+    }
+    if (known.public) {
+      const box = section(SAYS.title, 'me-read', SAYS.lead);
+      if (known.public.length) {
+        const list = el('ul', 'me-devs');
+        for (const row of known.public) {
+          const item = el('li');
+          const words = el('span', 'btext');
+          words.append(el('span', 'sname', row.title));
+          if (row.detail) words.append(el('span', 'ssub', row.detail));
+          item.append(words);
+          list.append(item);
+        }
+        box.append(list);
+      } else box.append(el('p', 'me-none', SAYS.empty));
+      if (does?.editPublic) {
+        const b = press(SAYS.edit, () => does.editPublic!(), 'me-key');
+        b.setAttribute('data-public', 'edit');
+        box.append(b);
+      }
+      main.append(box);
     }
     if (known.devices || known.log) {
       const box = section('Your devices', 'me-devices', 'Each key here belongs to one of your devices.');
@@ -366,7 +390,7 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
     }
     // What had the focus is made anew.
     const at = document.activeElement;
-    const had = cols.contains(at) ? (['data-way', 'data-change', 'data-key', 'data-pick', 'data-open', 'data-history'] as const).map((k) => [k, at?.getAttribute(k)] as const).find(([, v]) => v) : undefined;
+    const had = cols.contains(at) ? (['data-way', 'data-change', 'data-key', 'data-pick', 'data-open', 'data-history', 'data-public'] as const).map((k) => [k, at?.getAttribute(k)] as const).find(([, v]) => v) : undefined;
     cols.replaceChildren();
     cols.append(head, main);
     const out = does?.out?.() ?? [];

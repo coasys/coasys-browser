@@ -15,6 +15,7 @@ import { HOST_DEEDS, HOST_READS, type Load } from './host';
 import { PASSING } from './description';
 import type { Rpc, RpcError } from './rpc';
 import { NAMELESS, nameIn, SCHEME, SPACE } from '../ad4m/reader';
+import { DRAFT_NAME } from '../me/public';
 
 /** What the program around this page can do that the node can not: fetch a model somebody chose, and tell what a profile was before this computer joined. */
 export interface Chooser { choices(): Promise<{ id: string; size: number; memory: number; licence: string; here: boolean; on: boolean }[]>; use(id: string, others: string[]): Promise<void>; stop(): void; now(): { phase: string; id: string; done: number; total: number; problem: string } | undefined; was(): { did: string; links: Link['data'][] } | undefined; changed(f: () => void): void }
@@ -417,7 +418,7 @@ export const EVENTS = ['ai-local-progress', 'exception-occurred'];
 
 /** The spaces. The node calls a joined one by its address: here it has the name of its own record, as on the first level. */
 async function spaces({ rpc }: Own): Promise<Row[]> {
-  const rows = (await rpc.call('perspective.all')) as Row[];
+  const rows = ((await rpc.call('perspective.all')) as Row[]).filter((row) => String(row.name ?? '') !== DRAFT_NAME);
   return Promise.all(rows.map(async (row) => {
     const url = String(row.sharedUrl ?? row.name ?? '');
     if (!String(row.name ?? '').startsWith(SCHEME)) return row;

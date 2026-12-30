@@ -29,6 +29,7 @@ import { bundleDna, className, sayOf as sayIn, flowMore, READY, readyDna } from 
 import { byPerson, inRun, keyOf as stepKey, ME, standingIn, wayTo } from '../stages';
 import { type Change as Redress, type Dress, DRESSED, dressOf, recordOf, targets } from './dress';
 import { sameName } from './people';
+import { DRAFT_NAME, SAYS as PUBLIC } from '../me/public';
 import { Around } from './around';
 import { talkAt } from '../talk';
 import { COUNTED } from '../unread';
@@ -383,8 +384,9 @@ export class Ad4mSpace implements PageSource {
       return kind ? n('DESCRIPTION', address, ...kindOf(String(kind), shapes, this.flows)) : record && part(record, 'PENDING') ? n('DESCRIPTION', address, pending) : refusal('not-found', address);
     }
     const shared = Boolean(this.handle.sharedUrl);
-    return n('DESCRIPTION', '', n('KIND', shared ? 'NEIGHBOURHOOD' : 'PERSPECTIVE'), n('NAME', this.name),
-      n('FIELD', null, n('NAME', 'NAME'), n('LABEL', 'name'), n('TYPE', 'string'), n('REQUIRED'), n('WHAT_FOR', 'What this space is called on your node. Others may call it something else.'), ...(this.writer?.renames(this.handle.uuid) ? [] : [n('FIXED')])),
+    const draft = this.handle.name === DRAFT_NAME;
+    return n('DESCRIPTION', '', n('KIND', shared ? 'NEIGHBOURHOOD' : 'PERSPECTIVE'), n('NAME', draft ? PUBLIC.title : this.name),
+      n('FIELD', null, n('NAME', 'NAME'), n('LABEL', 'name'), n('TYPE', 'string'), n('REQUIRED'), n('WHAT_FOR', 'What this space is called on your node. Others may call it something else.'), ...(this.writer?.renames(this.handle.uuid) && !draft ? [] : [n('FIXED')])),
       n('FIELD', null, n('NAME', 'ADDRESS'), n('LABEL', 'address'), n('TYPE', 'string'), n('FIXED'), n('WHAT_FOR', shared ? 'Whoever has it can join.' : 'Only your own node knows it.')),
       ...insideOf(shapes, this.books()).map((i) => (this.onlySaid(textOf(i, 'NAME')!) ? ['INSIDE', i[1], i[2], [...i[3].filter((c) => c[0] !== 'IS'), n('IS', MESSAGE)]] as Tree : i)),
       shared ? n('KEPT_BY', 'group', n('WHAT', 'Every member can change the kinds of things here: no other rule is checked by the node today')) : n('KEPT_BY', 'me'),
@@ -1126,7 +1128,8 @@ export class Ad4mSpace implements PageSource {
   private withoutSaid = (of: string, can: Tree): Tree => (this.onlySaid(of) ? can : [can[0], can[1], can[2], can[3].filter((a) => !(a[0] === 'ACTION' && textOf(a, 'KIND') === 'add' && this.onlySaid(textOf(a, 'OF') ?? '')))]);
   /** Its name is the node's to write, by whoever may. */
   private renames(can: Tree): Tree {
-    if (this.writer?.renames(this.handle.uuid)) can[3].push(n('ACTION', null, n('NAME', 'edit'), n('KIND', 'edit'), n('LABEL', 'Rename'), n('PARAMS', null, n('PARAM', null, n('NAME', 'NAME'), n('TYPE', 'string'), n('LABEL', 'name'), n('REQUIRED')))));
+    // The draft is found by its name. Renaming it would make another, and the first would be lost.
+    if (this.handle.name !== DRAFT_NAME && this.writer?.renames(this.handle.uuid)) can[3].push(n('ACTION', null, n('NAME', 'edit'), n('KIND', 'edit'), n('LABEL', 'Rename'), n('PARAMS', null, n('PARAM', null, n('NAME', 'NAME'), n('TYPE', 'string'), n('LABEL', 'name'), n('REQUIRED')))));
     return can;
   }
 
@@ -1214,7 +1217,8 @@ export class Ad4mSpace implements PageSource {
   /** What it is, without its content. */
   private itself(): Tree {
     const { uuid, sharedUrl, state } = this.handle;
-    const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', this.name), n('ADDRESS', this.address), n('LOOK', this.look), n('ME', this.reader.me));
+    const draft = this.handle.name === DRAFT_NAME;
+    const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', draft ? PUBLIC.title : this.name), n('ADDRESS', this.address), n('LOOK', this.look), n('ME', this.reader.me), ...(draft ? [n('DRAFT')] : []));
     if (state) tree[3].push(n('STATE', state));
     if (!this.madeByMe) tree[3].push(n('THEIRS'));
     if (sharedUrl && this.over) tree[3].push(...(this.over.say ? [n('OVER', this.over.say)] : []), n('WAY', this.over.way, n('NAME', this.over.name), n('HOST', this.over.host)));

@@ -25,6 +25,7 @@ import { UNKNOWN, unknown } from '../node/caller';
 import type { Rpc } from '../node/rpc';
 import { NodeSource } from '../node/source';
 import { JOIN, MAKE, PASSING } from '../node/description';
+import { DRAFT_NAME } from '../me/public';
 import { Making } from './making';
 import { CHECKS } from '../build';
 import { askLogOut, left, startAnew } from '../logout';
@@ -276,7 +277,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     if (node) void mountHosting(document.body, node.rpc, { url: node.rpc.url, carried: Boolean(host), onLeave: () => doorway.logOut() });
     ready = true;
     spaces = now;
-    if (node) node.rpc.asked = (type, params, answer) => { if (type === JOIN || (type === MAKE.space && params.name !== PASSING)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };
+    if (node) node.rpc.asked = (type, params, answer) => { if (type === JOIN || (type === MAKE.space && params.name !== PASSING && params.name !== DRAFT_NAME)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };
     making.look();
     // Which spaces there are, before it is asked whether the one somebody is in is one of them.
     if (back) await Promise.race([list, new Promise((ok) => setTimeout(ok, 5000))]);

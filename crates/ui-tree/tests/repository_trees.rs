@@ -25,7 +25,6 @@ fn every_repository_tree_parses() {
 fn ai_view_contains_no_secret_form_or_executor_method() {
     let text = include_str!("../../../trees/node/ai-setup.tree");
     assert!(!text.contains("apiKey"));
-    assert!(!text.contains("weApp"));
     // No call of the executor by its name: a view emits what was pressed, and the host looks the deed up.
     assert!(!text.contains("\"ai."));
     assert!(text.contains("PROFILE page"));

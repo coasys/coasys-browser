@@ -30,7 +30,7 @@ What one sees and does in a place, and which file does it. File names without a 
 - `web/src/workspace/ground.ts`: what is behind a level. It is the space's: its `COVER`, or light in its colour, a little dimmer with each level.
 - `web/src/workspace/levels.ts`: which level is where, what can be done there and which view it gets. Trees in, no DOM. `scenario.ts`: the test
   data and what is at the start. `mount.ts`: a view in a circle, and what the host lends it. `world.ts` puts the three together.
-- `trees/`: the views. `ported/` is made from We's templates by `scripts/port.sh` (`LEFT-OUT.md` says what is missing),
+- `trees/`: the views. `ported/` was translated once from We's templates ([what the examples lack](kinds-and-views.md)),
   `bar.tree`, `polls.tree`, `habits.tree`, `canvas.tree`, `record.tree` and `raw.tree` are written by hand.
 
 ## Use

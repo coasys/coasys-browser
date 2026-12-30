@@ -4,12 +4,10 @@
  * role for (the colours of places, the sun, the ground) is under `browser` in the same tree, and becomes a role like the others.
  * A theme that says nothing of these has them from its own page and from the side of Glow it is like (`browserRoles`).
  */
-import { applyThemeVars, clearThemeVars } from '@we/themes/presets';
-
 import { display } from './display';
+import { applyThemeVars, clearThemeVars } from './we-theme';
 
 export const LOOKS = [{ id: 'glow-dark', label: 'Dark' }, { id: 'glow-light', label: 'Light' }, { id: 'system', label: 'As the system' }] as const;
-export type LookId = (typeof LOOKS)[number]['id'];
 const KEEP = 'look';
 /** A `browser` value is a colour, a gradient or a shadow — never something that fetches (the same rule `applyThemeVars` holds a theme to). */
 const FETCHES = /url\s*\(|@import|image-set\s*\(/i;

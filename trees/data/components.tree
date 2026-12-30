@@ -1,0 +1,29 @@
+# The place of the page "Components": its libraries, and a few things for the parts that draw what is in a place.
+NEIGHBOURHOOD components
+  NAME "Components"
+  HINT "What a view can be made of."
+  GROUP
+    NAME Library
+    OF Library
+    ICON puzzle-piece
+    RECORD we ( name WE, address builtin:we )
+    RECORD coasys ( name Coasys, address builtin:coasys )
+    RECORD html ( name HTML, address builtin:html )
+  GROUP
+    NAME DiscussionTopic
+    OF DiscussionTopic
+    RECORD hall ( title "The hall", AT 2026-12-01T09:00 )
+    RECORD garden ( title "The garden", AT 2026-12-02T09:00 )
+  GROUP
+    NAME Question
+    OF Question
+    RECORD roof ( title "Is the roof dry?", AT 2026-12-03T09:00 )
+  GROUP
+    NAME ActionItem
+    OF ActionItem
+    RECORD call ( title "Call the roofer", AT 2026-12-04T09:00 )
+  GROUP
+    NAME Relationship
+    OF Relationship
+    RECORD t1 ( source <hall>, target <roof>, AT 2026-12-03T09:00 )
+    RECORD t2 ( source <roof>, target <call>, AT 2026-12-04T09:00 )

@@ -11,8 +11,10 @@ const SOLID_EVENT: Record<string, string> = {
   touchstart: 'onTouchStart', touchend: 'onTouchEnd', touchmove: 'onTouchMove', touchcancel: 'onTouchCancel',
 };
 
-/** The prop Solid reads for a DOM event a tree named. */
-export function solidEvent(event: string): string {
+/** The prop Solid reads for a DOM event a tree named, or for one of the part's own (`imageChange`), however it is written. */
+export function solidEvent(event: string, own: readonly string[] = []): string {
   const key = event.toLowerCase();
+  const said = own.find((e) => e.toLowerCase() === key);
+  if (said) return `on${said[0].toUpperCase()}${said.slice(1)}`;
   return SOLID_EVENT[key] ?? `on${key[0].toUpperCase()}${key.slice(1)}`;
 }

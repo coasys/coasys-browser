@@ -53,16 +53,17 @@ const ad4mSource = {
 };
 
 /**
- * Leaves out one rule of We's Canvas component: `[data-we-artboard] > [style*='display: contents'] > *`.
- * While it is in the page, every change of any `style` attribute restyles everything below that element
- * (about 90 ms with 8,000 elements). We's graph view writes its camera that way. No tree here uses Canvas.
+ * Leaves out two selectors of the one rule of We's Canvas component: `[data-we-artboard] > [style*='display: contents'] > *`.
+ * While one is in the page, every change of any `style` attribute restyles everything below that element
+ * (about 90 ms with 8,000 elements). We's graph view writes its camera that way. They reach through the wrappers of We's own
+ * renderer; ours has none there, so what stands on a Canvas is placed by the selector that stays: `[data-we-artboard] > *`.
  */
 const leaveOutArtboardRule = {
   name: 'leave-out-artboard-rule',
   enforce: 'pre' as const,
   transform(code: string, id: string) {
     if (!id.endsWith('.css') || !code.includes('data-we-artboard')) return;
-    return { code: code.replace(/[^{}]*\[style\*=[^{}]*\{[^{}]*\}/g, ''), map: null };
+    return { code: code.replace(/([^{}]*\[style\*=[^{}]*)(\{[^{}]*\})/g, (_, all: string, body: string) => { const left = all.split(',').filter((s) => !s.includes('[style*=')); return left.length ? left.join(',') + body : ''; }), map: null };
   },
 };
 

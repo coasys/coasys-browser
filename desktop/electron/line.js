@@ -1,9 +1,15 @@
 /** The node over its socket: `{ id, type, params }` out, `{ id, result }` or `{ id, error }` back. A line for several questions, or for one. */
-export async function line({ url, token }) {
-  const ws = new WebSocket(`${url.replace(/^http/, 'ws')}/api/v1/ws?token=${encodeURIComponent(token)}`);
+/** The host takes the token in the address. `first` is for a host that reads it as the first message. Same as `web/src/node/rpc.ts`. */
+const AUTH_PROTOCOL = 'ad4m.auth';
+export async function line({ url, token, auth = 'query' }) {
+  const first = auth === 'first' && token;
+  const ws = first
+    ? new WebSocket(`${url.replace(/^http/, 'ws')}/api/v1/ws`, [AUTH_PROTOCOL])
+    : new WebSocket(`${url.replace(/^http/, 'ws')}/api/v1/ws?token=${encodeURIComponent(token)}`);
   const waiting = new Map();
   let next = 0;
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('the node does not answer')); });
+  if (first) ws.send(JSON.stringify({ type: 'auth', token }));
   const over = (why) => { for (const w of waiting.values()) w.no(new Error(why)); waiting.clear(); };
   ws.onclose = () => over('the node closed the line');
   ws.onerror = () => over('the node does not answer');

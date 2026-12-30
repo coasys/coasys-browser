@@ -6,6 +6,16 @@
 /** The close by which the node says that the token is over, or was never good. */
 const REFUSED = 1008;
 
+/** How the host takes the token of this line. */
+export type LineAuth = 'query' | 'first';
+/**
+ * The host takes the token in the address (`query`). `first` sends it as the first message on
+ * `ad4m.auth`, and the address has none. That stays off until the host accepts it.
+ */
+export const LINE_AUTH: LineAuth = 'query';
+/** What a host that takes the first message has to be offered on the upgrade. */
+export const AUTH_PROTOCOL = 'ad4m.auth';
+
 /** `lost`: it was sent, and the line broke before an answer came. Nobody knows whether it was done. */
 export interface RpcError { code: number; message: string; lost?: boolean }
 
@@ -32,16 +42,19 @@ export class Rpc {
   private refusals = new Set<(why: string) => void>();
   private tries = 0;
 
-  constructor(readonly url: string, private token: string | undefined) {
+  constructor(readonly url: string, private token: string | undefined, private auth: LineAuth = LINE_AUTH) {
     this.open();
   }
   private open(): void {
     const token = this.token;
-    const at = `${this.url.replace(/^http/, 'ws')}/api/v1/ws${token ? `?token=${encodeURIComponent(token)}` : ''}`;
-    const ws = (this.ws = new WebSocket(at));
+    // The host needs the query form. `first` is the same line once it reads the first message.
+    const first = this.auth === 'first' && !!token;
+    const at = `${this.url.replace(/^http/, 'ws')}/api/v1/ws${first || !token ? '' : `?token=${encodeURIComponent(token)}`}`;
+    const ws = (this.ws = first ? new WebSocket(at, [AUTH_PROTOCOL]) : new WebSocket(at));
     let up = false;
     this.ready = new Promise((ok, no) => {
       ws.onopen = () => {
+        if (first) ws.send(JSON.stringify({ type: 'auth', token }));
         up = true;
         ok();
         if (this.tries) {

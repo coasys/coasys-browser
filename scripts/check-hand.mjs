@@ -240,10 +240,10 @@ if (does('connect')) {
   await mira.clear();
   await mira.settle(400);
   await mira.shot('4-line');
-  ok('its word is seen near it', await page.evaluate(() => window.browser.map.lines_.some((l) => l.box)));
+  ok('its word is seen near it', await page.evaluate(() => window.browser.map.curves.lines_.some((l) => l.box)));
 
   // ---- chosen, changed, taken back, deleted ----
-  const press = async (p) => { const at = await p.page.evaluate(() => { const { map } = window.browser; const l = map.lines_.find((x) => x.box); const r = document.querySelector('.stage').getBoundingClientRect(); return [(l.box[0] + l.box[2]) / 2 + r.x, (l.box[1] + l.box[3]) / 2 + r.y]; }); await p.page.mouse.click(...at); await p.page.waitForTimeout(200); };
+  const press = async (p) => { const at = await p.page.evaluate(() => { const { map } = window.browser; const l = map.curves.lines_.find((x) => x.box); const r = document.querySelector('.stage').getBoundingClientRect(); return [(l.box[0] + l.box[2]) / 2 + r.x, (l.box[1] + l.box[3]) / 2 + r.y]; }); await p.page.mouse.click(...at); await p.page.waitForTimeout(200); };
   await press(mira);
   ok('a press on its word opens it', (await box(mira))?.say === `${SLIP} hangs over ${SONGS}`, await box(mira));
   await mira.shot('5-open');
@@ -378,7 +378,7 @@ if (does('words')) {
   await page.locator('.viewswitch [data-way=tree]').click();
   await p.settle(1300);
   await p.shot('3-tree');
-  ok('in the tree the lines have their words too', (await page.evaluate(() => window.browser.map.lines_.filter((l) => l.box).length)) === 2, await page.evaluate(() => window.browser.map.lines_));
+  ok('in the tree the lines have their words too', (await page.evaluate(() => window.browser.map.curves.lines_.filter((l) => l.box).length)) === 2, await page.evaluate(() => window.browser.map.curves.lines_));
   // With a finger.
   const f = await person(await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), { one: true, shut: true, strip: true, shots, name: 'words-phone-' });
   errors.push(f.errors);

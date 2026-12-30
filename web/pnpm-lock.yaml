@@ -23,21 +23,12 @@ importers:
       '@we/expressions':
         specifier: link:../.we/packages/schema-system/expressions
         version: link:../.we/packages/schema-system/expressions
-      '@we/graph-layouts':
-        specifier: link:../.we/packages/graph-system/layouts
-        version: link:../.we/packages/graph-system/layouts
-      '@we/graph-protocol':
-        specifier: link:../.we/packages/graph-system/protocol
-        version: link:../.we/packages/graph-system/protocol
       '@we/graph-solid':
         specifier: link:../.we/packages/graph-system/frameworks/solid
         version: link:../.we/packages/graph-system/frameworks/solid
       '@we/primitives':
         specifier: link:../.we/packages/design-system/3-primitives
         version: link:../.we/packages/design-system/3-primitives
-      '@we/schema-shared':
-        specifier: link:../.we/packages/schema-system/shared
-        version: link:../.we/packages/schema-system/shared
       '@we/themes':
         specifier: link:../.we/packages/design-system/2-themes
         version: link:../.we/packages/design-system/2-themes

@@ -1,4 +1,4 @@
-/** Trees from JavaScript, for the port and the test data: build nodes, print them as `ui-tree` does. */
+/** Trees from JavaScript, for `port-themes.mts`: build nodes, print them as `ui-tree` does. */
 const WORD = /^[A-Za-z_][\w.:/-]*$/;
 /** A bare word where it reads as one, a quoted text otherwise. */
 export const word = (s) => (WORD.test(s) && !['true', 'false', 'null'].includes(s) ? { word: s } : s);

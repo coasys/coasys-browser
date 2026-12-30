@@ -1,4 +1,4 @@
-# What the host lends the Coasys space template. Written by scripts/testdata.mts.
+# What the host lends the Coasys space template.
 HOST
   PROFILE currentDataset
     VALUE lantern

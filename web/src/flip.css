@@ -20,7 +20,7 @@
 .flip-turns #app { background: color-mix(in oklab, var(--we-role-ground) 72%, #000); }
 .flip-rest :is(.ground, .stage, .others) { visibility: hidden; }
 /* What is on the glass over the map belongs to it: it is away as soon as the turn begins, and there again when it is over. */
-:is(.flip-back, .flip-turns) :is(.tools, .tools-note, .kinds-all, .zoomer, .rail, .saybar, .hints, .hello, .since, .sift, .emptyplace, .emptycall, .dock, .aim, .aim-lit, .aim-tag, .map-dot, .join-line, .maybe-round, .maybe-group, .land-card, .land-tag, .wrong, .writer, .writer-line, .below-ask, .line-ask), :is(.flip-back, .flip-turns) .horizon b { visibility: hidden !important; pointer-events: none !important; }
+:is(.flip-back, .flip-turns) :is(.viewswitch, .tools, .tools-note, .kinds-all, .zoomer, .rail, .saybar, .hints, .hello, .since, .sift, .emptyplace, .emptycall, .dock, .aim, .aim-lit, .aim-tag, .map-dot, .join-line, .maybe-round, .maybe-group, .land-card, .land-tag, .wrong, .writer, .writer-line, .below-ask, .line-ask), :is(.flip-back, .flip-turns) .horizon b { visibility: hidden !important; pointer-events: none !important; }
 
 /* Somebody is on the back: said at their face, wherever it is. */
 :is(.who[data-back], .call .stand[data-back]) { position: relative; }
@@ -31,6 +31,6 @@ figure[data-back] > .pic::before { left: auto; right: 6px; top: 6px; bottom: aut
 figure[data-back]:is([data-near='dot'], [data-near='face']) > .pic { overflow: visible; }
 figure[data-back]:is([data-near='dot'], [data-near='face']) > .pic::before { left: 50%; right: auto; top: auto; bottom: -8px; translate: -50% 0; }
 /* Filled, a button has no rim. It takes the same room, or the bar would move with the side that is up. */
-.bar :is([data-dna='up'], [data-mode][variant='soft']) { margin: 0 1px; }
+.bar :is([data-dna='up']) { margin: 0 1px; }
 /* What is under the edge of the window is laid out when one comes near it: so the turn begins at once. */
 .flipside .dna-offer { content-visibility: auto; contain-intrinsic-size: auto 240px; }

@@ -108,8 +108,10 @@ none lies on a thing of it, and no sum and no colour counts them. One that runs 
 Many must not bury the map: there are those that run, the last two, and up to three older ones that something was kept of; all others are one closed
 pile, "Calls: 14", that opens as a list. On a phone it is the last one and one more. They are read with one question for all of them.
 
-What came of a call stands at its own place on the map and nowhere twice. A dotted line leads there from a call that runs, from one that is
-pointed at, and to a thing that is chosen; the panel of that thing says "From: …" and leads into the call. What was kept of what was said is known by
+What came of a call stands at its own place on the map and nowhere twice. Dotted lines lead there from a call only while the pointer, the
+keys or a finger are on it, or it is chosen, also while it runs. A chosen thing has its line back to its call. When a new thing comes out of
+a running call, its line is seen for two seconds and fades; with reduced motion it is not. The panel of a thing says "From: …" and leads into
+the call. What was kept of what was said is known by
 AD4M's own link (`we://extracted`). What people made by hand in a call has none: it is taken for made there when who was in the call made it
 while it ran, and that is said as "Made meanwhile". In a space of We a past call is as long as till its last word.
 
@@ -121,6 +123,9 @@ stands, and what was said. The List has the calls as a part of their own. `scrip
 `transcript.ts`: one switch for all who are in the call. Each one's own node writes down their own microphone with its speech model, so who
 said a line is who signed it. The lines are texts of the call with `source: spoken`. "Not me" leaves one out, muted writes nothing. Speech
 is told from silence by We's code, in the page.
+
+When the call is its row alone, the last line said stands under it for a moment. That much is always free between the row and what is below (`--under` in `plane.css`):
+the line covers nothing one presses, and nothing moves for it.
 
 It is read in the panel of the chat (`side.ts`). While one is in a call that has a tab "Transcript": all lines, who said each and when, the
 newest in sight unless one reads further up, and faint below them what is heard of oneself and is not a line yet. When somebody switches it on,
@@ -162,5 +167,5 @@ looks. A name is what somebody says about themselves. So the DID is in the title
 beside the name (`ALIKE`) where two people of a space have the same one, and where somebody is called "You". A press on a face, in a call, on the map or in the chat, opens one card (`profile.ts`) with the picture, the name, the bio, the links and whether it is a bot. What was not written is left out. With no name the heading is "Somebody", never the key. Letters of other alphabets
 that look alike are not noticed. A picture comes from a language the executor has already, never from an address on the web.
 
-A shared space has a group `People`, for a session that may ask who is in it (`neighbourhood:READ`), and "Invite" on its rim: an action of
-kind `copy`, which the host copies and sends nowhere.
+A shared space has a group `People`, for a session that may ask who is in it (`neighbourhood:READ`). A shared space has "Invite": an action of kind `copy`, which the host copies and sends nowhere: a link of the app into the place ([map](map.md)). It is a button at
+the right of the top bar (and stands on "About this place"), and a press hangs the link under the bar.

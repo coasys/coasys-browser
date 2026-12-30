@@ -38,6 +38,8 @@ import './how/ring.css';
 import './how/how.css';
 import './me/me.css';
 import { Listing, turn } from './listing';
+import { SOURCE } from './mapviews';
+import { Ways, type Way } from './viewswitch';
 import { Strip } from './sift';
 import './list.css';
 import './map.css';
@@ -46,7 +48,7 @@ import { MapCall } from './mapcall';
 import { MemorySpace } from './memory';
 import { type Device, MySide, type Opens, SAYS } from './myside';
 import { MapView } from './mapview';
-import { askToJoin, followed, forgetWhere, keepWhere, linkFor, takeLink, wanted, whereWas } from './goto';
+import { appLink, askToJoin, followed, forgetWhere, keepWhere, takeLink, wanted, whereWas } from './goto';
 import { JOIN } from './node/description';
 import { takesPart } from './takes';
 import { CallNodes, nameOfCall } from './callnodes';
@@ -329,13 +331,16 @@ const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : in
 world.window = () => ({ w: innerWidth, h: innerHeight - nav(), ...edges() });
 /** The window of a call stands at the left, under the tool bar, and its strip under the bar: the things of a level stand beside it, and not behind. */
 const besideCall = (): number => (!phone() && calls?.where && calls.size === 'middle' ? 392 : 0);
-const STRIP = 72;
+const STRIP = 84;
+/** The row under the bar, with the switch in its middle: a page that fills a level begins below it. */
+const ROW = 46;
+const underRow = (id: string): number => (id !== world.node && split(id).word === undefined && world.hasContent(id) ? ROW : 0);
 const underCall = (): number => (calls?.where && calls.size === 'small' ? STRIP : 0);
 let calls: Calls | undefined;
 let mySide: MySide | undefined;
 let sinceLine: SinceLine | undefined;
 /** The line that says what a place is for has its own room above the things of the level, until it is read. */
-const GREETING = 58;
+const GREETING = 88;
 const KNOWN = 'been-in';
 const been = new Set(JSON.parse(localStorage.getItem(KNOWN) ?? '[]') as string[]);
 let greeted: string | undefined;
@@ -357,7 +362,7 @@ const plane: Plane = new Plane(stage, shown, {
   side: (id) => (!phone() && (docked(id) || callBeside(id) || (pickedNow && id === plane?.current)) ? wide() : 0),
   // What only drops down for a moment takes no room from a view or a list: these would be laid out again for it.
   left: (id) => (id === world.root ? 0 : (!phone() && west(id) && (!dropped || world.modeOf(id) === 'data') ? column() + (dropped ? 12 : 0) : 0) + besideCall()),
-  top: (id) => (id === world.root ? 0 : underCall()),
+  top: (id) => (id === world.root ? 0 : underCall()) + underRow(id),
   // Only a page that fills a level ends above the line. On the others it is the same everywhere: so nothing is measured anew on the way into a place.
   // On a phone why one can not write takes a line more, beside me there is no room for it.
   foot: (id) => (!writesAt(id) && world.hasContent(id) ? 0 : writesAt(id) && phone() && document.documentElement.hasAttribute('data-why') ? 134 : LINE),
@@ -381,7 +386,7 @@ const flip: Flip = new Flip({
   },
   // My side comes up over the back too, and sinks before the back turns; and one begins to write from here.
   leaves: (key) => key === 'm' || key === '/' || (key === 'Escape' && Boolean(mySide?.lifted)),
-  link: (source, dna) => { const to = carrier?.addressOf(source); return to ? () => copied(linkFor(location.origin + location.pathname, { to, dna })) : undefined; },
+  link: (source, dna) => { const to = carrier?.addressOf(source); return to ? () => copied(appLink({ to, dna })) : undefined; },
   button: () => document.querySelector<HTMLElement>('.bar [data-dna]'),
   room: () => ({ left: (!phone() && west(plane.current) && !dropped ? column() : 0) + besideCall(), top: underCall() }),
 });
@@ -581,6 +586,51 @@ const mode = (m: Mode) => {
   beside();
   tell();
 };
+// ---- the switch at the top: the only place where one chooses how to look at a level ----
+
+/** One view, or the map, round or as a tree. What is shown now is kept for back and forward, as with every other way. */
+const lookAt = (tree: boolean, view?: string): void => {
+  // Another way than the list was is one step already.
+  const other = world.modeOf(plane.current) !== 'data';
+  const was = [world.asTree(plane.current), map.viewing].join();
+  if (other) mode('data');
+  else keepHere();
+  if (view === undefined) world.setTree(plane.current, tree, plane.chosen);
+  // Also the one that was open last: it is there at once then, and does not wait for the camera.
+  map.view(view);
+  map.soon();
+  if (!other && !moving && was !== [world.asTree(plane.current), map.viewing].join()) step();
+  tell();
+};
+/** How the level one is at can be looked at, in the order they stand: map, tree, its record, the list, and what other views there are. */
+let stood = '';
+const waysHere = (): Way[] => {
+  const id = plane.current;
+  if (shown !== world || flip.at || id === world.node) return [];
+  const modes = world.modes(id);
+  if (!modes.length) return [];
+  const now = world.modeOf(id);
+  // On a node the map can be gone for a moment while it is read once more: the switch stays what it was, and so does what it does.
+  const mapped = world.standsOnMap(id) || (ONE && stood === id);
+  stood = mapped ? id : '';
+  const open = now === 'data' ? map.viewing : undefined;
+  const tree = mapped && world.asTree(id);
+  const views: Way[] = (mapped || modes.includes('view') ? map.offers(id) : []).map((o) => ({
+    key: `view:${o.view}`, label: o.name, icon: o.view === 'record' ? 'article' : 'layout', on: mapped ? open === o.view : now === 'view' && world.viewOf(id) === o.view,
+    ...(o.source === 'browser' ? {} : { from: SOURCE[o.source] }), title: `${o.name}, ${SOURCE[o.source]}`,
+    go: () => (mapped ? lookAt(tree, o.view) : mode('view')),
+  })).filter((w) => mapped || w.key === `view:${world.viewOf(id)}`);
+  return [
+    { key: 'map', label: ONE || mapped ? 'Map' : 'Canvas', icon: ONE || mapped ? 'share-network' : 'circles-three', on: now === 'data' && !open && !tree, go: () => (mapped ? lookAt(false) : mode('data')) },
+    ...(mapped ? [{ key: 'tree', label: 'Tree', icon: 'tree-structure', on: now === 'data' && !open && tree, go: () => lookAt(true) }] : []),
+    ...views.filter((w) => w.key === 'view:record'),
+    ...(modes.includes('list') ? [{ key: 'list', label: 'List', icon: 'list-bullets', on: now === 'list', go: () => mode('list') }] : []),
+    ...views.filter((w) => w.key !== 'view:record'),
+    ...(now === 'raw' ? [{ key: 'raw', label: 'As it is', icon: 'code', on: true, go: () => {} }] : []),
+  ];
+};
+const ways = new Ways(phone, () => { const [west, east] = ['--west', '--east'].map((n) => parseFloat(document.documentElement.style.getPropertyValue(n)) || 0) as [number, number]; return { left: west + besideCall(), right: innerWidth - (phone() ? 0 : east) }; });
+function switching(): void { ways.look(waysHere()); }
 /** The tree of a place as it is, for who wants to know: it is not one of the ways to look at a place. */
 const raw = () => {
   const b = el('button', 'dna', 'Show it as a tree');
@@ -624,10 +674,10 @@ living.of = (source) => {
   const m = world.allOf(source);
   // The newest first: these are what one knows.
   for (const t of [...(m?.things ?? [])].sort((a, b) => (b.made ?? '').localeCompare(a.made ?? ''))) {
-    if (t.flow === undefined || !t.state) continue;
-    const flow = m!.flows[t.flow]!.name;
+    const [flow, state] = t.stage ? [t.stage.flow, t.stage.state] : [t.flow === undefined ? undefined : m!.flows[t.flow]!.name, t.state];
+    if (flow === undefined || !state) continue;
     const at = out.get(flow) ?? {};
-    const here = (at[t.state] ??= { n: 0, some: [] });
+    const here = (at[state] ??= { n: 0, some: [] });
     here.n++;
     if (here.some.length < 3) here.some.push({ id: t.id, name: t.name, css: cssOf(m!.marks[t.mark], t.mark) });
     out.set(flow, at);
@@ -752,6 +802,7 @@ const rail = new Rail(world, plane);
 const horizon = new Horizon(world, plane);
 const hints = new Hints();
 document.body.append(rail.el, rail.line, horizon.el, hints.el);
+ways.mount(document.body, horizon.el.querySelector('b')!, strip.el);
 agent.changed = () => pokeAll(split(plane.current).source);
 const dna = new DnaPages(world.brings, (source, did) => world.at(`${source}|`)?.person(did) ?? plainly(did), preview, say);
 world.pages = dna;
@@ -1035,7 +1086,7 @@ stage.addEventListener('click', (e) => {
   const id = d.closest<HTMLElement>('.frame')?.dataset.path?.split('/').pop();
   if (d.dataset.person && id) openWho(id, d.dataset.person);
 });
-const map = new MapView(stage, plane, world, (id) => hands.choosing(id), () => { keepHere(); step(); });
+const map: MapView = new MapView(stage, plane, world, (id) => hands.choosing(id), () => { keepHere(); step(); });
 tools = new Tools({
   world, plane, hands, map, stage, say, nav, phone,
   hang,
@@ -1044,6 +1095,7 @@ tools = new Tools({
   joins: () => ({ can: Boolean(linking?.can), on: Boolean(linking?.busy), begin: () => linking!.begin() }),
 });
 tools.mount(document.body);
+map.column.between(tools.el, called.el);
 /** What is new in a place since one was last in it. */
 sinceLine = new SinceLine({
   world,
@@ -1358,7 +1410,6 @@ const how = new HowShared({
 
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
 
-const MODES: Record<Mode, { label: string; icon: string }> = { view: { label: 'View', icon: 'layout' }, data: { label: ONE ? 'Map' : 'Canvas', icon: ONE ? 'share-network' : 'circles-three' }, list: { label: 'List', icon: 'list-bullets' }, raw: { label: 'As a tree', icon: 'tree-structure' } };
 /** The addresses from the space to the level one is in. */
 const wayIn = (): string[] => plane.currentPath.map(split).filter((s) => s.source === split(plane.current).source && s.address && !s.field && !s.make && s.word === undefined).map((s) => s.address);
 /** Where a call would be: here, or in the space one is in. */
@@ -1371,13 +1422,13 @@ function copying(id: string): (() => void) | undefined {
   const { source, address } = split(id);
   const to = carrier?.addressOf(source);
   if (!to || !address) return undefined;
-  const url = linkFor(location.origin + location.pathname, { to, thing: address });
+  const url = appLink({ to, thing: address });
   return () => copied(url);
 }
 function copied(url: string): void { void navigator.clipboard.writeText(url).then(() => say('The link is copied. Whoever has it can join this place.'), () => say(url)); }
 /** Where somebody was: the place, as a map or a list, from where they looked at it, and what was chosen; or its other side, at a word. */
-interface Was { path: string[]; back?: Aim; mode: Mode; eye?: { x: number; y: number; k: number }; chosen?: string }
-const now = (): Was => { const had = plane.eye(); const eye = had && had.k >= 0.95 ? had : undefined; return { path: plane.currentPath, mode: world.modeOf(plane.current), ...(eye ? { eye } : {}), ...(hands.chosen ? { chosen: hands.chosen } : {}), ...(flip.at ? { back: { word: flip.at.word, ...(flip.at.of ? { of: flip.at.of } : {}) } } : {}) }; };
+interface Was { path: string[]; back?: Aim; mode: Mode; /** The view that was open over the map. */ view?: string; eye?: { x: number; y: number; k: number }; chosen?: string }
+const now = (): Was => { const had = plane.eye(); const eye = had && had.k >= 0.95 ? had : undefined; return { path: plane.currentPath, mode: world.modeOf(plane.current), ...(world.modeOf(plane.current) === 'data' && map.viewing ? { view: map.viewing } : {}), ...(eye ? { eye } : {}), ...(hands.chosen ? { chosen: hands.chosen } : {}), ...(flip.at ? { back: { word: flip.at.word, ...(flip.at.of ? { of: flip.at.of } : {}) } } : {}) }; };
 const sideOf = (w: Was): string => (w.back ? `${w.back.word} ${w.back.of ?? ''}` : '');
 /** Every place somebody was, as a browser's back and forward. Out is another thing: that is one level up, wherever one came from. */
 let went: Was[] = [now()];
@@ -1404,6 +1455,7 @@ const visit = async (to: Was, still = () => true): Promise<void> => {
   // What was there may be gone since: then one is where the way there ended.
   if (plane.currentPath.join('/') !== to.path.join('/') || !still()) return;
   if ((['data', 'list'].includes(to.mode) || (to.mode === 'view' && world.modes(plane.current).includes('view'))) && world.modeOf(plane.current) !== to.mode) mode(to.mode), await rest();
+  if (to.mode === 'data' && (to.view || map.viewing)) map.view(to.view);
   if (to.mode !== 'list') await plane.look(to.eye);
   if (to.chosen && plane.where(to.chosen)) hands.choosing(to.chosen);
   await rest();
@@ -1426,6 +1478,16 @@ const walk = async (by: number): Promise<void> => {
   }
   tell();
 };
+/** What “Invite” in the bar gives away: the link of the place one is in, where it has one. */
+const inviting = () => (shown === world && world.at(plane.current) ? world.invite(split(plane.current).source) : undefined);
+/** The box with that link hangs under the bar, so it is there over the map, the list and the other side. A second press puts it away. */
+function invite(): void {
+  const [had, ask] = [document.querySelector('.bar-ask'), inviting()];
+  if (had || !ask) return void hands.askIn(undefined, el('div'), () => {});
+  const box = el('div', 'edit bar-ask');
+  document.body.append(box);
+  hands.askIn(ask, box, () => {});
+}
 // Over a space of its own with nothing in it: a press in the bar is no change of another one, for which its map would be worked out anew.
 const BAR = 'the-bar';
 addPort(BAR, new MemorySpace(['PERSPECTIVE', BAR, false, []], () => {}));
@@ -1440,8 +1502,8 @@ const bar = mountView(top, 'bar', BAR, '', '', {
   // From the back the name of the place leads to the place.
   'zoom.outline': () => void (flip.at ? flip.close() : drop(west(plane.current) !== 'outline')),
   'zoom.how': () => how.page.open(),
+  'zoom.invite': () => invite(),
   'zoom.person': (did: string) => void showPerson(did),
-  'zoom.show': mode,
 });
 bar.session.provide('brand', { mark: `data:image/svg+xml,${encodeURIComponent(mark)}` });
 bar.setLive(true);
@@ -1494,14 +1556,13 @@ function tell(): void {
     faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), did: f.did ?? '', initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
     more: Math.max(0, (shown === world && world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []).length : 0) - 4),
     how: how.bar() ?? null,
+    invite: Boolean(inviting()),
     phone: phone(),
     place: shown === world && id !== world.node && Boolean(world.at(id)),
     back: at > 0,
     forward: at < went.length - 1,
-    mode: shown === world ? world.modeOf(id) : '',
-    // SEAM(map-m3): on a map View is not in the bar. It stands at the place, as Map | the view. Where there is no map it is here.
-    modes: shown === world && id !== world.node ? world.modes(id).filter((m) => (m !== 'view' || !world.map(id)) && (m !== 'raw' || world.modeOf(id) === 'raw')).map((m) => ({ id: m, ...MODES[m] })) : [],
   });
+  switching();
   mySide?.look();
   if (meLayer.opened && mayMe() !== mayNow) meTold();
   if (!meter.hidden) meter.textContent = `${lastMotion} · ${c.live} live, ${c.preview} preview, ${c.label} label · ${(1000 / screenInterval()).toFixed(0)} Hz`;
@@ -1600,7 +1661,7 @@ const follow = async (): Promise<void> => {
     let source = await soon(() => carrier?.placeAt(link.to), 8000);
     if (!source) {
       if (!joins) return say('This link leads into a place you are not in, and this sign-in may only read. Sign in so that it may write as well: then it can join.');
-      if (!(await askToJoin(link.to))) return followed(sessionStorage);
+      if (!(await askToJoin(link))) return followed(sessionStorage);
       try {
         await joins.call(JOIN, { url: link.to });
       } catch (e) {
@@ -1617,6 +1678,8 @@ const follow = async (): Promise<void> => {
     await plane.go(world.wayTo(level));
     await rest();
     if (link.dna !== undefined) return void (await flip.open(source, { word: link.dna }));
+    // A link to the place itself ends here.
+    if (!link.thing) return;
     if (await choose(id, 30_000, () => plane.current === level)) return;
     // Not everything stands on the map of a place: then one goes to the thing itself.
     if (plane.current !== level) return;
@@ -1651,7 +1714,7 @@ if (wanted(sessionStorage)) setTimeout(() => {
   const box = document.querySelector('.ad4m');
   // Who is signed in only waits for the node, and is taken there then.
   if (carrier || !box || box.hasAttribute('data-busy') || doorway.way.now === 'going') return;
-  const line = el('p', 'waiting', 'A link to one thing was opened. Sign in, and you are taken there.');
+  const line = el('p', 'waiting', 'A link into a shared place was opened. Sign in, and you are taken there.');
   box.querySelector('dialog')?.prepend(line);
   box.querySelector<HTMLButtonElement>('.open')?.click();
 }, 3000);

@@ -6,13 +6,12 @@
  *   AD4M_WORLD=… PORT=4179 node scripts/check-write.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { Ad4mClient, counter, launch, person, poll, sourceOf, uuidOf, WORDS } from './lib.mjs';
+import { Ad4mClient, choose, counter, launch, person, poll, sourceOf, uuidOf, WORDS } from './lib.mjs';
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const shots = process.argv[2];
 const { ok, end } = counter();
 const outside = new Ad4mClient(world.url, world.admin);
 const [W, D, Q, R] = ['workshop', 'declared', 'quiet', 'river'].map((n) => sourceOf(world, world.spaces[n].uuid));
-const N = `${sourceOf(world, 'node')}|`;
 const rows = async (source, cls, where) => JSON.parse(JSON.stringify(await outside.perspective.modelQuery(uuidOf(source), `work://${cls}`, JSON.stringify(where ? { where } : {})))).instances;
 const ROOF = 'work:%2F%2Froof';
 // The answers that are played here are those to a write: the page asks other things over the same line.
@@ -231,7 +230,7 @@ ok('the camera is on the circle one is in', off < 4, off);
 await a.page.evaluate(() => window.browser.open('talk'));
 const seen = {};
 for (const [name, path] of Object.entries({
-  'level 0': [], 'the node': [N], 'the list of perspectives': [N, `${N}Perspective`], 'one perspective of the list': [N, `${N}Perspective`, `${N}Perspective%2F${uuidOf(W)}`],
+  'level 0': [],
   'workshop': [`${W}|`], 'workshop, the topics': [`${W}|`, `${W}|Topic`], 'workshop, a topic': [`${W}|`, `${W}|Topic`, `${W}|${ROOF}`], 'workshop, a message': [`${W}|`, `${W}|Message`, `${W}|work:%2F%2Fhello`],
   'declared': [`${D}|`], 'declared, a topic': [`${D}|`, `${D}|Topic`, `${D}|${ROOF}`],
   'quiet': [`${Q}|`], 'quiet, a topic': [`${Q}|`, `${Q}|Topic`, `${Q}|${ROOF}`], 'river': [`${R}|`],
@@ -247,7 +246,7 @@ ok('a chat in the space and on its records, by the form of the shapes', kinds('w
 ok('on a group one writes to the place it is in', seen['workshop, the topics'].shown && seen['workshop, the topics'].of === '' && seen['workshop, a topic'].of !== '', [seen['workshop, the topics'], seen['workshop, a topic']]);
 ok('the form alone can not tell a step from a comment', kinds('workshop, a topic') === 'Comment,Message,Step');
 ok('where the shapes say which are messages, only those are', kinds('declared') === 'Message' && kinds('declared, a topic') === 'Comment,Message');
-ok('none on the node, on the list of perspectives, or where no shape takes a line', ['level 0', 'the node', 'the list of perspectives', 'one perspective of the list', 'quiet', 'quiet, a topic'].every((n) => !seen[n].shown), Object.entries(seen).filter(([, v]) => v.shown).map(([k]) => k));
+ok('none at home, or where no shape takes a line', ['level 0', 'quiet', 'quiet, a topic'].every((n) => !seen[n].shown), Object.entries(seen).filter(([, v]) => v.shown).map(([k]) => k));
 // A shared place has a chat always. What it needs for that comes in with the first message, and nothing before it (`check-talk.mjs`).
 ok('a shared space whose kinds take no line has a chat all the same, and no kind for it yet', seen.river.shown && !seen.river.kinds.length, seen.river);
 
@@ -343,26 +342,29 @@ ok('nor sent', /could not be found out/.test(never) && u.writes() === 0, never);
 await u.shot('18-not-known');
 
 // ---- the settings of the node, for its operator ----
+// The host has no level on the map: it is a layer over it (`sheet.ts`).
 const o = await person(one, { ...world, token: world.admin, shots });
-const S = `${N}Settings%2F-`;
 const config = () => JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/config.json`, 'utf8'));
-await o.go(N, `${N}Settings`, S);
+const sheetMain = o.page.locator('.layer[open] .sheet main');
+const row = (label) => sheetMain.locator('.srow').filter({ has: o.page.locator('.sname', { hasText: new RegExp(`^${label}$`) }) });
+const writePort = async (value) => {
+  await row('port of these tools').locator('button.value').click();
+  await sheetMain.locator('.edit input').fill(value);
+  await o.page.keyboard.press('Enter');
+};
+await choose(o.page, 'Settings');
 await o.shot('16-node-settings');
-await o.tap(`${S}/.mcp_port`);
-await o.type('15001');
+await writePort('15001');
 ok('a setting of the node is written where it stands', await poll(async () => config().mcp_port === 15001), config());
-await o.settle();
-await o.tap(`${S}/.local_ai_device`);
-ok('a setting with a few choices is picked, not typed', (await o.page.locator('.edit .picks button').allInnerTexts()).join() === 'cpu,cuda,metal,vulkan,rocm,–', await o.page.locator('.edit').innerText());
-await o.page.keyboard.press('Escape');
-await o.settle();
-await o.tap(`${S}/.mcp_port`);
-await o.type('99999');
-ok('one the executor refuses says why, in its circle', await o.until((i) => /99999|u16/.test(window.browser.world.label(i).kind ?? '') && window.browser.world.label(i).tone === 'refused', `${S}/.mcp_port`), (await o.circles(S)).filter((x) => x.tone));
-await o.settle();
+const choices = await row('what local AI runs on').locator('we-select').evaluate((e) => e.options.map((x) => x.value).join());
+ok('a setting with a few choices is picked, not typed', choices === 'cpu,cuda,metal,vulkan,rocm', choices);
+await writePort('99999');
+ok('one the executor refuses says why, in its row', await o.until(() => /99999|u16/.test(document.querySelector('.layer[open] .sheet main').innerText)) && config().mcp_port === 15001, await row('port of these tools').innerText());
 await o.shot('17-setting-refused');
-const held = (await o.circles(S)).map((x) => x.name);
-ok('what a flag of its start holds is not offered', !held.some((n) => /^(Port|App data path|Sfu bind addr)$/i.test(n)), held);
+const held = [];
+for (const label of ['port', 'data folder', 'calls, address']) if (await row(label).locator('button.value, we-select, we-switch').count()) held.push(label);
+ok('what a flag of its start holds is not offered for writing', !held.length, held);
+await o.page.locator('.layer[open] .layer-x').click();
 await o.go();
 ok('at the start the ways to have a place stand on the land', (await o.page.locator('.land-words [data-make]').allInnerTexts()).join() === [WORDS.join, WORDS.shared, WORDS.own].join(), await o.page.locator('.land-words [data-make]').allInnerTexts());
 await o.page.locator('.land-words [data-make=create]').click();
@@ -375,14 +377,22 @@ ok('it is made, and has a place', await o.until(() => window.browser.world.links
 console.log(`     after ${Date.now() - pressed} ms`);
 await o.settle();
 const made = (await o.circles('home')).find((x) => x.name === 'Made at level 0').id.split('|')[0];
-await o.go(N, `${N}Perspective`, `${N}Perspective%2F${uuidOf(made)}`);
-await o.tap(`${N}Perspective%2F${uuidOf(made)}/.name`);
-await o.type('Renamed in place');
-ok('and renamed where its name stands', await poll(async () => (await outside.perspective.all()).some((p) => p.name === 'Renamed in place')));
+/** One of my perspectives, folded open on the host's page of them. */
+const mine = async (title) => {
+  await choose(o.page, 'Perspective');
+  const thing = sheetMain.locator('.thing', { has: o.page.locator('summary', { hasText: title }) }).first();
+  if (!(await thing.evaluate((e) => e.open))) await thing.locator('summary').click();
+  return thing;
+};
+await (await mine('Made at level 0')).locator('button.value', { hasText: 'Made at level 0' }).click();
+await sheetMain.locator('.edit input, .edit textarea').fill('Renamed there');
+await o.page.keyboard.press('Enter');
+const names = async () => (await outside.perspective.all()).map((p) => p.name);
+ok('and renamed on the page of the host', await poll(async () => (await names()).includes('Renamed there')), await names());
 await o.settle();
-await o.page.locator('.rim button', { hasText: 'Remove' }).click();
-await o.page.locator('.over .edit button.danger').click();
-ok('and removed after a question', await poll(async () => !(await outside.perspective.all()).some((p) => p.uuid === uuidOf(made))));
+await (await mine('Renamed there')).locator('[data-act=Remove]').click();
+await sheetMain.locator('.edit button', { hasText: 'Remove' }).click();
+ok('and removed after a question', await poll(async () => !(await outside.perspective.all()).some((p) => p.uuid === uuidOf(made))), await names());
 
 ok('no errors in the pages', [...a.errors, ...b.errors, ...c.errors, ...u.errors, ...o.errors].length === 0, [...a.errors, ...b.errors, ...c.errors, ...u.errors, ...o.errors]);
 const named = {};

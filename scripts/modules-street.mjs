@@ -7,29 +7,6 @@ const at = (i) => `2026-12-${String(1 + (i % 27)).padStart(2, '0')}T${String(8 +
 const PEOPLE = ['mira', 'tomas', 'asha', 'lev'];
 const rows = (of, list) => `  GROUP\n    OF ${of}\n${list.map((r, i) => `    RECORD ${r.id} ( ${r.is}, BY did:x:${PEOPLE[i % 4]}, AT ${at(i * 5)} )`).join('\n')}`;
 const TASKS = ['Mend the garden hose', 'Order new hinges', 'Paint the bench', 'Sort the seed box', 'Sweep the yard', 'Sharpen the shears', 'Borrow a ladder', 'Turn the compost', 'Buy string', 'Call the school', 'Clean the rain barrel', 'Label the beds'];
-/** The two flows State of affairs is meant to have. */
-const AFFAIRS = `    FLOW
-      NAME "Break down"
-      FOR StateOfAffair
-      GIVES StateOfAffair
-      MANY out
-      SAYS "A big wish becomes parts one can check"
-      STATE ( NAME uncertain )
-      STATE ( NAME "in parts" )
-      STATE ( NAME "small enough" )
-      TRANSITION ( NAME "break it down", FROM uncertain, TO "in parts" )
-      TRANSITION ( NAME "small enough", FROM "in parts", TO "small enough" )
-    FLOW
-      NAME "Make it true"
-      FOR StateOfAffair
-      GIVES StateOfAffair
-      MANY in
-      SAYS "When all parts are true, the wish is"
-      STATE ( NAME "not yet" )
-      STATE ( NAME begun )
-      STATE ( NAME true )
-      TRANSITION ( NAME begin, FROM "not yet", TO begun )
-      TRANSITION ( NAME "it is true", FROM begun, TO true )`;
 export const garden = ({ sets = ['affairs', 'decisions', 'tasks'], many = 41, own = true, flows = false, may = 'VALUE create, VALUE edit, VALUE place, VALUE delete, VALUE dna' } = {}) => `NEIGHBOURHOOD garden
   NAME "Garden street"
   WHAT_FOR "The gardens of our street, and who looks after what"
@@ -39,7 +16,6 @@ ${PEOPLE.map((p) => `  MEMBER did:x:${p} ( NAME "${p.replace(/^./, (c) => c.toUp
   DNA
     MAY ( ${may} )
 ${sets.map(dnaOf).join('\n')}
-${flows ? AFFAIRS : ''}
 ${own ? `    SHAPE
       NAME Bed
       ADDRESS "garden://Bed"

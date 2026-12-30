@@ -103,7 +103,7 @@ test('People: a group of a shared space, with me first, and a link to invite wit
   assert.deepEqual(people[3].filter((r) => r[0] === 'RECORD').map((r) => textOf(r, 'NAME')), ['Tomas', 'Lev', 'Mira']);
   for (const t of [people, x.space.open('')!]) {
     const invite = offered(t).find((a) => a.kind === 'copy')!;
-    assert.deepEqual([invite.label, invite.copy], ['Invite', 'neighbourhood://test']);
+    assert.deepEqual([invite.label, invite.copy], ['Invite', 'https://app.coasys.app/#to=neighbourhood%3A%2F%2Ftest']);
   }
   assert.equal(x.space.act(act(at, 'invite', {}))[0], 'REFUSAL', 'there is nothing to send: the host copies it');
 });

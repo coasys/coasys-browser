@@ -49,15 +49,15 @@ export function withEmailPage(host: IdentityTransport): IdentityTransport {
         if (s.screen === 'email-check-timed-out') {
           title.textContent = 'The email check took too long';
           row.append(press('Start it again', () => void send({ kind: 'open-email-page' }).then(next, wrong), 'primary'), press('Not now', stop));
-          box.replaceChildren(title, make('p', 'Nothing was lost: your 12 words stay the same.', 'lead'), row);
+          box.replaceChildren(title, make('p', 'Nothing was lost. Your recovery phrase stays the same.', 'lead'), row);
         } else {
-          title.textContent = 'Go on in your browser';
-          const lead = make('p', s.urlOpened ? 'A page of Coasys ID is open in your browser. It checks your email address, so that a person makes this identity and no machine. It speaks of “the Coasys app”: that is this one.' : 'Your browser did not open. Try it again.', 'lead');
+          title.textContent = 'Continue in your browser';
+          const lead = make('p', s.urlOpened ? 'A page of Coasys ID is open in your browser. It checks your email address, so that a person makes this ID. It speaks of “the Coasys app”. That is this one.' : 'Your browser did not open. Try it again.', 'lead');
           const list = make('ol');
-          for (const t of ['Press “Continue” there, and type your email address.', 'Type the code from the email.', 'Come back here. This window goes on by itself.']) list.append(make('li', t));
+          for (const t of ['Press “Continue” there, and type your email address.', 'Type the code from the email.', 'Come back here. This window continues by itself.']) list.append(make('li', t));
           row.append(press('Open the page again', () => void send({ kind: 'open-email-page' }).then((n) => (mine(n) ? draw(n, false) : next(n)), wrong)), press('Not now', stop));
-          if (s.discard) row.append(press('Give this identity up', () => { discarding = true; void send({ kind: 'discard' }).then(next, wrong); }));
-          box.replaceChildren(title, ...(s.note ? [make('p', s.note, 'error')] : []), lead, list, make('p', 'One address is good for one identity. The page waits half an hour.', 'lead'), row);
+          if (s.discard) row.append(press('Give up this ID', () => { discarding = true; void send({ kind: 'discard' }).then(next, wrong); }));
+          box.replaceChildren(title, ...(s.note ? [make('p', s.note, 'error')] : []), lead, list, make('p', 'One address works for one ID. The page waits half an hour.', 'lead'), row);
           // Held until the page answers. One is enough, also when the page is opened again.
           if (fresh) void send({ kind: 'wait-email-check' }).then(next, (e) => discarding || wrong(e));
         }

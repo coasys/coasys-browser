@@ -103,8 +103,6 @@ export interface World {
   extent?(id: string): { w: number; h: number; near: number } | undefined;
   /** The camera never leaves its rest there: nothing gets nearer or further. */
   stays?(id: string): boolean;
-  /** It is a place of its own: turned outwards the wheel stops at all of it, and does not lead out. */
-  apart?(id: string): boolean;
   /** What hangs on a child stands at its right, and not below it. */
   rightward?(id: string): boolean;
   /** The next of what hangs on a child, where not all of it is there. */
@@ -497,7 +495,7 @@ export class Plane {
     const all = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...boxes.map((b) => b[i])));
     // With the handles at their corners. Above and below there is room for these already.
     const [x0, y0, x1, y1] = [all[0] - 8, all[1], all[2] + 24, all[3]];
-    const [west, east, north, south] = [left + e.left, this.vw - (side ? side + 16 : e.right), under + (top ? 16 : e.top), this.vh - e.bottom];
+    const [west, east, north, south] = [left + e.left, this.vw - (side ? side + 16 : e.right), under + (said ? 16 : e.top), this.vh - e.bottom];
     // What comes or goes while somebody looks does not move the picture, as long as all of it can be seen.
     const key = `${this.sides()} ${said} ${d}`;
     const had = this.stages.get(id);
@@ -1081,7 +1079,7 @@ export class Plane {
       // Not before one is there: until then it is still that of the place one comes from.
       setTimeout(() => {
         if (this.between) return;
-        for (const d of this.veiled) d.style.opacity = '';
+        for (const d of this.veiled) d.style.opacity = d.style.transition = '';
         this.veiled.clear();
       }, 40);
       return;
@@ -1089,9 +1087,14 @@ export class Plane {
     for (const f of this.frames.values()) {
       if (f.form === 'card' || !(f.path.length <= this.path.length || f.el.classList.contains('bound'))) continue;
       if (f.path.length <= this.path.length && f.path.join('/') !== this.path.slice(0, f.path.length).join('/')) continue;
-      const d = f.el.children[0] as HTMLElement;
-      d.style.opacity = String(Math.max(0, Math.min(1, (0.8 - f.s * this.cam.k) / 0.45)));
-      this.veiled.add(d);
+      const seen = String(Math.max(0, Math.min(1, (0.8 - f.s * this.cam.k) / 0.45)));
+      // The disc, and the orb that the home draws instead of it, which holds the picture.
+      for (const d of [f.el.children[0] as HTMLElement, ...f.el.querySelectorAll<HTMLElement>(':scope > .orb')]) {
+        // By how big it is and nothing else: a fade that takes its own time would lag behind the camera.
+        d.style.transition = 'none';
+        d.style.opacity = seen;
+        this.veiled.add(d);
+      }
     }
   }
 
@@ -1425,8 +1428,16 @@ export class Plane {
     if (Math.abs(to.x - this.cam.x) * to.k > 1 || Math.abs(to.y - this.cam.y) * to.k > 1 || Math.abs(to.k / this.cam.k - 1) > 0.002) this.fly(to, this.current, this.current, undefined, ASIDE_MS);
   }
 
+  /** A page has another room than a map: that is taken at once with the change, or the next press would still be for the room before. Where somebody looks at a map stays. */
+  private roomed(): void {
+    if (this.sides() === this.aside) return;
+    const [was, away] = [{ ...this.cam }, this.away];
+    this.measure();
+    if (away === 'moved' && this.world.extent?.(this.current)) (this.cam = was), (this.away = away), this.write();
+  }
   /** The world changed: a frame switched between its template and its data. */
   refresh(): void {
+    this.roomed();
     const now = this.frames.get(this.path.join('/'));
     if (now?.content) this.unmount(now);
     this.layout();
@@ -1436,6 +1447,7 @@ export class Plane {
 
   /** The same level drawn another way, at once and without a flight. */
   swap(): void {
+    this.roomed();
     const key = this.path.join('/');
     const was = this.frames.get(key);
     if (was?.content) this.unmount(was);
@@ -1623,13 +1635,7 @@ export class Plane {
     e.stopPropagation();
     // On the way through the edge of a thing the wheel is not heard, nor the rest of the turn that brought one there: else the same turn
     // would go on in the next one.
-    const now = performance.now();
-    if (this.crossing) {
-      const quiet = now - this.crossing.last;
-      this.crossing.last = now;
-      if (this.moving || (quiet < 160 && now < this.crossing.until)) return;
-      this.crossing = undefined;
-    }
+    if (this.spent(e)) return;
     // A page is left by Esc, by back and by the way at the top, and never by the wheel: also not at its end, and not by two fingers.
     if (!this.wheel.on && !this.moving && this.world.hasContent(this.current)) return;
     const unit = e.deltaMode === 1 ? 16 : 1;
@@ -1682,12 +1688,6 @@ export class Plane {
   tipped?: { grip(x: number, y: number): Grip | undefined; keep(grip: Grip, scale: number, oy: number): { x: number; y: number } | undefined };
   /** What the wheel holds, and where the pointer was: the same all the way in. */
   private held?: { grip: Grip; x: number; y: number; at: string };
-  /** How many levels of the way the wheel does not lead out of: down to the place one is in. */
-  private get kept(): number {
-    let n = this.path.length;
-    while (n > 2 && !this.world.apart?.(this.path[n - 1]!)) n--;
-    return n;
-  }
   private applyWheel(): void {
     const { dk, x, y } = this.wheel;
     this.wheel.dk = 1;
@@ -1695,9 +1695,7 @@ export class Plane {
     const py = y - this.nav - (this.vh - this.nav) / 2;
     const k0 = this.cam.k;
     const rest = this.fit(this.path).k;
-    // Never further than all of the place. Where one is further out than that, on the way into it, one gets no further.
-    const all = this.path.length > 1 ? Math.min(k0, this.fit(this.path.slice(0, this.kept)).k) : rest * 0.5;
-    const k = Math.max(this.holds?.() ? Math.min(k0, rest * 0.8) : rest * 0.04, all, Math.min(rest * this.most(), k0 * dk));
+    const k = Math.max(this.holds?.() ? Math.min(k0, rest * 0.8) : this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * this.most(), k0 * dk));
     const at = this.current;
     if (k <= k0 || !this.held || this.held.at !== at || Math.hypot(this.held.x - x, this.held.y - y) > 3) {
       const grip = this.tipped?.grip(x, y);
@@ -1710,20 +1708,33 @@ export class Plane {
       if (to) this.cam = { x: this.cam.x - (to.x - now.x) / k, y: this.cam.y - (to.y - now.y) / k, k };
     }
     // Out to all of a map one comes to its middle, from wherever one was.
-    if (k < k0 && k < rest * 2.2 && (this.world.extent?.(this.current) || this.kept === this.path.length)) {
+    if (k < k0 && k < rest * 2.2 && this.world.extent?.(this.current)) {
       const whole = this.fit(this.path);
       const by = Math.min(1, Math.max(0, (k0 - k) / Math.max(1e-9, k0 - rest)));
       this.cam = { x: this.cam.x + (whole.x - this.cam.x) * by, y: this.cam.y + (whole.y - this.cam.y) * by, k };
     }
-    if (this.world.extent?.(this.current)) this.cross(k > k0, rest);
+    if (k < k0 || this.world.extent?.(this.current)) this.cross(k > k0, rest);
   }
 
   private crossing?: { last: number; until: number };
-  /** On a map one goes into what fills the window at once, and does not have to stop the wheel for it; and out of what gets small. */
+  /**
+   * Whether a turn of the wheel is still the one that took somebody through the edge of a level: it does nothing more.
+   * A pause is one of the wheel, by when it was turned: a slow picture between two of its events is none.
+   */
+  spent({ timeStamp: now }: WheelEvent): boolean {
+    if (!this.crossing) return false;
+    const quiet = now - this.crossing.last;
+    this.crossing.last = now;
+    // Where the camera stays there is nothing further to go to: the turn is over only when it stops.
+    if (this.moving || (quiet < 160 && (now < this.crossing.until || this.world.stays?.(this.current)))) return true;
+    this.crossing = undefined;
+    return false;
+  }
+  /** On a map one goes into what fills the window at once, and does not have to stop the wheel for it. Out of what gets small one goes from anywhere, one level for one turn. */
   private cross(nearer: boolean, rest: number): void {
     if (this.holds?.()) return;
     const into = nearer ? this.world.crosses?.(this.current, this.cam.x / this.d, this.cam.y / this.d, this.d * this.cam.k) : undefined;
-    const out = !nearer && this.path.length > this.kept && this.cam.k < rest * 0.72;
+    const out = !nearer && this.path.length > 1 && this.cam.k < rest * 0.72;
     if (!into && !out) return;
     clearTimeout(this.wheel.idle);
     this.wheel.on = false;
@@ -1778,10 +1789,7 @@ export class Plane {
       return this.plan();
     }
     if (this.cam.k < rest * 0.72 && this.path.length > 1) {
-      // Out as many levels as the camera has passed.
-      let path = this.path.slice(0, Math.max(this.kept, this.path.length - 1));
-      while (path.length > this.kept && this.cam.k < this.fit(path).k * 0.72) path = path.slice(0, -1);
-      void this.go(path);
+      void this.go(this.path.slice(0, -1));
       return;
     }
     const crossed = this.world.crosses?.(this.current, this.cam.x / this.d, this.cam.y / this.d, this.d * this.cam.k);

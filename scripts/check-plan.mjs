@@ -82,14 +82,14 @@ const say = async (w, name, colour) => { await pick(w, name); await w.page.locat
 /** What the List says of each, and which kinds it has. */
 const kinds = new Map();
 const list = async (w) => {
-  await w.page.locator('.bar [data-mode=list]').click();
+  await w.page.locator('.viewswitch [data-way=list]').click();
   await w.settle(300);
   for (let n = 0; n < 4; n++) for (const e of await w.page.locator('.list-row[aria-expanded=false] .arrow').all()) await e.click().catch(() => {});
   await w.page.waitForTimeout(300);
   const rows = await w.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.list-row[data-id]')].map((r) => [r.querySelector('.name b').textContent, r.querySelector('.state')?.textContent ?? ''])));
   kinds.set(w, await w.page.evaluate(() => { const { world, plane } = window.browser; return world.board(plane.current).kinds.map((s) => s.label); }));
   await w.shot('list');
-  await w.page.locator('.bar [data-mode=data]').click();
+  await w.page.locator('.viewswitch [data-way=map]').click();
   await w.settle(400);
   return rows;
 };
@@ -109,8 +109,8 @@ async function plan() {
 ok('an empty place asks both what they want to work with', (await Promise.all(both.map(([, w]) => poll(async () => (await cards(w).count()) === 4, 30000)))).every(Boolean));
 // Before anything else: talk.
 // The link for the others is the first thing one needs: its box lies under nothing.
-await mira.page.locator('.rim button', { hasText: 'Invite' }).click();
-const box = mira.page.locator('.over > .edit.copying');
+await mira.page.locator('.bar [data-invite]').click();
+const box = mira.page.locator('.edit.bar-ask.copying');
 await box.waitFor({ timeout: 5000 });
 ok('the box with the link to invite with lies under none of the cards', await box.evaluate((e) => [...e.querySelectorAll('input, button')].every((x) => { const r = x.getBoundingClientRect(); return [0.1, 0.5, 0.9].every((f) => e.contains(document.elementFromPoint(r.x + r.width * f, r.y + r.height / 2))); })), await box.innerText());
 await mira.shot('0-invite');
@@ -144,7 +144,7 @@ await mira.until((n) => { const { world, plane } = window.browser; return plane.
 await mira.page.keyboard.press('Escape');
 await mira.settle();
 // While the camera moves it is away.
-ok('beside the chat one reaches what the map is switched with', await poll(async () => mira.page.locator('.map-legend .place button').evaluateAll((l) => l.length === 2 && l.every((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })), 5000));
+ok('beside the chat one reaches what the map is switched with', await poll(async () => mira.page.locator('.viewswitch [data-way=map], .viewswitch [data-way=tree]').evaluateAll((l) => l.length === 2 && l.every((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })), 5000));
 await Promise.all(both.map(([, w]) => talks(w, false)));
 
 // ---- what has to be true first, by both ----

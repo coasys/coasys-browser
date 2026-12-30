@@ -42,7 +42,7 @@ await inFrame.getByText('All', { exact: true }).last().click();
 await page.waitForTimeout(300);
 ok('a graph without data says so', (await text()).includes('not in the prototype'), await text());
 
-await bar('Canvas').click();
+await page.locator('.viewswitch').getByText('Canvas', { exact: true }).first().click();
 await settle();
 ok('data view: groups as circles', (await page.evaluate(() => window.browser.world.links('coasys|').length)) > 8);
 await into('coasys|ActionItem');
@@ -82,7 +82,7 @@ ok('a second press moves it', /yes · 2 no · 1/.test(await text()), await text(
 await inFrame.locator('we-input input').first().fill('One more?');
 await inFrame.getByText('Ask', { exact: true }).click();
 ok('a new question is there', (await text()).includes('One more?'), await text());
-await bar('Canvas').click();
+await page.locator('.viewswitch').getByText('Canvas', { exact: true }).first().click();
 await settle();
 ok('and in the data view of the same level', (await page.evaluate(() => window.browser.world.links('circle|Poll').length)) === 4);
 await page.mouse.dblclick(60, 480);
@@ -143,7 +143,7 @@ await page.evaluate(() => {
 await into('examples|');
 await into('circle|Poll');
 // Mounted once more, as the view it is now.
-await bar('Canvas').click();
+await page.locator('.viewswitch').getByText('Canvas', { exact: true }).first().click();
 await settle(400);
 await view();
 await settle(400);
@@ -157,7 +157,7 @@ ok('and it did not take the content policy to stop that', (await page.evaluate((
 // A view that would stand still for years.
 await page.evaluate(() => window.browser.engine.addView('polls', `VIEW\n  FORMAT 1\n  USES ( PREFIX we, ADDRESS builtin:we )\n  BODY\n    we:Column\n      LOCAL ( FIELD ( NAME n, TYPE array, INITIAL ( LIST ( ${Array.from({ length: 200 }, (_, i) => `VALUE ${i}`).join(', ')} ) ) ) )\n      we:text ( TEXT ( EXPR "count(${'local.n.filter(x, '.repeat(6)}false${')'.repeat(6)})" ) )\n      we:text ( TEXT ( EXPR "${'count(local.n.filter(x, '.repeat(6)}1 > 2${') )'.repeat(6)}" ) )\n      we:text ( TEXT "the rest" )`));
 const began = Date.now();
-await bar('Canvas').click();
+await page.locator('.viewswitch').getByText('Canvas', { exact: true }).first().click();
 await settle(400);
 await view();
 await settle(400);

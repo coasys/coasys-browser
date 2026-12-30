@@ -206,7 +206,7 @@ if (does('map')) {
   ok('a kind that nobody wants is switched off for the place, and both see it', await all(both, (p) => poll(() => p.page.evaluate(() => { const { calls, engine } = window.browser; const t = engine.open(calls.where.source, `found:${calls.where.id}`); return /with\.Slip/.test(t) && !/SEEKS Slip/.test(t); }), 15000)));
   await mira.shot('7-kinds');
   await mira.page.evaluate(() => window.browser.calls.hush());
-  await mira.page.locator('.bar [data-mode=list]').click();
+  await mira.page.locator('.viewswitch [data-way=list]').click();
   await mira.settle(300);
   const group = await mira.page.evaluate(() => { const g = document.querySelector('.maybe-group'); const l = document.querySelector('.listing').getBoundingClientRect(); return { on: !g.hidden, n: g.querySelectorAll('.maybe-card').length, text: g.innerText.replace(/\s+/g, ' '), above: g.getBoundingClientRect().bottom <= l.y + 62 }; });
   const rows = () => mira.page.evaluate(() => [...document.querySelectorAll('.list-row .name b')].map((e) => e.textContent));
@@ -316,7 +316,7 @@ if (does('phone')) {
   await yuki.settle(900);
   await yuki.shot('round');
   await yuki.page.locator('.maybe-round .x').click();
-  await yuki.page.locator('.bar [data-mode=list]').click().catch(() => yuki.page.evaluate(() => window.browser.mode('list')));
+  await yuki.page.locator('.viewswitch [data-way=list]').click().catch(() => yuki.page.evaluate(() => window.browser.mode('list')));
   await yuki.settle(400);
   await yuki.shot('list');
   ok('in the list on a phone it is there too', (await pill()).on, await pill());

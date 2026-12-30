@@ -1,11 +1,12 @@
 /**
  * The calls of a place on its map. A call is no thing of the tree: it stands beside it, goes along with it, and is counted nowhere. One that
  * runs has the faces of who is in it. The last ones and some that something came out of stand there; the others are one closed pile
- * (`callspots.ts`). What came out of a call stands at its own place on the map, once: a dotted line leads there from the call.
+ * (`callspots.ts`). What came out of a call stands at its own place on the map, once. A dotted line leads there while the call is pointed
+ * at or chosen (`linesOf`).
  */
 import './callnodes.css';
 import type { Calls } from './call';
-import { spotsFor, stand } from './callspots';
+import { linesOf, NEW_FOR, spotsFor, stand } from './callspots';
 import { icon } from './icon';
 import { coded, split } from './levels';
 import type { MapView } from './mapview';
@@ -61,7 +62,12 @@ export class CallNodes {
   private cards: (readonly [number, number, number, number])[] = [];
   private from?: object;
   private open = false;
+  /** The call the pointer or a finger is on, and the one the keys are on. */
   private over?: string;
+  private keys?: string;
+  /** What has been seen to come out of a call, and when something came out of a running one while one looked. */
+  private seen = new Set<string>();
+  private since = new Map<string, number>();
 
   constructor(private host: NodesHost) {
     this.lines.classList.add('call-lines');
@@ -88,7 +94,7 @@ export class CallNodes {
     const { source } = this;
     const known = this.here() ? calls.known(world.at(plane.current)) : undefined;
     this.el.hidden = !known?.list.length;
-    if (!known?.list.length) { this.unfold(false); for (const n of this.nodes.values()) n.e.remove(); this.nodes.clear(); this.lines.replaceChildren(); return; }
+    if (!known?.list.length) { this.unfold(false); for (const n of this.nodes.values()) n.e.remove(); this.nodes.clear(); this.lines.replaceChildren(); this.over = this.keys = undefined; return; }
     const out = world.cameOut(source);
     const on = new Set(world.map(plane.current)!.things.map((t) => split(t.id).address));
     const came = (c: Known): string[] => (out.get(c.id) ?? []).filter((x) => on.has(x));
@@ -102,16 +108,25 @@ export class CallNodes {
       want.set(c.id, { call: c, out: all, key: JSON.stringify([c.live, mine, c.title, c.since, people, all.length]), make: () => this.draw(c, people, all.length, mine) });
     }
     if (pile.length) want.set('', { out: [], key: String(pile.length), make: () => { const b = el('button', 'call-go'); b.type = 'button'; b.setAttribute('aria-haspopup', 'menu'); b.onclick = () => this.unfold(!this.open); const s = el('span', 'call-stack'); s.append(icon('phone')); b.append(s, el('b', '', `Calls: ${pile.length}`), el('em', '', 'earlier ones')); return [b]; } });
-    for (const [id, n] of this.nodes) if (!want.has(id)) n.e.remove(), this.nodes.delete(id);
+    for (const [id, n] of this.nodes) if (!want.has(id)) n.e.remove(), this.nodes.delete(id), this.over === id && (this.over = undefined), this.keys === id && (this.keys = undefined);
     for (const [id, w] of want) {
       let n = this.nodes.get(id);
+      // New only where the call stood here already: what was there on coming in is not news.
+      const news = Boolean(n && w.call?.live) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      for (const x of w.out) {
+        if (this.seen.has(`${id} ${x}`)) continue;
+        this.seen.add(`${id} ${x}`);
+        if (news) this.since.set(x, Date.now()), setTimeout(() => this.place(), NEW_FOR + 20);
+      }
       if (!n) {
         const e = el('div', 'call-node');
         e.dataset.call = id;
-        e.onpointerenter = e.onfocus = () => { this.over = id; this.place(); };
-        e.onpointerleave = () => { this.over = undefined; this.place(); };
-        e.addEventListener('focusin', () => { this.over = id; this.place(); });
-        e.addEventListener('focusout', () => { this.over = undefined; this.place(); });
+        // A finger is on it from its touch till it lifts: both come as these two.
+        e.onpointerenter = () => { this.over = id; this.place(); };
+        e.onpointerleave = () => { if (this.over === id) this.over = undefined; this.place(); };
+        // A press leaves the focus behind: only that of the keys counts.
+        e.addEventListener('focusin', (x) => { if ((x.target as Element).matches(':focus-visible')) this.keys = id; this.place(); });
+        e.addEventListener('focusout', () => { if (this.keys === id) this.keys = undefined; this.place(); });
         this.nodes.set(id, (n = { e, key: '', out: [] }));
         this.el.append(e);
       }
@@ -198,7 +213,7 @@ export class CallNodes {
     const whole = plane.eye() ? undefined : map.project(0, 0);
     const box = this.host.stage.getBoundingClientRect();
     const [cx, cy, k] = whole ? [whole.x + box.x, whole.y + box.y, whole.k] : [px('--west') + (f.w * f.px) / 2, px('--bar') + (f.h * f.px) / 2, f.px];
-    const kept = [...document.querySelectorAll('.ask-row, .ask-where, .my-corner, .tools, .map-legend, .map-tilt, .zoomer, .whohere, .rim, .call[data-size=small], .map-place, .sift, .maybe-title, .bar')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0).map((q) => [(q.x - cx) / k, (q.y - cy) / k, (q.right - cx) / k, (q.bottom - cy) / k] as const);
+    const kept = [...document.querySelectorAll('.ask-row, .ask-where, .my-corner, .tools, .viewswitch, .map-side, .zoomer, .whohere, .rim, .call[data-size=small], .map-place, .sift, .maybe-title, .bar')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0).map((q) => [(q.x - cx) / k, (q.y - cy) / k, (q.right - cx) / k, (q.bottom - cy) / k] as const);
     // What the browser has over the map can come later than the calls. They move for it only when one lies under it.
     const [hw, hh] = [size[0] / k / 2, size[1] / k / 2];
     const under = this.at.some((s) => kept.some((q) => s.x - hw < q[2] && s.x + hw > q[0] && s.y - hh < q[3] && s.y + hh > q[1]));
@@ -224,9 +239,8 @@ export class CallNodes {
       const k = Math.max(0.55, Math.min(1.15, p.k / this.host.world.field.px));
       n.e.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%) scale(${k.toFixed(3)})`;
       if (!id && this.open) this.list.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - 268, p.x - 130)))}px, ${Math.round(Math.max(70, Math.min(this.host.stage.clientHeight - this.list.offsetHeight - 12, p.y + 40)))}px)`;
-      const lit = this.over === id || n.call?.live;
-      for (const [no, x] of n.out.entries()) {
-        if (!(lit && no < LINES) && x !== chosen) continue;
+      const lit = this.over === id || this.keys === id || chosen === id;
+      for (const { x, lit: full, age } of linesOf(n.out, lit, chosen, this.since, Date.now(), LINES)) {
         const t = spots.m.at.get(`${this.source}|${coded(x)}`);
         if (t === undefined || spots.a[t]! < 0.15) continue;
         const line = document.createElementNS(NS, 'path');
@@ -234,7 +248,9 @@ export class CallNodes {
         const bend = Math.hypot(bx - ax, by - ay) * 0.12;
         const turn = Math.atan2(by - ay, bx - ax) + Math.PI / 2;
         line.setAttribute('d', `M${ax.toFixed(1)} ${ay.toFixed(1)}Q${((ax + bx) / 2 + Math.cos(turn) * bend).toFixed(1)} ${((ay + by) / 2 + Math.sin(turn) * bend).toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`);
-        line.toggleAttribute('data-lit', this.over === id || x === chosen);
+        line.toggleAttribute('data-lit', full);
+        // Drawn anew with every picture: the fade goes on where it was.
+        if (age !== undefined) line.setAttribute('data-new', ''), (line.style.animationDelay = `${-age}ms`);
         paths.push(line);
       }
     }

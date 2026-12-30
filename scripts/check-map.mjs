@@ -5,7 +5,7 @@
  *
  *   PORT=… node scripts/check-map.mjs [folder for pictures]
  */
-import { counter, launch, misread, person } from './lib.mjs';
+import { counter, launch, misread, openKey, person } from './lib.mjs';
 const { ok, end } = counter();
 const browser = await launch();
 const flow = (name, of) => `    FLOW\n      NAME "${name}"\n      FOR ${of}\n      STATE ( NAME bare )\n      STATE ( NAME sown )\n      STATE ( NAME "coming up" )\n      STATE ( NAME ripe )\n      TRANSITION ( NAME sow, FROM bare, TO sown )\n      TRANSITION ( NAME water, FROM sown, TO "coming up" )\n      TRANSITION ( NAME harvest, FROM "coming up", TO ripe, NEEDS 2 )\n`;
@@ -134,7 +134,7 @@ for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small',
   const two = await inside();
   ok(`${name}: and deeper: a bed in a garden is a map again`, two.at === bed && two.first === bed && two.n === two.below + 1, two);
   await p.shot('deeper');
-  const cards = await page.evaluate(() => [...document.querySelectorAll('.map-near .map-card')].map((e) => { const b = e.querySelector('b'); const r = b.getBoundingClientRect(); const o = e.getBoundingClientRect(); const cover = [...document.querySelectorAll('.rail, .map-legend, .tools, .dock')].map((x) => x.getBoundingClientRect()).filter((x) => x.width); return { cut: r.bottom > o.bottom + 1 || r.y < o.y - 1, whole: b.scrollHeight <= b.clientHeight + 1, under: cover.some((c) => o.x < c.right && o.right > c.x && o.y < c.bottom && o.bottom > c.y) }; }));
+  const cards = await page.evaluate(() => [...document.querySelectorAll('.map-near .map-card')].map((e) => { const b = e.querySelector('b'); const r = b.getBoundingClientRect(); const o = e.getBoundingClientRect(); const cover = [...document.querySelectorAll('.rail, .map-side, .viewswitch, .tools, .dock')].map((x) => x.getBoundingClientRect()).filter((x) => x.width); return { cut: r.bottom > o.bottom + 1 || r.y < o.y - 1, whole: b.scrollHeight <= b.clientHeight + 1, under: cover.some((c) => o.x < c.right && o.right > c.x && o.y < c.bottom && o.bottom > c.y) }; }));
   ok(`${name}: its plants are cards with their whole titles, and none lies under anything`, cards.length > 3 && cards.every((c) => !c.cut && c.whole && !c.under), cards);
   const leaf = await page.evaluate(() => { const m = window.browser.world.map(window.browser.plane.current); return m.things[m.kids[0][0]].id; });
   await page.locator(`.map-near [data-id="${leaf}"]`).dblclick();
@@ -155,11 +155,14 @@ for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small',
   // ---- what the colours say ----
   const words = () => page.evaluate(() => [...document.querySelectorAll('.map-legend .row span')].map((e) => e.textContent));
   const shared = await words();
+  await openKey(page);
   await page.locator('.map-legend .own button', { hasText: 'Growing' }).first().click();
   await page.waitForTimeout(150);
   const own = await words();
   ok(`${name}: the legend says the words every flow shares, and those of one when it is pressed`, ['not begun', 'on the way', 'waits for a yes', 'complete', 'no flow'].every((w) => shared.includes(w)) && ['bare', 'sown', 'coming up', 'ripe'].every((w) => own.includes(w)), [shared, own]);
+  await openKey(page);
   await page.locator('.map-legend .own button', { hasText: 'flows' }).click();
+  await page.keyboard.press('Escape');
   await p.go(`${name}|`, L);
   await page.evaluate(([L, k]) => { const { world } = window.browser; const b = world.board(L); b.set({ ...b.sift, text: k }); }, [L, 'number 3']);
   await page.waitForTimeout(200);

@@ -22,6 +22,7 @@ What one sees and does in a place, and which file does it. File names without a 
 
 - `web/src/map.ts`, `treeplace.ts`: where each thing of a place stands, round or as a tree. `mapview.ts` draws it on one canvas.
 - `web/src/plane.ts`: the zoom plane. One transform on one element, written per frame, outside any UI framework.
+- `web/src/viewswitch.ts`: the switch for how one looks at a level. `mapside.ts`: what the colours of a map say, and the tilt, at the left.
 - `web/src/chrome.ts`: what the browser says around a level, the same everywhere: whose place it is, how things stand, what came.
 - `web/src/theme.ts`, `trees/themes/glow-dark.tree` and `glow-light.tree`: the look, Coasys Glow and its light side, as themes over We's
   roles, written from coasys/we#880 by `scripts/port-themes.mts`. Dark unless somebody chose behind my face, or under
@@ -46,14 +47,18 @@ goal that names all it requires. Where a kind is linked to itself that is the tr
 it. What hangs on several stands at the first, and has a line to the others; a circle is opened. Only the tree is laid out (`place.ts`): a note
 beside a thing is a slip at it, and what hangs on nothing waits in a heap at the right edge, so none of them moves anything. A call is no thing here: it stands beside the tree ([calls.md](calls.md#calls-on-the-map)).
 
-How a thing stands is said by its flow, or by a field with a few words (`stand.ts`). A word that names a colour is drawn in it; besides red, yellow
-and green another colour is not counted. A field whose words name no colour is not painted red, yellow and green by the order of
+How a thing stands is said by its flow, or by a field with a few words (`stand.ts`). Where a flow follows such a field the colours stay, and beside the chosen thing
+stands where it is and what comes next ([more](kinds-and-views.md#a-flow-that-follows-a-field)). A word that names a colour is drawn in it; besides red, yellow
+and green another colour is not counted. A leaf is one more word that has a colour, with a sign beside it, for who does not tell it from another by the colour. A field whose words name no colour is not painted red, yellow and green by the order of
 the words: the dot stays neutral, and the word says which. What has others below it that say how they stand takes it from them, as a ring, and is asked itself only
 when all of these agree. One press beside the chosen thing says it (`strip.ts`; another part of the page puts something there with
 `map.strip.add({ key, make })`). As a tree (`treeplace.ts`) each thing is a box with its name in it. `scripts/check-affairs.mjs`, `check-read.mjs`.
 Who takes a thing (`takes.ts`) is a field of its kind that leads to a person, else the one its set names with `WHO`: beside the chosen thing the
-faces of the people of the place take it with one press, and a name is written, as We writes it. A link to one thing (`goto.ts`) names the place
-and the thing in the fragment of the page's address and holds no token; who is not in the place is asked to join first.
+faces of the people of the place take it with one press, and a name is written, as We writes it. A link (`goto.ts`) names a place, and
+where it is about one thing also the thing, in the fragment of the page's address, and holds no token. "Copy link" gives the one to a thing,
+"Invite" and "Copy the link" at home the one to the place. Who is not in the place is asked to join first; who is in it goes there. The link
+begins with the page it was copied on, and with `https://app.coasys.app/` where others could not open that one (the desktop program, a page of
+one's own computer). "Join with a link" takes the link or the bare `neighbourhood://` address.
 
 ## Connections
 
@@ -79,6 +84,12 @@ of, as they were signed, and what somebody else changed since stays.
 
 ## What stands around the map
 
+- **In the middle under the bar, how one looks at it** (`viewswitch.ts`, what there is: `waysHere` in `main.tsx`): Map, Tree, Record, List, and then the other
+  views there are at this point. It is the only place for that, on every level the same. Of more than five the last are behind More. Where it has no room
+  between the place at its left and the people at its right, and on a phone, it is one button that opens. Back, forward and a reload know what was open. In
+  the row below stand what is said for a moment, the greeting, what is new, and the open filter. On the back of a place there is no switch.
+- **Left, under the tools, what the colours say** (`mapside.ts`): each state with how many there are, and Tilt, as wide as the tools. In a lower window its words
+  go first, and then all but one button. That button shows all of it wide: the words of each flow, what is worked out, Tidy up. On a phone there is only the button.
 - **At the lower edge, the line** (`ask.ts`, `ask.css`): in every place, on the map, in the list and on the page that says what the place is. A switch at its left
   says to whom one writes, the people here or the agent of the node; Tab turns it, and what was chosen is kept for each place on this device. "/" brings the
   cursor there, Enter sends, Shift+Enter begins a new line, Esc gives the keys back to the map. What was said opens over it as a sheet: closed, the last
@@ -105,7 +116,7 @@ Esc puts these away one after the other, and then leaves the level. What was sai
 
 A page that fills a level, like the list, a view or the page that says what a place is, goes up and down with the wheel, a finger and the keys. The wheel
 never leaves it, also not at its end: out is Esc, back, and the way at the top. On the map the wheel goes nearer and further:
-outwards to all of the place and no further, out of it is Esc, back and the way at the top.
+outwards past all of the place it leads out, one level at a time: from a thing to its place, and from there home. The rest of that turn does nothing.
 
 At home the camera stays. The wheel scrolls the land when not all of it fits, and I and my host go with it. A pinch, minus and plus do nothing there,
 and no turn of the wheel leads into a place: that is a press.
@@ -122,7 +133,7 @@ What can be done comes from the `CAN` of the node, made from the space's shapes 
 - A field is written where it stands on the sheet of its record: press it. Enter keeps it, Esc leaves it. An empty one has a plus.
 - Other actions stand under the thing they are about. Those with a `CONFIRM` ask there. A refusal stands where it was asked.
 - `web/src/hands.ts` draws this, not a view. A secret goes from there to the source and through no view.
-- `trees/record.tree` ("View" on a record) is the fallback: forms made from the same CAN.
+- `trees/record.tree` ("Record" in the switch at the top) is the fallback: forms made from the same CAN.
 
 ## Since I was here
 

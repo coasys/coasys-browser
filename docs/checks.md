@@ -24,7 +24,7 @@ for the tab, and can be looked into from outside (`window.browser`).
 
 ## Without a node
 
-What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts/units.mjs`, the build, `check.mjs` and `check-harm.mjs`.
+What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts/units.mjs`, `scripts/copy-check.mjs` (the Coasys ID term list in the strings, with `--self` for its own words), the build, `check.mjs` and `check-harm.mjs`.
 
     (cd web && pnpm exec tsc --noEmit)
     cargo test; node scripts/units.mjs
@@ -34,17 +34,19 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
     WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all
     node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
+    node scripts/check-switch.mjs                                 # the switch at the top, the column under the tools, the last line of a call: nothing lies on anything, in four sizes
     node scripts/check-lay.mjs                                    # the tool bar stays at the left of the map beside a call and the side panel
     node scripts/check-ask-room.mjs                               # the line at the bottom: its three heights, in a call, on a phone, and nothing on anything
     node scripts/check-begin.mjs                                 # signed out: one green way in with the Coasys ID, the same at home and in the examples
     node scripts/check-home-wheel.mjs                             # at home the camera stays: the wheel only scrolls the land, and leads out of no place
+    node scripts/check-way-home.mjs                               # the wheel and a pinch lead from a thing to its place and home, and the picture of the place never flashes
     node scripts/check-wheel.mjs                                  # every page and panel goes with the wheel to its end, and is not left by it
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
     PORT=4179 node scripts/check-theme.mjs                        # any theme after any other, against a fresh page, and a space as a map
     node scripts/check-names.mjs                                  # no file outside the adapters names a call of the executor
     node scripts/check-me.mjs                                     # Me over the page, with nothing invented
-    node scripts/check-id-window.mjs                              # master-key acts open the identity page, or a code for the phone
+    node scripts/check-id-window.mjs                              # master-key acts open the Coasys ID page, or a code for the phone
     node scripts/check-one-watch.mjs                              # one events.watch on a line: only web/src/node/rpc.ts calls it
 
 `check-names.mjs` is not in CI, and four of its eight parts are red (29 Dec 2026): `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
@@ -95,7 +97,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-undo.mjs                      # what I did last taken back, by two people at two nodes; after world-hand.mjs
     AD4M_WORLD=… [PART=…] node scripts/check-hand.mjs             # moving, putting below, connecting; after world-hand.mjs. Parts at once need a world each
     AD4M_WORLD=… [CASE=we,bare] node scripts/check-below.mjs      # any thing below any other, with the older kinds of We too; the List and the tree follow
-    AD4M_WORLD=… node scripts/check-link.mjs                      # a link to one thing, and where one was after a reload; after world-who.mjs
+    AD4M_WORLD=… node scripts/check-link.mjs                      # a link to one thing and to a place, joining by it, and where one was after a reload; after world-who.mjs
     node scripts/check-pace.mjs                                   # 60 pictures a second with 650 things and five of them
     AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between
     AD4M_WORLD=… node scripts/world-talk.mjs                      # a space as We makes it, and one with nothing in it: new for each run
@@ -117,6 +119,7 @@ Separate people, two executors and a link server that carries signals between th
 
     node scripts/check-modules.mjs                                              # the DNA page: modules, rivers, models changed in the row, the diagram; with AD4M_WORLD also a real space
     AD4M_WORLD=… node scripts/check-models.mjs                                  # two people at two nodes change one model; what AD4M does with what is there
+    node scripts/check-stages.mjs                                               # the two flows of “State of affairs”, in the page, dark and light; with AD4M_WORLD (`MCP=1 … people-world.mjs`) two people at two nodes, one who writes only colours, and a bot over MCP; with MODEL_PORT, after world-suggest.mjs, what a call suggests
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
     PORT=… AD4M_TOOLS=… AD4M_LINKS=… LINK_BUNDLE=… AD4M_WORLD=… node scripts/check-rename.mjs       # two people, each on their own host, and a link server, which the check starts: who joined has no field, who made the place renames it, and who joined sees the name
     node scripts/check-flip.mjs                                                 # the space turns over to its DNA and back to the same spot; with AD4M_WORLD also in a call, and a link

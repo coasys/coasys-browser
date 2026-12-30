@@ -40,6 +40,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-begin.mjs                                 # signed out: one green way in with the Coasys ID, the same at home and in the examples
     node scripts/check-home-wheel.mjs                             # at home the camera stays: the wheel only scrolls the land, and leads out of no place
     node scripts/check-way-home.mjs                               # the wheel and a pinch lead from a thing to its place and home, and the picture of the place never flashes
+    node scripts/check-flight.mjs                                 # a flight never shows the picture of the place one left: a call, a search, a link, the list and the map, back and forward
     node scripts/check-wheel.mjs                                  # every page and panel goes with the wheel to its end, and is not left by it
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs

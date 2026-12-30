@@ -21,7 +21,6 @@ import { icon } from './appearance/icon';
 import { door } from './ad4m/door';
 import { doorway } from './workspace/way';
 import { BEGIN } from './app/brand';
-import { CONNECT } from './app/universe';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './workspace/meter';
@@ -41,7 +40,7 @@ import './map/map.css';
 import './dna/dna.css';
 import { MapCall } from './calls/mapcall';
 import { MemorySpace } from './workspace/memory';
-import { type Device, MySide, type Opens, SAYS } from './home/myside';
+import { MySide, SAYS } from './home/myside';
 import { MapView } from './map/mapview';
 import { appLink, askToJoin, followed, forgetWhere, keepWhere, takeLink, wanted, whereWas } from './workspace/goto';
 import { JOIN } from './node/description';
@@ -64,7 +63,7 @@ import { Unread } from './panels/unread';
 import { SinceLine } from './panels/sinceline';
 import { Plane, type World } from './workspace/plane';
 import { coverWindow, lists, MACHINES, mountDna, sheets } from './workspace/mount';
-import { type Aim, asideOf } from './dna/aside';
+import { asideOf } from './dna/aside';
 import { Flip } from './dna/flip';
 import { AI_BY_CONNECT, ASK_AI, NO_AI } from './node/byConnect';
 import { MachineSource } from './machine';
@@ -102,16 +101,13 @@ import { Flows } from './how/flow';
 import { HowShared } from './how/how';
 import type { LogLine } from './how/page';
 import type { Status as HowStatus } from './how/words';
-import { type Layer, layer, layerOpen } from './me/layer';
-import { byHand, canHere, desktopStep, identityPage, keyUrl, thisHand, whenSeen, type Holder, type IdentityPage, type KeyAct } from './me/id';
-import { mePage, type KeyPlan, type Part, PARTS } from './me/page';
+import { layerOpen } from './me/layer';
 import { askDraft, draftBar } from './me/draft';
 import { hostSaid, SAYS as PUBLIC } from './me/public';
 import { openPublicDraft, publishPublic, reviewPublic, seePublic, throwPublic } from './node/publicDraft';
-import type { Change, MeKnown } from './me/words';
 import { file, names } from './engine/trees';
 import { onHostSettings, openHostPages } from './panels/hostOpen';
-import { homeOf, PAGES, type Place, Sheet } from './panels/sheet';
+import { Sheet } from './panels/sheet';
 import { remembered } from './app/remembered';
 import { peopleIn, Side } from './panels/side';
 import { atOnce, Hang } from './kinds/hang';
@@ -120,6 +116,11 @@ import { Tools } from './panels/tools';
 import './panels/tools.css';
 import { DELETED } from './panels/undo';
 import { type Mode, ONE, Shown } from './workspace/world';
+import { Visited, type Was } from './shell/visited';
+import { Asked, type Left } from './shell/asked';
+import { GREETING, Hello } from './shell/hello';
+import { CallRoom } from './shell/callroom';
+import { Account } from './shell/account';
 
 const q = new URLSearchParams(location.search);
 const num = (name: string, fallback: number) => (q.has(name) ? Number(q.get(name)) : fallback);
@@ -179,14 +180,19 @@ let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe' | 'ag
 const phone = (): boolean => innerWidth < 700;
 // A link to one thing is taken out of the address bar before anything else reads it, and kept till it was followed.
 takeLink(sessionStorage);
-/** What somebody wants beside a level: at the right the place itself (`about`), at the left the outline. `talk` is what was said, over the line at the bottom or, pinned, at the left. Shut at first, and kept. */
-const asked = new Set((localStorage.getItem('dock') ?? '').split(',').filter(Boolean).map((w) => (w === 'agent' ? 'talk' : w)));
-/** The talk and the agent stand at the left instead of over the line at the bottom. A phone has no room for that. */
-const PIN = 'ask-pin';
-const pinned = (): boolean => !phone() && localStorage.getItem(PIN) === 'yes';
-/** The outline dropped down over the canvas, until one has found something. With a pin it is a column (`outline` in `asked`). */
-let dropped = false;
-type Left = 'outline' | 'talk' | 'agent';
+/** What somebody wants beside a level. The choice, the outline over the canvas, and the pin live in `asked`. */
+const asked = new Asked({
+  phone,
+  kept: () => (beside(), tell()),
+  focus: () => outline.focus(),
+  choose: (tab) => ask.choose(tab),
+});
+const pinned = (): boolean => asked.pinned();
+const open = (which: '' | 'about' | Left): void => asked.open(which);
+const raise = (): void => asked.raise();
+const shut = (which: 'about' | Left): void => asked.shut(which);
+/** The outline, over the canvas. */
+function drop(on: boolean): void { asked.drop(on); }
 let panel: Panel | undefined;
 /** Where something was said while I was elsewhere. The head of a space says it, and nobody is asked for more. */
 const unread = new Unread(localStorage, (source) => openAt(source, '', HEAD));
@@ -198,10 +204,10 @@ let tools: Tools | undefined;
 let maybes: Maybes | undefined;
 let callNodes: CallNodes | undefined;
 let callPage: CallPage | undefined;
-/** The call whose page somebody shut. */
-let pageShut = '';
+/** Which page of a call was shut, and the room its strip already took. */
+const callRoom = new CallRoom({ about: () => asked.has('about') });
 /** Whether the page of a call stands beside its canvas. */
-const callBeside = (id: string): boolean => shown === world && world.modeOf(id) === 'data' && Boolean(callPage?.is(id)) && (pageShut !== id || asked.has('about'));
+const callBeside = (id: string): boolean => shown === world && world.modeOf(id) === 'data' && Boolean(callPage?.is(id)) && callRoom.stands(id);
 let showPerson = (_did: string): void => {};
 const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.has('why'), (did) => showPerson(did), () => calls, (source, address, at) => { if (unread.saw(source, address, at)) newsChanged(); }, (source, id) => {
   // On a phone the talk lies over the map: it gives way to what one goes to.
@@ -214,7 +220,7 @@ const docked = (id: string): boolean => asked.has('about') && shown === world &&
 /** What stands at the left of a level: the talk where one can talk, the agent where there is one, or the outline. */
 const west = (id: string): '' | Left => {
   if (shown !== world || id === world.node || world.modeOf(id) === 'raw') return '';
-  if (dropped) return 'outline';
+  if (asked.dropped()) return 'outline';
   if (asked.has('talk') && pinned() && writesAt(id)) {
     if (ask.target === 'agent' && agent.offers(spotOf(id))) return 'agent';
     if (side.offers(talksAt(id))) return 'talk';
@@ -307,7 +313,7 @@ const ask: Ask = new Ask({
   open: () => asked.has('talk') && readsAt(plane.current),
   setOpen: (on) => (on ? asked.has('talk') || raise() : shut('talk')),
   pinned,
-  pin: (on) => { localStorage.setItem(PIN, on ? 'yes' : 'no'); raise(); },
+  pin: (on) => asked.stick(on),
   phone,
   // On the back nothing is made on the map.
   makes: () => Boolean(!flip.at && tools?.makes),
@@ -333,18 +339,18 @@ const underCall = (): number => (calls?.where && calls.size === 'small' ? STRIP 
 let calls: Calls | undefined;
 let mySide: MySide | undefined;
 let sinceLine: SinceLine | undefined;
-/** The line that says what a place is for has its own room above the things of the level, until it is read. */
-const GREETING = 88;
-const KNOWN = 'been-in';
-const been = new Set(JSON.parse(localStorage.getItem(KNOWN) ?? '[]') as string[]);
-let greeted: string | undefined;
-const greets = (id?: string): boolean => {
-  if (!id || phone() || shown !== world || world.hasContent(id)) return false;
-  if (greeted === id) return true;
-  const it = world.intro(id);
-  return Boolean(it && !been.has(it.key));
-};
-let besideNow = '';
+/** The first line of a place. Who has been there, and the line, live in `hello`. */
+const hello = new Hello({
+  phone,
+  live: () => shown === world,
+  hasContent: (id) => world.hasContent(id),
+  intro: (id) => world.intro(id),
+  name: () => world.label(plane.current).name,
+  tint: () => ground.tint,
+  here: () => plane.current,
+  moving: () => plane.moving,
+  settle: () => plane.settle(),
+});
 /** Something is chosen, and the inspector shows it. */
 let pickedNow = false;
 const plane: Plane = new Plane(stage, shown, {
@@ -355,12 +361,12 @@ const plane: Plane = new Plane(stage, shown, {
   nav,
   side: (id) => (!phone() && (docked(id) || callBeside(id) || (pickedNow && id === plane?.current)) ? wide() : 0),
   // What only drops down for a moment takes no room from a view or a list: these would be laid out again for it.
-  left: (id) => (id === world.root ? 0 : (!phone() && west(id) && (!dropped || world.modeOf(id) === 'data') ? column() + (dropped ? 12 : 0) : 0) + besideCall()),
+  left: (id) => (id === world.root ? 0 : (!phone() && west(id) && (!asked.dropped() || world.modeOf(id) === 'data') ? column() + (asked.dropped() ? 12 : 0) : 0) + besideCall()),
   top: (id) => (id === world.root ? 0 : underCall()) + underRow(id),
   // Only a page that fills a level ends above the line. On the others it is the same everywhere: so nothing is measured anew on the way into a place.
   // On a phone why one can not write takes a line more, beside me there is no room for it.
   foot: (id) => (!writesAt(id) && world.hasContent(id) ? 0 : writesAt(id) && phone() && document.documentElement.hasAttribute('data-why') ? 134 : LINE),
-  said: (id) => (greets(id) ? GREETING : id === plane?.current ? (sinceLine?.high ?? 0) : 0),
+  said: (id) => (hello.shows(id) ? GREETING : id === plane?.current ? (sinceLine?.high ?? 0) : 0),
   edges,
 });
 /** What is on the other side of the space one is in: its DNA. Made before all that hears keys, so that on the back none of them is for the map. */
@@ -368,7 +374,7 @@ const flip: Flip = new Flip({
   front: [ground.el, stage], mount: mountDna,
   still: (on) => map.still(on),
   before: () => keepHere(),
-  changed: (stepped) => { if (stepped && !moving) step(); tell(); ask.look(); },
+  changed: (stepped) => { if (stepped && !visited.busy()) step(); tell(); ask.look(); },
   // Nothing beside the map is another for it: only what waited meanwhile is drawn, and people stand on the map or in the window of the call.
   over: () => { catchUp(); callers?.look(); },
   // What was said lies over the back too, and is put away first.
@@ -382,7 +388,7 @@ const flip: Flip = new Flip({
   leaves: (key) => key === 'm' || key === '/' || (key === 'Escape' && Boolean(mySide?.lifted)),
   link: (source, dna) => { const to = carrier?.addressOf(source); return to ? () => copied(appLink({ to, dna })) : undefined; },
   button: () => document.querySelector<HTMLElement>('.bar [data-dna]'),
-  room: () => ({ left: (!phone() && west(plane.current) && !dropped ? column() : 0) + besideCall(), top: underCall() }),
+  room: () => ({ left: (!phone() && west(plane.current) && !asked.dropped() ? column() : 0) + besideCall(), top: underCall() }),
 });
 document.getElementById('app')!.append(flip.el);
 /** Over the map, or from the thing one is in: the DNA of its space, and what is said there about that thing. */
@@ -418,12 +424,7 @@ const called = new Calls(media, ears, () => {
   callers?.look();
   maybes?.look();
   tell();
-  const now = `${besideCall()} ${underCall()}`;
-  if (besideNow === now) return;
-  besideNow = now;
-  // At once, and not when the level is drawn again: what stands at the top makes room for it.
-  document.documentElement.toggleAttribute('data-strip', underCall() > 0);
-  document.documentElement.style.setProperty('--beside-call', `${besideCall()}px`);
+  if (!callRoom.took(besideCall(), underCall())) return;
   if (!plane.moving) plane.settle();
 }, (why) => (say(why), tell()), {
   setup: () => toSetup('ai'),
@@ -431,7 +432,7 @@ const called = new Calls(media, ears, () => {
   has: (source) => Boolean(carrier?.sources().includes(source)),
   place: (source, way) => world.at(way.length ? `${source}|${coded(way.at(-1)!)}` : `${source}|`),
   // A phone has room for one of them: the sheet at the bottom, or the call.
-  grown: () => { if (phone() && asked.size) asked.clear(), keepWants(); },
+  grown: () => asked.yield(),
   writes: (why) => say(why, { label: 'Read it', run: () => void toTranscript() }),
   kept: (ids) => say('Kept. They are on the place now, and in this call.', { label: 'Only in the call', run: () => { for (const i of ids) world.onlyInCall(i); } }),
   round: (source, id) => maybes?.begin(source, id),
@@ -576,7 +577,7 @@ const mode = (m: Mode) => {
     const to = standing();
     void turn(from, to, (id) => world.label(id), Math.max(from.size, to.size));
   } else plane.refresh();
-  if (!moving) step();
+  if (!visited.busy()) step();
   beside();
   tell();
 };
@@ -593,7 +594,7 @@ const lookAt = (tree: boolean, view?: string): void => {
   // Also the one that was open last: it is there at once then, and does not wait for the camera.
   map.view(view);
   map.soon();
-  if (!other && !moving && was !== [world.asTree(plane.current), map.viewing].join()) step();
+  if (!other && !visited.busy() && was !== [world.asTree(plane.current), map.viewing].join()) step();
   tell();
 };
 /** How the level one is at can be looked at, in the order they stand: map, tree, its record, the list, and what other views there are. */
@@ -637,7 +638,7 @@ panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefine
 /** A thing is shown where it stands: on this level, or on the one of its kind. */
 const showThing = async (id: string): Promise<void> => {
   // One sheet at a time.
-  if (phone()) (dropped = false), beside();
+  if (phone()) asked.lower(), beside();
   await flip.close();
   const { source } = split(id);
   if (!plane.where(id) && world.has(id) && plane.current !== world.root) {
@@ -651,13 +652,13 @@ const showThing = async (id: string): Promise<void> => {
   }
   if (!plane.where(id)) return say('It is not among those that have room here.');
   keepHere();
-  if (map.on && !moving) step();
+  if (map.on && !visited.busy()) step();
   hands.choosing(id);
   if (map.on) map.show(id); else plane.reveal(id, over());
 };
 /** What lies over the edges of the canvas now. */
 const over = () => ({ right: phone() ? 0 : wide() });
-const outline = new Outline(world, plane, (id) => void showThing(id), (path) => { dropped = false; void plane.go(path).then(beside); });
+const outline = new Outline(world, plane, (id) => void showThing(id), (path) => { asked.lower(); void plane.go(path).then(beside); });
 left.append(outline.el);
 document.body.append(ask.el);
 askSeat.sit = (seat) => { const to = seat ?? document.body; if (ask.el.parentElement !== to) to.append(ask.el); };
@@ -729,12 +730,12 @@ const inspector = new Inspector({
 const aboutX = el('button', 'x', '×');
 aboutX.type = 'button';
 aboutX.setAttribute('aria-label', 'Close');
-aboutX.onclick = () => { if (callBeside(plane.current)) (pageShut = plane.current), asked.delete('about'), keepWants(); else shut('about'); };
+aboutX.onclick = () => { if (callBeside(plane.current)) callRoom.shut(plane.current); shut('about'); };
 dock.append(aboutX, panel.el, inspector.el);
 // Its own page is made below, where all it needs is there.
 hands.told = (id) => !phone() && shown === world && world.modeOf(plane.current) === 'data' && inspector.fits(id);
 hands.onPick = (id) => {
-  if (id && phone() && asked.delete('talk')) localStorage.setItem('dock', [...asked].join());
+  if (id) asked.forgetTalk();
   tools?.picked(id);
   side.look(talksAt(plane.current), chosenThing());
   beside();
@@ -749,7 +750,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !e.composedPath().some((n) => n instanceof Element && n.getAttribute('aria-expanded') === 'true') && calls?.escape()) return void (e.preventDefault(), e.stopImmediatePropagation());
   if (e.key === 'Escape' && !document.querySelector('dialog[open], :popover-open') && linking?.escape()) return void (e.preventDefault(), e.stopImmediatePropagation());
   if (e.key !== 'Escape' || document.querySelector('dialog[open], :popover-open') || (e.target instanceof Element && e.target.closest('.edit')) || e.target === ask.field) return;
-  if (dropped) drop(false);
+  if (asked.dropped()) drop(false);
   // What is beside a thing that is alone on its map goes with it: one press is enough to be out.
   else if (hands.chosen && inspector.id && !(ONE && hands.chosen === plane.current && world.map(plane.current)?.things.length === 1)) hands.choosing();
   // Pressed for a box that closed by itself just now: it does not lead out of the place.
@@ -765,7 +766,7 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
   drop(west(plane.current) !== 'outline');
 });
-addEventListener('pointerdown', (e) => { if (dropped && e.target instanceof Element && !e.target.closest('.west, .bar [data-here]')) drop(false); });
+addEventListener('pointerdown', (e) => { if (asked.dropped() && e.target instanceof Element && !e.target.closest('.west, .bar [data-here]')) drop(false); });
 const home = new Home(document.getElementById('app')!, stage, plane, world, {
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   door: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
@@ -853,16 +854,9 @@ sheets.door = () => { layerOpen()?.close(); document.querySelector<HTMLButtonEle
 // The program around this page runs its host itself. Else a guest has an agent of their own at somebody's host, and all others act for the host's own.
 sheets.whose = () => (offline() || !carrier?.host ? undefined : host || (CHECKS && q.has('machine')) ? 'program' : carrier.host.caller.role === 'tenant' ? 'guest' : 'own');
 sheets.can = (noun, deed) => carrier?.host?.verdictOn(noun, deed);
-let hostIs: { of: string; name?: string; byCoasys: boolean; url: string } | undefined;
-sheets.who = () => {
-  const url = carrier?.url;
-  if (!url || !carrier?.host) return undefined;
-  if (hostIs?.of !== url) {
-    hostIs = { of: url, url, byCoasys: false };
-    void carrier.host.who().then((it) => { if (hostIs?.of === url) hostIs = { of: url, url, ...it }, Sheet.lookAll(); }, () => {});
-  }
-  return hostIs;
-};
+/** Me, the host and this app. Made with the sheet; until then who the host is is not known. */
+let accountEarly: Account | undefined;
+sheets.who = () => accountEarly?.who();
 sheets.redraw = () => { plane.swap(); tell(); };
 sheets.anew = () => { layerOpen()?.close(); void doorway.anew(); };
 sheets.at = () => { const d = device(); return d && { name: d.name, says: SAYS[d.state] }; };
@@ -870,34 +864,6 @@ sheets.kept = { list: () => remembered(localStorage), forget: () => { localStora
 world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
 world.unread = (id) => { const { source, address, field, make, word } = split(id); return !field && !make && word === undefined && (address ? unread.is(source, address) : plane.current === world.root && unread.places(source).size > 0); };
 world.unreadIn = unread.places;
-const keepWants = (): void => (localStorage.setItem('dock', [...asked].join()), beside(), tell());
-/** One of them is opened; nothing shuts all of them. On a phone there is room for one. */
-const open = (which: '' | 'about' | Left): void => {
-  if (which === 'agent' || which === 'talk') return void (raise(), ask.choose(which === 'agent' ? 'agent' : 'chat'));
-  if (!which || phone()) asked.clear();
-  if (which === 'outline' && pinned()) asked.delete('talk');
-  if (which) asked.add(which);
-  dropped = false;
-  keepWants();
-};
-/** What was said comes up, that of the people or that of the agent: whichever one writes to here. */
-const raise = (): void => {
-  // On a phone one sheet at a time: what is beside the chosen thing waits, and it stays the chosen one.
-  if (phone()) asked.clear();
-  if (pinned()) asked.delete('outline');
-  asked.add('talk');
-  dropped = false;
-  keepWants();
-};
-const shut = (which: 'about' | Left): void => { asked.delete(which === 'agent' ? 'talk' : which); if (which === 'outline') dropped = false; keepWants(); };
-/** The outline, over the canvas. */
-function drop(on: boolean): void {
-  if (!on && asked.has('outline')) return shut('outline');
-  dropped = on;
-  beside();
-  tell();
-  if (on) outline.focus();
-}
 const fly = new Fly();
 const empty = el('div', 'emptycall');
 document.body.append(empty);
@@ -1009,24 +975,24 @@ const beside = (): void => {
   dock.hidden = !about && !picked && !inCall;
   left.hidden = !at;
   // Beside the window of a call and these the things would be too small to be read: then the call is its strip.
-  if (phone()) calls?.fold(Boolean((at && !dropped) || over || about || picked || inCall || mySide?.lifted), true);
-  else calls?.fold(Boolean(mySide?.lifted) || (level && innerWidth - 392 - (at && !dropped ? column() : 0) - (about || picked || inCall ? wide() : 0) < 620));
+  if (phone()) calls?.fold(Boolean((at && !asked.dropped()) || over || about || picked || inCall || mySide?.lifted), true);
+  else calls?.fold(Boolean(mySide?.lifted) || (level && innerWidth - 392 - (at && !asked.dropped() ? column() : 0) - (about || picked || inCall ? wide() : 0) < 620));
   const root = document.documentElement;
   // How much of the window is under them: the call and what is said stand between.
-  root.style.setProperty('--west', at && !dropped && !phone() ? `${column()}px` : '0px');
+  root.style.setProperty('--west', at && !asked.dropped() && !phone() ? `${column()}px` : '0px');
   root.toggleAttribute('data-strip', underCall() > 0);
   root.style.setProperty('--east', (about || picked || inCall) && !phone() ? `${wide()}px` : '0px');
   root.style.setProperty('--beside-call', `${besideCall()}px`);
   // Next to an open sheet there is not always room for what stands in the corners of the map.
-  const free = innerWidth - besideCall() - (at && !dropped ? column() : 0) - (about || picked || inCall ? wide() : 0);
+  const free = innerWidth - besideCall() - (at && !asked.dropped() ? column() : 0) - (about || picked || inCall ? wide() : 0);
   if (over && free < 1240) root.dataset.tight = free < 900 ? 'very' : 'some';
   else delete root.dataset.tight;
   root.toggleAttribute('data-narrow', free < 500);
   root.toggleAttribute('data-over', over);
   root.toggleAttribute('data-dock', about);
   root.toggleAttribute('data-picked', picked || inCall);
-  root.toggleAttribute('data-west', Boolean(at) && !dropped);
-  root.toggleAttribute('data-dropped', dropped);
+  root.toggleAttribute('data-west', Boolean(at) && !asked.dropped());
+  root.toggleAttribute('data-dropped', asked.dropped());
   root.toggleAttribute('data-home', id === world.root);
   const button = (cls: string, text: string, label: string, run: () => void, on?: boolean) => {
     const b = el('button', cls, text);
@@ -1037,9 +1003,9 @@ const beside = (): void => {
     return b;
   };
   const tab = (which: Left, text: string) => { const b = button('tab', text, text, () => open(which), at === which); b.dataset.tab = which; return b; };
-  const pin = button('pin', '', asked.has('outline') ? 'Do not keep it beside the canvas' : 'Keep it beside the canvas', () => { if (asked.has('outline')) asked.delete('outline'), (dropped = true), keepWants(); else open('outline'); }, asked.has('outline'));
+  const pin = button('pin', '', asked.has('outline') ? 'Do not keep it beside the canvas' : 'Keep it beside the canvas', () => asked.pinOutline(), asked.has('outline'));
   pin.append(icon('push-pin'));
-  const loose = button('pin', '', 'Put it over the line at the bottom', () => { localStorage.setItem(PIN, 'no'); keepWants(); }, true);
+  const loose = button('pin', '', 'Put it over the line at the bottom', () => asked.loosen(), true);
   loose.append(icon('push-pin'));
   tabs.replaceChildren(...(at ? [tab('outline', 'Outline')] : []), ...(pinned() && side.line ? [tab('talk', 'Talk')] : []), ...(pinned() && agent.offers(spotOf(id)) ? [tab('agent', NAME)] : []), ...(at === 'outline' && !phone() ? [pin] : at && !phone() ? [loose] : []), button('x', '×', 'Close', () => shut(at || 'outline')));
   wrong.textContent = shown === world ? world.wrong(id) || map.wrong : '';
@@ -1062,23 +1028,7 @@ const beside = (): void => {
   hints.look(id === world.root, shown === world && ((level && !world.hasContent(id)) || id === world.root) && !phone() && !at && !picked);
   if (!plane.moving && Date.now() > resting) plane.settle();
 };
-/** The first time somebody comes into a place: one line that says what it is for. */
-const hello = el('div', 'hello');
-hello.hidden = true;
-document.body.append(hello);
-const greet = (): void => {
-  const it = shown === world ? world.intro(plane.current) : undefined;
-  if (!it || been.has(it.key)) return;
-  greeted = plane.current;
-  been.add(it.key);
-  localStorage.setItem(KNOWN, JSON.stringify([...been].slice(-200)));
-  hello.dataset.tint = ground.tint;
-  const got = el('button', '', 'Got it');
-  got.type = 'button';
-  got.onclick = () => { hello.hidden = true; greeted = undefined; if (!plane.moving) plane.settle(); };
-  hello.replaceChildren(el('b', '', world.label(plane.current).name), el('span', 'say', it.text), got);
-  hello.hidden = false;
-};
+hello.mount();
 // A letter alone is no name: a finger has nothing to rest with, so a press says it, and opens the same card as any other face.
 stage.addEventListener('click', (e) => {
   const d = e.target instanceof Element ? e.target.closest<HTMLElement>('.faces .dot') : null;
@@ -1208,186 +1158,49 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('mouseup', (e) => { if (e.button !== 3 && e.button !== 4) return; e.preventDefault(); if (layerOpen()) e.button === 3 && layerOpen()!.back(); else void walk(e.button === 3 ? -1 : 1); });
 
-/** Who I am: as a space that knows me says it, or as the node does. */
-const me = (): { name: string; did: string; hue: number; picture?: string } => {
-  const did = (carrier && shown === world && world.me(split(world.node).source)) || '';
-  // What the node says of its own agent, then what a space knows.
-  const own = carrier && shown === world ? sheets.open(split(world.node).source, '') : null;
-  if (own && textOf(own, 'CALLED')) return { name: textOf(own, 'CALLED')!, did, hue: hueOf(did || 'me'), picture: textOf(own, 'PICTURE') };
-  const known = did ? world.known(did) : undefined;
-  return { name: known?.name || 'Me', did, hue: hueOf(did || 'me'), picture: known?.picture };
-};
-/** Whether the picture can be chosen from here. */
-const canPicture = (): boolean => {
-  if (offline()) return false;
-  const { source } = split(world.node);
-  const one = sheets.open(source, 'Profile')?.[3].find((r) => r[0] === 'RECORD');
-  return Boolean(one && world.panel(`${source}|${coded(String(one[1]))}`)?.fields.some((f) => f.name === 'picture' && f.write));
-};
 /** No node is connected, and there is no machine under the page: what stands for a node then is an example. */
 const offline = (): boolean => !host && !(CHECKS && q.has('machine')) && split(world.node).source === EXAMPLE;
 sheets.offline = () => (offline() ? { going: doorway.way.now === 'going' ? doorway.way.host : undefined } : undefined);
-/** Whether this sign-in may write who I am, as the host says. Nothing while that is not known. */
-const mayMe = (): boolean | undefined => {
-  if (offline()) return undefined;
-  const { source } = split(world.node);
-  const one = sheets.open(source, 'Profile')?.[3].find((r) => r[0] === 'RECORD');
-  return one ? canPicture() : undefined;
-};
-/** Changes my name, my picture or the line about me where everybody reads them: why not, or nothing. */
-const saveMe = async (change: Change): Promise<string> => {
-  const { source } = split(world.node);
-  const one = sheets.open(source, 'Profile')?.[3].find((r) => r[0] === 'RECORD');
-  if (!one) return 'Your host does not answer. Nothing was changed.';
-  const { name, ...rest } = change;
-  const no = await world.does(source, String(one[1]), 'edit', { ...rest, ...(name === undefined ? {} : named(name, Boolean(textOf(one, 'last')))) });
-  if (no) return `It was not changed: ${no.replace(/\.$/, '')}.`;
-  await carrier?.faceNow().catch((e) => console.warn('my face', e));
-  hearMe(joins);
-  return '';
-};
-/** A part of me that waits for a sign-in that may change it: one comes back to it, and to the place one was in. */
-const AGAIN = 'me-again';
-const waitsFor = (): Part | undefined => PARTS.find((p) => p === sessionStorage.getItem(AGAIN));
 // ---- three places, one press each from my side: Me, My host, This app ----
-
-/** What stands in a layer is made when it opens, and let go when it closes. `body`: where the pages one deep of Me go. */
-let sheet: { it: Sheet; of: string; stop: () => void } | undefined;
-const sheetNow = (): Sheet | undefined => sheet?.it;
-/** What of a page somebody was sent to. */
-let aim = '';
-const noSheet = (): void => { sheet?.stop(); sheet?.it.dispose(); sheet = undefined; };
-const inSheet = (place: Place, page: string, body: HTMLElement): void => {
-  const sources = [...new Set([split(world.node).source, ...MACHINES])];
-  const of = `${place} ${sources.join()}`;
-  if (sheet?.of !== of) {
-    noSheet();
-    const it = new Sheet(world, sheets, sources, place, body, toPlace);
-    const stops = sources.map((x) => watch(x, () => it.look()));
-    sheet = { it, of, stop: () => stops.forEach((f) => f()) };
-  }
-  sheet!.it.go(page, aim);
-  aim = '';
-};
-const layers = Object.fromEntries((['host', 'app'] as const).map((place) => {
-  const it: Layer = layer(place, `${place}-title`, (page) => inSheet(place, page, it.body), noSheet);
-  document.body.append(it.el);
-  return [place, it];
-})) as Record<'host' | 'app', Layer>;
+/** The public perspective, opened from Me. Filled in once that exists. */
+let editTheDraft = (): void => {};
+const account = new Account({
+  line: () => joins,
+  read: (line) => readMe(line),
+  named,
+  offline,
+  program: () => Boolean(host),
+  signedIn: () => carrier,
+  live: () => shown === world,
+  world,
+  soon: (get, ms) => soon(get, ms),
+  editPublic: () => editTheDraft(),
+  toPlace: (name) => toPlace(name),
+});
+accountEarly = account;
+const layers = account.layers;
+const meLayer = account.page;
+const sheetNow = (): Sheet | undefined => account.sheet();
 /** To one thing of the host or of this app, by its name, or to a place itself. */
 function toPlace(name: string): void {
   // The pages of who hosts others lie over all of the window.
   if (name === 'host-pages') return layerOpen()?.close(), openHostPages();
-  const { place, page, focus = '' } = homeOf(name);
-  aim = focus;
-  if (place === 'me' && offline()) return layers.app.open();
-  const it = place === 'me' ? meLayer : layers[place];
-  if (it.opened && it.page === page) sheet?.it.go(page, focus), (aim = '');
-  else it.open(page);
+  account.go(name);
 }
 /** The host is another, or none is there any more: what is open is drawn of that one. */
-const newHost = (): void => {
-  const now = layerOpen();
-  if (!now || !sheet) return;
-  if (now === layers.host || now === layers.app) inSheet(now === layers.host ? 'host' : 'app', now.page, now.body);
-};
-/** The same host the sign-in page uses. A universe can name its own identity page: see `identityPage`. */
-const SIGN_IN = CONNECT;
-let meKnown: MeKnown = {};
-let meTicket = 0;
-/** Filled in once Me exists. A press never lands before that. */
-let hearMe = (_line?: Rpc): void => {};
-const identityOf = async (): Promise<IdentityPage | undefined> => {
-  let universe: { identityServices?: string | null } | null | undefined;
-  if (joins) {
-    try {
-      const info = await joins.call('runtime.info') as { universe?: { identityServices?: string | null } | null };
-      universe = info?.universe;
-    } catch { /* the sign-in host remains */ }
-  }
-  return identityPage(universe, SIGN_IN, import.meta.env.DEV || CHECKS);
-};
-/** The identity page, asked for when Me is read: a press on a phone can not wait for the host. */
-let idAt: IdentityPage | undefined;
-/** The line it was asked over. */
-let idLine: Rpc | undefined;
-/** The devices the program listed for a removal, as the names were shown. */
-let toRemove: NonNullable<Holder['devices']> = [];
-/** The program around this page, when it has an identity window. */
-const keeper = () => {
-  const bridge = (window as { coasysHost?: { step?: (step: object) => Promise<{ no?: string } | void>; person?: () => Promise<unknown>; state?: () => Promise<{ person?: Holder | null }> } }).coasysHost;
-  return bridge?.step ? bridge : undefined;
-};
-/** The web page for an act, for a phone or as a code. A page that is not known says so, and gets no recovery phrase. */
-const toPage = (page: IdentityPage, act: KeyAct): KeyPlan | undefined => {
-  if (!page.known && act === 'phrase') return undefined;
-  return { where: byHand(thisHand()) ? 'phone' : 'computer', url: keyUrl(page.origin, act), ...(page.known ? {} : { unknown: new URL(page.origin).host }) };
-};
-const inProgram = async (bridge: NonNullable<ReturnType<typeof keeper>>, page: IdentityPage, act: KeyAct, index?: number): Promise<KeyPlan | undefined> => {
-  await bridge.person?.();
-  const holder = (await bridge.state?.())?.person;
-  // Where this computer can not do it, the phone can: the same code as on any computer.
-  const phone = (): KeyPlan | undefined => { const plan = toPage(page, act); return plan && { ...plan, where: 'computer', inProgram: true }; };
-  const url = keyUrl(page.origin, act);
-  if (!canHere(act, holder, meKnown.id)) return phone();
-  if (act === 'remove' && index === undefined) {
-    toRemove = holder!.devices ?? [];
-    return { where: 'choose', url, names: toRemove.map((d) => d.name || 'A device') };
-  }
-  const step = desktopStep(act, index === undefined ? undefined : toRemove[index]?.keyId);
-  if (!step) return phone();
-  try { if ((await bridge.step!(step))?.no !== undefined) return phone(); }
-  finally { if (joins) hearMe(joins); }
-  return { where: 'program', url };
-};
-/** A master-key act. In the program it is the identity window. Otherwise the identity page, for a phone or as a code. */
-const onKey = (act: KeyAct, index?: number): KeyPlan | undefined | Promise<KeyPlan | undefined> => {
-  const bridge = keeper();
-  if (!bridge && idAt) return toPage(idAt, act);
-  return identityOf().then((page) => (!page ? undefined : bridge ? inProgram(bridge, page, act, index) : toPage(page, act)));
-};
-/** Me: my picture, my name, my Coasys ID, my devices and my key log. */
-let editTheDraft = (): void => {};
-const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, out: () => (host || !carrier ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]), again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()), key: onKey, editPublic: () => editTheDraft() });
-document.body.append(meLayer.el);
-/** What is known of me, with whether this sign-in may change it: the host says that a moment later. */
-let mayNow: boolean | undefined;
-/** The domain of an identity page that is not known. */
-const otherPage = (): string | undefined => (idAt && !idAt.known ? new URL(idAt.origin).host : undefined);
-const meTold = (): void => { mayNow = mayMe(); meLayer.show({ ...meKnown, ...(mayNow === undefined ? {} : { may: mayNow }), ...(otherPage() ? { otherPage: otherPage() } : {}) }); };
+const newHost = (): void => account.newHost();
+/** Who I am: as a space that knows me says it, or as the host does. */
+const me = (): { name: string; did: string; hue: number; picture?: string } => account.me();
+/** A sign-in came or went: Me is read again over this line. */
+const hearMe = (line?: Rpc): void => account.hear(line);
+/** A part of me that waits for a sign-in that may change it. */
+const waitsFor = (): ReturnType<Account['waits']> => account.waits();
 /** Here again with a new sign-in: the part one wanted to change is open. */
-const backToMe = async (): Promise<void> => {
-  const what = waitsFor();
-  if (!what || !(await soon(() => mayMe() !== undefined, 20_000))) return;
-  sessionStorage.removeItem(AGAIN);
-  opens('me');
-  meTold();
-  meLayer.edit(what);
-};
-hearMe = (line?: Rpc): void => {
-  const turn = ++meTicket;
-  const tell = (known: MeKnown): void => { if (turn === meTicket) (meKnown = known), meTold(); };
-  // What one host named says nothing of another.
-  if (line !== idLine) (idLine = line), (idAt = undefined);
-  if (!line) return meLayer.close(), tell({});
-  // Drawn anew only where that changes what Me shows: what was read before could stand over a change just made.
-  void identityOf().then((page) => { if (turn !== meTicket) return; const was = otherPage(); idAt = page; if (otherPage() !== was) meTold(); });
-  void readMe(line).then(tell, () => {});
-};
-// Coming back from the identity page, or to this one, reads the key log again. A message from that window is not a way in.
-whenSeen(() => { if (meLayer.opened && joins) hearMe(joins); });
+const backToMe = (): Promise<void> => account.back();
 /** Where I, my device and this app are opened. All ways there lead over this, so that they can lead to other pages. */
-const opens = (what: Opens): void => {
-  // What was read of me at the sign-in is shown at once, and asked for again.
-  if (what === 'me' && !offline()) return meTold(), meLayer.open(), void (joins && hearMe(joins));
-  toPlace(what === 'device' ? 'host' : 'app');
-};
+const opens = (what: Parameters<Account['opens']>[0]): void => account.opens(what);
 /** The device I am connected to, or on the way to. */
-const device = (): Device | undefined => {
-  const [kept, { way }] = [shown === world ? world.carrier() : undefined, doorway];
-  if (kept) return { name: kept.here ? 'This computer' : kept.host || way.host || 'My host', here: kept.here, state: way.away ? 'away' : 'on' };
-  return way.now === 'going' ? { name: way.host ?? 'My host', here: false, state: way.slow ? 'slow' : 'going' } : undefined;
-};
+const device = (): ReturnType<Account['device']> => account.device();
 mySide = new MySide(stage, plane, world, home, { me: () => { if (!device()) return undefined; const { name, hue, picture } = me(); return { name: name === 'Me' ? '' : name, hue, picture }; }, device, open: opens, begins: offline, begin: () => doorway.begin(), nav, phone, east: () => (phone() || flip.at ? 0 : parseFloat(document.documentElement.style.getPropertyValue('--east')) || 0), shares: () => called.shares, veiled: () => world.reveil(), enter: (id) => void plane.go(world.wayTo(id)), write: () => ask.focus(), changed: () => beside() });
 mySide.givesWay(ask.el);
 world.veils = () => Boolean(mySide?.hides);
@@ -1428,21 +1241,11 @@ function copying(id: string): (() => void) | undefined {
   return () => copied(url);
 }
 function copied(url: string): void { void navigator.clipboard.writeText(url).then(() => say('The link is copied. Whoever has it can join this place.'), () => say(url)); }
-/** Where somebody was: the place, as a map or a list, from where they looked at it, and what was chosen; or its other side, at a word. */
-interface Was { path: string[]; back?: Aim; mode: Mode; /** The view that was open over the map. */ view?: string; eye?: { x: number; y: number; k: number }; chosen?: string }
 const now = (): Was => { const had = plane.eye(); const eye = had && had.k >= 0.95 ? had : undefined; return { path: plane.currentPath, mode: world.modeOf(plane.current), ...(world.modeOf(plane.current) === 'data' && map.viewing ? { view: map.viewing } : {}), ...(eye ? { eye } : {}), ...(hands.chosen ? { chosen: hands.chosen } : {}), ...(flip.at ? { back: { word: flip.at.word, ...(flip.at.of ? { of: flip.at.of } : {}) } } : {}) }; };
-const sideOf = (w: Was): string => (w.back ? `${w.back.word} ${w.back.of ?? ''}` : '');
-/** Every place somebody was, as a browser's back and forward. Out is another thing: that is one level up, wherever one came from. */
-let went: Was[] = [now()];
-let at = 0;
-let moving = false;
 /** What is so where one is now is kept with it, before one leaves. */
-const keepHere = (): void => { const here = now(); if (!moving && went[at].path.join('/') === here.path.join('/') && sideOf(went[at]) === sideOf(here)) went[at] = here; };
+const keepHere = (): void => visited.keep();
 /** One is somewhere else from here on. */
-const step = (): void => {
-  went = [...went.slice(0, at + 1), now()].slice(-200);
-  at = went.length - 1;
-};
+const step = (): void => visited.step();
 /** The camera is at rest: what is pressed while it moves waits for that. */
 const rest = async (): Promise<void> => { while (plane.moving) await new Promise((r) => requestAnimationFrame(r)); };
 const visit = async (to: Was, still = () => true): Promise<void> => {
@@ -1463,23 +1266,9 @@ const visit = async (to: Was, still = () => true): Promise<void> => {
   await rest();
   if (to.back) await flip.open(split(plane.current).source, to.back, true);
 };
-/** Where the last press wants to be: pressed three times one goes three steps, and not through each of them. */
-let goal: number | undefined;
-const walk = async (by: number): Promise<void> => {
-  const to = Math.max(0, Math.min(went.length - 1, (goal ?? at) + by));
-  if (goal !== undefined) return void (goal = to);
-  if (to === at) return;
-  goal = to;
-  keepHere();
-  moving = true;
-  try {
-    while (goal !== at) (at = goal), await visit(went[at]);
-  } finally {
-    goal = undefined;
-    moving = false;
-  }
-  tell();
-};
+/** Every place somebody was. Out is another thing: that is one level up, wherever one came from. */
+const visited = new Visited({ now, visit: (to, still) => visit(to, still), told: () => tell() });
+const walk = (by: number): Promise<void> => visited.walk(by);
 /** What “Invite” in the bar gives away: the link of the place one is in, where it has one. */
 const inviting = () => (shown === world && world.at(plane.current) ? world.invite(split(plane.current).source) : undefined);
 /** The box with that link hangs under the bar, so it is there over the map, the list and the other side. A second press puts it away. */
@@ -1563,17 +1352,17 @@ function tell(): void {
     invite: Boolean(inviting()),
     phone: phone(),
     place: shown === world && id !== world.node && Boolean(world.at(id)),
-    back: at > 0,
-    forward: at < went.length - 1,
+    back: visited.index() > 0,
+    forward: visited.index() < visited.length() - 1,
   });
   switching();
   mySide?.look();
-  if (meLayer.opened && mayMe() !== mayNow) meTold();
+  account.since();
   if (!meter.hidden) meter.textContent = `${lastMotion} · ${c.live} live, ${c.preview} preview, ${c.label} label · ${(1000 / screenInterval()).toFixed(0)} Hz`;
 }
 plane.listeners.path.add((path) => {
-  hints.use(path.length > went[at].path.length ? 'in' : 'out');
-  if (!moving && path.join('/') !== went[at].path.join('/')) step();
+  hints.use(path.length > visited.here().path.length ? 'in' : 'out');
+  if (!visited.busy() && path.join('/') !== visited.here().path.join('/')) step();
   tell();
 });
 plane.listeners.states.add(tell);
@@ -1624,14 +1413,13 @@ plane.listeners.path.add((path) => {
   listed = undefined;
   others.arrived();
   side.look(talksAt(plane.current), chosenThing());
-  hello.hidden = true;
-  if (greeted !== plane.current) greeted = undefined;
+  hello.left();
   beside();
   canvas();
-  greet();
+  hello.greet();
   // A thing with nothing on it is alone on its map: what there is to know about it is beside it.
   const alone = plane.current;
-  if (ONE && !moving && !phone() && map.on && world.map(alone)!.things.length === 1) void Promise.resolve().then(rest).then(() => { if (plane.current === alone && map.on && !(hands.chosen && plane.where(hands.chosen))) hands.choosing(alone); });
+  if (ONE && !visited.busy() && !phone() && map.on && world.map(alone)!.things.length === 1) void Promise.resolve().then(rest).then(() => { if (plane.current === alone && map.on && !(hands.chosen && plane.where(hands.chosen))) hands.choosing(alone); });
 });
 // ---- to where a link leads, and back to where one was ----
 

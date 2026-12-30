@@ -181,7 +181,7 @@ another stands aside, for that window only: the spot that was chosen stays the o
   things. It is one picture that is moved. The ring one goes into and the ground of the place are there meanwhile, so nothing is empty. That way takes
   540 ms, any other 460. Who wants less movement gets none of it.
 - **While I share my screen** in a call of this page my places are a number and my device has no name, till "Show them".
-- **Where a press leads** is one function, `opens` in `main.tsx`: my face, my device, this app. The bar has neither a round sign nor a gear.
+- **Where a press leads** is one function, `opens` in `shell/account.ts` (`main.tsx` only hands on to it): my face, my device, this app. The bar has neither a round sign nor a gear.
 - Where my places are kept is said by that device, on the cards, and in a private place: “Only me · on …”.
 - What is only there to be looked at is in "Examples", far away.
 

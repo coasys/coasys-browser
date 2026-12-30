@@ -136,4 +136,4 @@ CI runs the first ones and two checks (`.github/workflows/checks.yml`). The page
 | [docs/checks.md](docs/checks.md) | every check and measurement, and what it needs |
 | `crates/ui-tree/src/vocab.rs` | every word a tree can have |
 
-Code from others and their licences: [NOTICE.md](NOTICE.md).
+Licence: the [Cryptographic Autonomy License 1.0](LICENSE) (CAL-1.0), the same as AD4M. Code from others and their licences: [NOTICE.md](NOTICE.md).

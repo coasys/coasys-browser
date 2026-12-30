@@ -23,8 +23,6 @@ import { all, HOLDS, list, shared, takes, TRUSTED } from './we.list';
 
 export { Column, Grid, Row };
 export { setIconResolver } from '@we/primitives';
-/** Which of several connections make one tree: the rule WE's graph view is drawn by. */
-export { spanningForest } from '@we/schema-shared';
 export type { GraphHostBindings } from '@we/graph-solid';
 /** The elements as words of JSX: `<we-button>` in our own code is checked by this. */
 import type {} from '@we/primitives/solid/types';

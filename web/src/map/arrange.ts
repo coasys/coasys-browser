@@ -19,8 +19,7 @@
  * somebody sees arrive is what the next one finds. Only the tree comes from We's layouts: a force layout moves everything a
  * little with each arrival.
  */
-import { treeLayout } from '@we/graph-layouts';
-import type { GraphEdge, GraphNode, Layout } from '@we/graph-protocol';
+import { treeLayout, type Layout } from './treeLayout';
 
 import type { Link } from '../workspace/plane';
 import { part, textOf, type Tree } from '../engine/tree';
@@ -182,8 +181,8 @@ function steps(ratio: number, nx: number, ny: number): [number, number][] {
 function treeOf(items: Item[], step: number, f: Field, gap: number): Map<string, Spot> {
   // By number and not by address: an address can be another on another machine.
   const no = new Map(items.map((i, n) => [i.id, `n${n}`]));
-  const nodes = items.map((i) => ({ id: no.get(i.id)! })) as unknown as GraphNode[];
-  const edges = items.filter((i) => i.by && no.has(i.by)).map((i) => ({ id: `${no.get(i.by!)}>${no.get(i.id)}`, source: no.get(i.by!)!, target: no.get(i.id)!, type: 'by' })) as unknown as GraphEdge[];
+  const nodes = items.map((i) => ({ id: no.get(i.id)! }));
+  const edges = items.filter((i) => i.by && no.has(i.by)).map((i) => ({ id: `${no.get(i.by!)}>${no.get(i.id)}`, source: no.get(i.by!)!, target: no.get(i.id)!, type: 'by' }));
   const sizes = new Map(items.map((i) => { const s = sizeAt(i, step, f, true); return [no.get(i.id)!, { width: s.w * f.px, height: s.h * f.px }]; }));
   const wide = Math.max(...[...sizes.values()].map((s) => s.width));
   const high = Math.max(...[...sizes.values()].map((s) => s.height));

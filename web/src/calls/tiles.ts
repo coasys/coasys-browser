@@ -3,8 +3,8 @@
  * name in a corner, and what there is to know beside it. A ring says who speaks. The sound of each is an element of its own, so
  * that no picture that is put away, made small or carried elsewhere takes it along.
  */
-import { solveTiling } from '@we/design-utils';
-import { solveStrip } from '@we-src/strip';
+import { solveStrip } from './strip';
+import { solveTiling } from './tiling';
 import { hueOf, plainly } from '../kinds/names';
 import type { Says } from './call';
 

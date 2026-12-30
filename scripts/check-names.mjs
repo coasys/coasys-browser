@@ -1,7 +1,7 @@
 /**
  * The browser's own code names no call of the executor, no shape and no interface: node scripts/check-names.mjs
  * Own code is `web/src` without its two adapters (`ad4m`, `node`), and `crates`. Views may say what they are FOR.
- * And WE is imported through a few named files, each for one thing: the last two parts.
+ * And WE is imported through a few named files, each for one thing: the last part.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { counter } from './lib.mjs';
@@ -35,26 +35,12 @@ const called = found(host, methods).filter((f) => !bringing.includes(f));
 ok('nor a call in what carries the program, but where it starts the node, brings a chosen model and asks before it ends', called.length === 0, called);
 ok('and none of it goes to an adapter past the port: only the page itself sets them up', through.length === 0, through);
 // ---- what comes from WE, and through which files ----
-/** By what each is for: parts, theming, the functions of an expression. Nothing else of the page imports WE. */
+/** By what each is for: parts, theming, the functions of an expression. Nothing else of the page imports WE. The identity window (`desktop/identity`) is a page of its own, built from WE's. */
 const DOORS = ['web/src/components/libraries/we.ts', 'web/src/appearance/we-theme.ts', 'web/src/engine/we-functions.ts'];
-/**
- * Not parts, no theme and nothing a view calls: calculations of WE that one file each uses, with no page around them. They stay where they
- * are used, for the tests and the host's own page load these files without the parts. By file, what it may import. One that is not needed any more has to go.
- */
-const SUMS = {
-  'web/src/map/arrange.ts': ['@we/graph-layouts', '@we/graph-protocol'],
-  'web/src/calls/tiles.ts': ['@we/design-utils', '@we-src/strip'],
-  'web/src/calls/transcript.ts': ['@we-src/vad', '@we-src/worklet'],
-  'web/src/node/own.ts': ['.we/packages/backend-system', '.we/packages/app-shell'],
-  'web/src/node/description.ts': ['.we/packages/app-shell'],
-};
 /** The types of what has none, for the compiler alone. */
 const TYPES = 'web/src/env.d.ts';
 const page = ['web/src', 'desktop'].flatMap((d) => readdirSync(`${root}${d}`, { recursive: true }).map((f) => `${d}/${f}`)).filter((f) => /\.(m?[jt]sx?|css|html)$/.test(f) && !/\/(node_modules|dist[\w-]*|out|wasm)\/|^desktop\/(identity\/|vite\.identity|test\/)/.test(f) && f !== TYPES);
 const WE = /(?:@we\/|@we-src\b|(?<![\w/])\.we\/|\/\.we\/)[\w./-]*/g;
-const from = page.filter((f) => !DOORS.includes(f)).flatMap((f) => [...readFileSync(`${root}${f}`, 'utf8').matchAll(WE)].map((m) => [f, m[0].replace(/^\//, '')]));
-const loose = from.filter(([f, what]) => !SUMS[f]?.some((s) => what.startsWith(s))).map((x) => x.join(': '));
-ok(`WE is imported by ${DOORS.length} files, and by ${Object.keys(SUMS).length} for a calculation`, loose.length === 0, loose);
-const idle = Object.entries(SUMS).flatMap(([f, list]) => list.filter((s) => !from.some(([g, what]) => g === f && what.startsWith(s))).map((s) => `${f}: ${s}`));
-ok('and none of these is named here for nothing', idle.length === 0, idle);
+const loose = page.filter((f) => !DOORS.includes(f)).flatMap((f) => [...readFileSync(`${root}${f}`, 'utf8').matchAll(WE)].map((m) => `${f}: ${m[0].replace(/^\//, '')}`));
+ok(`WE is imported by ${DOORS.length} files of the page, and by no other`, loose.length === 0, loose);
 end();

@@ -6,10 +6,11 @@
  */
 import { createMemo, createSignal, Match, onCleanup, Switch } from 'solid-js';
 
-import { type GraphHostBindings, GraphView, spanningForest } from '../components/libraries/we';
+import { type GraphHostBindings, GraphView } from '../components/libraries/we';
 import { engine, open, textOf, type Tree, watch } from '../engine/engine';
 import { titleOf } from '../kinds/names';
 import { useSource } from '../engine/renderer';
+import { spanningForest } from './spanningForest';
 
 export interface GraphRecord { id: string; title: string; kind: string; owner: string; createdAt: string }
 export interface GraphLink { id: string; source: string; target: string; createdAt: string }

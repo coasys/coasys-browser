@@ -54,7 +54,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-id-window.mjs                              # master-key acts open the Coasys ID page, or a code for the phone
     node scripts/check-one-watch.mjs                              # one events.watch on a line: only web/src/node/rpc.ts calls it
 
-`check-names.mjs` is not in CI, and six of its ten parts are red (30 Dec 2026), and the two about WE are green: `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
+`check-names.mjs` is not in CI, and six of its nine parts are red (30 Dec 2026), and the one about WE is green: `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
 and `ice.ts` and `suggest.ts` import from an adapter. That no file names a call of the executor holds.
 
 ## With a throwaway node

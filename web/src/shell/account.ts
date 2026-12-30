@@ -2,8 +2,8 @@
  * Me, the host and this app. The page holds one of these and asks it.
  * The sheet, what is known of me, and who the host is, live here.
  */
-import { CHECKS } from './build';
-import { CONNECT } from './universe';
+import { CHECKS } from '../app/build';
+import { CONNECT } from '../app/universe';
 import { watch } from '../engine/engine';
 import { textOf } from '../engine/tree';
 import type { Device, Opens } from '../home/myside';

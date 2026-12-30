@@ -123,11 +123,11 @@ import { Tools } from './panels/tools';
 import './panels/tools.css';
 import { DELETED } from './panels/undo';
 import { type Mode, ONE, Shown } from './workspace/world';
-import { Visited, type Was } from './app/visited';
-import { Asked, type Left } from './app/asked';
-import { GREETING, Hello } from './app/hello';
-import { CallRoom } from './app/callroom';
-import { Account } from './app/account';
+import { Visited, type Was } from './shell/visited';
+import { Asked, type Left } from './shell/asked';
+import { GREETING, Hello } from './shell/hello';
+import { CallRoom } from './shell/callroom';
+import { Account } from './shell/account';
 
 const q = new URLSearchParams(location.search);
 const num = (name: string, fallback: number) => (q.has(name) ? Number(q.get(name)) : fallback);

@@ -120,7 +120,7 @@ export class Host implements Machine {
     const master = p?.holdsMaster;
     const deeds = !p || p.blocked ? [] : !p.did ? [
       this.step('create', p.pending ? 'Finish making your ID' : 'Make a new ID', 'Your recovery phrase is shown once, to write on paper. Then a page of Coasys ID opens in your browser and checks your email address'),
-      this.step('show-code', 'Link this computer', 'For an ID in the Coasys app on another computer, that app scans a code from here. If your ID is in the browser of your phone, this does not work yet. Use “Restore your ID” instead'),
+      this.step('show-code', 'Link this computer', 'On your phone, open Coasys ID, tap Add a device and scan the code shown here. A computer with your ID in the Coasys app scans it the same way'),
       this.step('restore', 'Restore your ID', 'With the recovery phrase you wrote down'),
     ] : [
       ...(p.masterWaiting ? [this.step('take-master', 'Take the master key that was sent here')] : []),

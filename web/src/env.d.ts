@@ -10,9 +10,12 @@ declare module '@coasys/connect' {
     disconnect(): Promise<void>;
   }
   export interface SignInRequest { app: object; origin: string; capabilities: object[]; state: string; codeChallenge: string; signal: AbortSignal }
+  export interface RenewRequest { state: string; executor: string; challenge: object; grantId: string }
   export class PopupSigner {
     constructor(authDomain: string, appId: string);
     connect(request: SignInRequest): Promise<{ executor: string; code: string; did: string }>;
+    /** Signs a renewal. A blocked window rejects with `name === 'PopupBlocked'`. */
+    renew(request: RenewRequest): Promise<{ proof: object }>;
     redirectUrl(request: Omit<SignInRequest, 'signal'>, returnUrl: string): string;
   }
 }

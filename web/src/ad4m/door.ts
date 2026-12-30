@@ -34,6 +34,7 @@ import { doorway } from '../workspace/way';
 import type { Host } from '../machine/host';
 import { renewed } from './connectClient';
 import { Kept, LastHost, type Session } from './kept';
+import { quietly, showQuiet } from './quiet';
 import { connect as lineTo, readAddress } from './reader';
 import { Ad4mSpaces, sourceOf } from './spaces';
 import { Staying } from './staying';
@@ -70,6 +71,21 @@ class Proposing extends PopupSigner {
   node?: string;
   /** Another ID is wanted: the sign-in page is to ask which, also where it would sign in by itself. An older page does not read this. */
   chooseId?: boolean;
+  /** The sign-in page signed a renewal on this try. */
+  signed = false;
+  /** A renewal that failed for a reason other than a blocked window. */
+  failed?: (e: Error) => void;
+  override async renew(request: { state: string; executor: string; challenge: object; grantId: string }): Promise<{ proof: object }> {
+    try {
+      const proof = await super.renew(request);
+      this.signed = true;
+      return proof;
+    } catch (e) {
+      const error = e instanceof Error ? e : new Error(String(e));
+      if (error.name !== 'PopupBlocked') this.failed?.(error);
+      throw e;
+    }
+  }
   override redirectUrl(request: Omit<SignInRequest, 'signal'>, back: string) {
     const url = new URL(super.redirectUrl(request, back));
     if (this.node) url.searchParams.set('host', this.node);
@@ -88,6 +104,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   box.className = 'ad4m';
   box.innerHTML = `
     <p class="making" role="status" hidden></p>
+    <p class="quiet" role="status" hidden></p>
     <p class="why" hidden></p>
     <button type="button" class="open"></button>
     <dialog>
@@ -115,7 +132,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
           <div class="ways"><button type="button" name="signother" autofocus><b>${BEGIN}</b><span></span></button></div>
         </div>
         <output role="status"></output>
-        <div class="end"><button type="button" name="stop" hidden>Stop waiting</button><button type="button" name="anew" hidden>Sign in anew</button><button type="button" name="renew" hidden>Stay connected</button><button type="button" name="leave" hidden>Log out</button><button name="shut">Close</button></div>
+        <div class="end"><button type="button" name="stop" hidden>Stop waiting</button><button type="button" name="anew" hidden>Sign in anew</button><button type="button" name="leave" hidden>Log out</button><button name="shut">Close</button></div>
       </form>
     </dialog>`;
   const $ = <T extends HTMLElement>(q: string) => box.querySelector(q) as T;
@@ -126,6 +143,10 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   let node: NodeSource | undefined;
   /** There before the spaces are, while its node is waited for. */
   let session: Staying | undefined;
+  /** The timer could not open the window. The next press renews, and nothing is said until that is refused. */
+  let due = false;
+  const ears = new WeakMap<Staying, Proposing>();
+  const clearQuiet = () => showQuiet($<HTMLElement>('.quiet'), { sentence: null, action: null }, () => {});
   /** That node has let one wait. */
   let slow = false;
   /** It was there, and its line has been down for a while. */
@@ -164,7 +185,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const blind = Boolean(node && unknown(node.caller));
     $('.why').hidden = !blind;
     $('.why').textContent = blind ? `For reading only: ${UNKNOWN}.` : '';
-    if (CHECKS) Object.assign(window, { node, door: session, renewed });
+    if (CHECKS) Object.assign(window, { node, door: session, renewed, quietly, showQuiet });
     button('leave').hidden = !(spaces || session) || Boolean(host);
     button('anew').hidden = !(going && slow) || Boolean(signing);
     $('.ways').hidden = !out || again || Boolean(signing) || !$('.another').hidden;
@@ -198,7 +219,8 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const [old, by] = [spaces, session];
     spaces = session = undefined;
     making.close();
-    button('renew').hidden = true;
+    due = false;
+    clearQuiet();
     await use(undefined);
     old?.close();
     node?.close();
@@ -294,17 +316,17 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const signer = new Proposing(DOOR, 'coasys-browser');
     signer.node = at;
     signer.chooseId = chooseId;
-    return new Staying({
+    const mine = new Staying({
       appId: 'coasys-browser', signer, capabilities: ASK[kind],
       appInfo: { name: APP, description: kind === 'read' ? 'Shows your spaces. Reads only.' : 'Shows your spaces, and writes in them what you write.' },
     });
+    ears.set(mine, signer);
+    return mine;
   };
   /** What becomes of the session one is in. */
   const follow = (mine: Staying) => {
     mine.addEventListener('renewblocked', () => {
-      button('renew').hidden = false;
-      say('Your session ends soon.');
-      dialog.showModal();
+      if (session === mine) due = true;
     });
     mine.addEventListener('authstatechange', (e) => {
       if ((e as CustomEvent).detail !== 'unauthenticated' || session !== mine) return;
@@ -384,8 +406,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   renewed.add((token) => {
     spaces?.renew(token);
     node?.renew(token);
-    if (!button('renew').hidden) dialog.close();
-    button('renew').hidden = true;
+    clearQuiet();
     const held = session?.held();
     if (held) kept.save(held);
   });
@@ -446,7 +467,35 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   button('again').onclick = button('anew').onclick = doorway.signIn;
   button('other').onclick = doorway.other;
   dialog.addEventListener('close', () => choosing && ((choosing = false), show()));
-  button('renew').onclick = () => void session?.renewNow().then(() => dialog.close(), (e: Error) => say(e.message));
+  // Inside the press, so the window may open. Nothing is said unless the renewal is refused.
+  document.addEventListener('click', (event) => {
+    const mine = session;
+    const ear = mine && ears.get(mine);
+    const held = mine?.held();
+    if (!due || !mine || !ear || !held) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.('button[name=leave], button[name=continue], dialog.logout')) return;
+    due = false;
+    void quietly({
+      expiresAt: held.expiresAt,
+      renew: () => {
+        ear.signed = false;
+        let error: Error | undefined;
+        ear.failed = (e) => { error = e; };
+        const pending = mine.renewNow();
+        return pending.then(() => {
+          ear.failed = undefined;
+          if (error) throw error;
+          const now = mine.held();
+          if (ear.signed && (!now || now.expiresAt <= held.expiresAt)) throw new Error('refused');
+        });
+      },
+    }).then((result) => {
+      if (session !== mine) return;
+      // begin() does nothing while a session is held. signIn opens the identity window inside this press.
+      showQuiet($<HTMLElement>('.quiet'), result, () => { clearQuiet(); doorway.signIn(); });
+    });
+  }, true);
   button('leave').onclick = () => doorway.logOut();
 
   show();

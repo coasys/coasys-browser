@@ -21,6 +21,7 @@ import { icon } from '../appearance/icon';
 import { tintOf } from '../appearance/look';
 import { Known, type Link } from './known';
 import { Lines } from './lines';
+import { Stages } from './stages';
 
 export type { Link };
 
@@ -256,6 +257,19 @@ export class Plane {
   ) {
     this.path = [world.root];
     this.known = new Known(world);
+    this.stages = new Stages(this.world, {
+      edges: () => this.opts.edges(),
+      said: (id) => this.opts.said?.(id) ?? 0,
+      left: (id) => this.left(id),
+      side: (id) => this.side(id),
+      top: (id) => this.top(id),
+      foot: (id) => this.foot(id),
+      nav: () => this.nav,
+      vw: () => this.vw,
+      vh: () => this.vh,
+      d: () => this.d,
+      sides: () => this.sides(),
+    });
     this.el = document.createElement('div');
     this.el.className = 'plane';
     this.el.dataset.layers = opts.layers;
@@ -455,46 +469,15 @@ export class Plane {
   }
   private aside = '0 0 0 0';
 
-  /**
-   * Where a level is on the screen at rest: its middle, and how big. Without a panel it is as big as it was worked out. With one all of
-   * its things go into the part that is free: moved as little as can be, and smaller when they have to be.
-   */
   private stage(id: string): { x: number; y: number; k: number } {
-    const e = this.opts.edges();
-    const said = this.opts.said?.(id) ?? 0;
-    const [left, side, top] = [this.left(id), this.side(id), this.top(id) + said];
-    const under = this.nav + top;
-    if (this.world.hasContent(id)) return { x: (this.vw + left - side) / 2, y: under + (this.vh - under - this.foot(id)) / 2 + (this.world.scrolled?.(id) ?? 0), k: 1 };
-    const base = { x: (this.vw + e.left - e.right) / 2, y: (this.vh + this.nav + e.top - e.bottom) / 2 + (this.world.scrolled?.(id) ?? 0), k: 1 };
-    if (!left && !side && !top) return base;
-    const d = this.d;
-    const boxes = this.world.links(id).map((l) => [l.x - l.d / 2, l.y - (l.d * (l.r ?? 1)) / 2, l.x + l.d / 2, l.y + (l.d * (l.r ?? 1)) / 2].map((v) => v * d));
-    const paper = this.world.paper?.(id);
-    if (paper) boxes.push([paper.x - paper.w / 2, paper.y - paper.h / 2, paper.x + paper.w / 2, paper.y + paper.h / 2 + 50 / d].map((v) => v * d));
-    const map = this.world.extent?.(id);
-    if (map) boxes.push([-map.w / 2, -map.h / 2, map.w / 2, map.h / 2].map((v) => v * d));
-    // The card of a thing one is in stands in the middle, and is as wide as it is made.
-    if (!boxes.length) return { x: (this.vw + left - side) / 2, y: under + (this.vh - under) / 2, k: 1 };
-    const all = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...boxes.map((b) => b[i])));
-    // With the handles at their corners. Above and below there is room for these already.
-    const [x0, y0, x1, y1] = [all[0] - 8, all[1], all[2] + 24, all[3]];
-    const [west, east, north, south] = [left + e.left, this.vw - (side ? side + 16 : e.right), under + (said ? 16 : e.top), this.vh - e.bottom];
-    // What comes or goes while somebody looks does not move the picture, as long as all of it can be seen.
-    const key = `${this.sides()} ${said} ${d}`;
-    const had = this.stages.get(id);
-    if (had?.key === key && had.x + x0 * had.k >= west - 1 && had.x + x1 * had.k <= east + 1 && had.y + y0 * had.k >= north - 1 && had.y + y1 * had.k <= south + 1) return had;
-    const k = Math.max(0.35, Math.min(1, (east - west) / (x1 - x0), (south - north) / (y1 - y0)));
-    const hold = (v: number, from: number, to: number) => (from > to ? (from + to) / 2 : Math.max(from, Math.min(to, v)));
-    const now = { key, x: hold(base.x, west - x0 * k, east - x1 * k), y: hold(base.y, north - y0 * k, south - y1 * k), k };
-    this.stages.set(id, now);
-    return now;
+    return this.stages.stage(id);
   }
   /** The upper right corner of the free part of the window, in the pixels of the level: what can be done with the level itself hangs there. */
   corner(): { x: number; y: number } {
     const s = this.stage(this.current);
     return { x: Math.round((this.vw - this.side() - 14 - s.x) / s.k), y: Math.round((this.nav + this.top() - s.y) / s.k) };
   }
-  private stages = new Map<string, { key: string; x: number; y: number; k: number }>();
+  private stages: Stages;
   /** The camera that shows a frame at rest. */
   private fit(path: string[]): { x: number; y: number; k: number } {
     const at = this.place(path);
@@ -1403,7 +1386,7 @@ export class Plane {
     const at = this.place(path);
     this.cut();
     this.growth?.end();
-    this.stages.delete(to);
+    this.stages.forget(to);
     this.world.heading?.(to);
     for (const fn of this.listeners.bound) fn(path);
     this.away = undefined;

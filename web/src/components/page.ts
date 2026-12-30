@@ -1,7 +1,7 @@
 /**
  * The page "Components" in the examples: every part of every library, drawn, with what is said about it. It is a view like any other, made
  * from the descriptions when the page starts. So a new part is on it by itself, and what can not be drawn is seen here first
- * (`scripts/check-components.mjs`).
+ * (`scripts/check-components.mjs`). A library is drawn when somebody chooses it: the page is there behind the others while one is beside it.
  */
 import type { Description, Library, Property } from './registry';
 import { it, on, text } from './say';
@@ -25,7 +25,6 @@ function card(prefix: string, d: Description): string {
 const prefixOf = (l: Library): string => l.address.replace(/^.*:/, '');
 
 export function componentsView(libraries: Library[]): string {
-  const [first] = libraries;
   const buttons = libraries.map((l) => it('we:button', { variant: `EXPR "local.library == '${prefixOf(l)}' ? 'solid' : 'soft'"`, 'data-library': prefixOf(l) }, on('click', `SET_LOCAL ( NAME library, VALUE ${prefixOf(l)} )`), text(`${l.name} (${l.list().length})`)));
   const pages = libraries.map((l) => `IF ( TEST ( EXPR "local.library == '${prefixOf(l)}'" ), THEN ( ${it('we:Column', { gap: '400', width: '100%' }, small(`${l.address}${l.shared ? `. For place and look nearly all of them take: ${l.shared.map((p) => p.name).join(', ')}` : ''}`), it('we:Grid', { minChildWidth: '300px', gap: '400', width: '100%' }, ...l.list().map((d) => card(prefixOf(l), d))))} ) )`);
   return `VIEW
@@ -36,6 +35,6 @@ export function componentsView(libraries: Library[]): string {
 ${libraries.map((l) => `  USES ( PREFIX ${prefixOf(l)}, ADDRESS ${l.address} )`).join('\n')}
   FOR Library
   BODY
-    ${it('we:Column', { width: '100%', bg: 'page', p: '600', gap: '500' }, `LOCAL ( FIELD ( NAME library, TYPE string, INITIAL ( VALUE ${prefixOf(first!)} ) ) )`, it('we:text', { variant: 'heading-lg' }, text('Components')), it('we:text', { color: 'text-muted' }, text('All that a view can be made of, as it is drawn in the theme that is on.')), it('we:Row', { gap: '200', wrap: true }, ...buttons), ...pages)}
+    ${it('we:Column', { width: '100%', bg: 'page', p: '600', gap: '500' }, `LOCAL ( FIELD ( NAME library, TYPE string, INITIAL ( VALUE "" ) ) )`, it('we:text', { variant: 'heading-lg' }, text('Components')), it('we:text', { color: 'text-muted' }, text('All that a view can be made of, as it is drawn in the theme that is on. Choose a library.')), it('we:Row', { gap: '200', wrap: true }, ...buttons), ...pages)}
 `;
 }

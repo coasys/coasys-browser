@@ -32,6 +32,9 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-land.mjs                                   # me and my device: on the line, in the corner, my side, the way in and out; with AD4M_WORLD also signed in
     node scripts/measure-way.mjs                                  # how long the way in and out takes, and how full its pictures are; alone
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
+    node scripts/check-harm-parts.mjs                             # of these only the parts of the libraries, in a view from a space
+    node scripts/check-components.mjs [folder]                    # every part of every library draws, in three themes, with pictures
+    node scripts/describe-parts.mjs --check                       # what we say that WE's parts take is what its packages say
     WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all
     node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
     node scripts/check-switch.mjs                                 # the switch at the top, the column under the tools, the last line of a call: nothing lies on anything, in four sizes
@@ -45,13 +48,13 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
     PORT=4179 node scripts/check-theme.mjs                        # any theme after any other, against a fresh page, and a space as a map
-    node scripts/check-names.mjs                                  # no file outside the adapters names a call of the executor
+    node scripts/check-names.mjs                                  # no file outside the adapters names a call of the executor, and WE is imported by the named files only
     node scripts/check-me.mjs                                     # Me over the page, with nothing invented
     node scripts/check-me-public.mjs                              # the words of the public draft, and then two hosts of its own: publish, and what the other host reads
     node scripts/check-id-window.mjs                              # master-key acts open the Coasys ID page, or a code for the phone
     node scripts/check-one-watch.mjs                              # one events.watch on a line: only web/src/node/rpc.ts calls it
 
-`check-names.mjs` is not in CI, and four of its eight parts are red (29 Dec 2026): `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
+`check-names.mjs` is not in CI, and six of its ten parts are red (30 Dec 2026), and the two about WE are green: `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
 and `ice.ts` and `suggest.ts` import from an adapter. That no file names a call of the executor holds.
 
 ## With a throwaway node

@@ -14,7 +14,7 @@
  */
 import { ASK } from './asks';
 import { AI_BY_CONNECT, NO_AI } from '../node/byConnect';
-import { PopupSigner, type SignInRequest } from '@coasys/connect';
+import { PopupSigner, type RenewProof, type RenewRequest, type SignInRequest } from '@coasys/connect';
 
 import { APP, BEGIN } from '../app/brand';
 import { CONNECT } from '../app/universe';
@@ -77,7 +77,7 @@ class Proposing extends PopupSigner {
   signed = false;
   /** A renewal that failed for a reason other than a blocked window. */
   failed?: (e: Error) => void;
-  override async renew(request: { state: string; executor: string; challenge: object; grantId: string }): Promise<{ proof: object }> {
+  override async renew(request: RenewRequest): Promise<RenewProof> {
     try {
       const proof = await super.renew(request);
       this.signed = true;

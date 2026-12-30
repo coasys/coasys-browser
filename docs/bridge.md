@@ -122,7 +122,7 @@ Behind the port there are three lines (WebSockets) to the executor, and no other
 
 These lists keep the page's own code honest. They are no protection against somebody else: what a session may do is decided by its token, at the executor.
 
-The sign-in uses the client too (`connectClient.ts`). `people.ts`, `dna.ts`, `space.ts` and `node/own.ts` take only small helpers from it, to read or write a literal, a shape or a flow. No other file
+The session of a sign-in is such a client too (`connectClient.ts`). `people.ts`, `dna.ts`, `space.ts` and `node/own.ts` take only small helpers from it, to read or write a literal, a shape or a flow. No other file
 in `web/src` imports it.
 
 ### The parts of a question

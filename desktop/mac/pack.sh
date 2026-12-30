@@ -7,7 +7,6 @@ set -e
 cd "$(dirname "$0")/../.."
 : "${NODE_MAC:=$HOME/.cache/coasys-browser/mac/a1b677994}" "${KEEPER_MAC:=$HOME/.cache/coasys-browser/mac/keeper-5a56ee489}" "${ELECTRON_MAC:=$HOME/.cache/coasys-browser/mac}"
 export ELECTRON_MAC
-[ -e .ad4m/connect-lib ] || scripts/setup.sh
 scripts/engine.sh
 (cd web && pnpm install --silent && node node_modules/vite/bin/vite.js build --logLevel error)
 cd desktop

@@ -30,12 +30,11 @@ import { byPerson, inRun, keyOf as stepKey, ME, standingIn, wayTo } from '../sta
 import { type Change as Redress, recordOf, targets } from './dress';
 import { sameName } from './people';
 import { DRAFT_NAME, SAYS as PUBLIC } from '../me/public';
-import { Around } from './around';
 import { talkAt } from '../talk';
 import { CHILD, EXTRACTED, Found, HEARD, NOTHING, ownKind, ONLY, QUIET, RECOGNISED, SKIPPED } from './found';
 import coasys from './coasys.json';
 import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, MESSAGE, onlySaid, ROOT, SAY, type TalkForm, talkForm, talkOf, unheard, HOLDS_TALK, RESPONDS, talkedAbout, threadOf } from './we';
-import { EVERY, Glimpse, Presence } from './presence';
+import { EVERY, Glimpse } from './presence';
 import { type Deed, type Hand, LATE, Sent } from './sent';
 import { SINCE } from '../since';
 import { clip, titleOf } from '../names';
@@ -48,6 +47,7 @@ import { Bots } from './bots';
 import { RoomKey } from './key';
 import { Look } from './look';
 import { Lately } from './lately';
+import { Where } from './where';
 
 /** The most records one question is answered with. */
 export const WHOLE = 1000;
@@ -205,7 +205,6 @@ export class Ad4mSpace implements PageSource {
   private peopleAt = 0;
   /** Everybody whose name was asked for here, and what they said. */
   private people = new Set<string>();
-  private presence?: Presence;
 
   constructor(private reader: Reader, public handle: Handle, private changed: () => void, private writer?: Writer, private renamed: () => void = () => {}) {
     this.sent = new Sent({
@@ -274,12 +273,51 @@ export class Ad4mSpace implements PageSource {
       hung: (id, of) => this.hung.kinds.has(id) || this.hung.calls.includes(of),
       classes: (uuid, ids) => this.reader.classesOf(uuid, ids),
     });
+    this.where = new Where({
+      me: () => this.reader.me,
+      at: AROUND,
+      membersEvery: 3 * MEMBERS,
+      social: () => this.social,
+      mayOpen: () => this.writer!.may(this.handle.uuid).open,
+      uuid: () => this.handle.uuid,
+      shared: () => this.handle.sharedUrl,
+      ask: (key, work) => { this.ask(key, work); },
+      carries: () => this.writer!.carries(this.handle.uuid),
+      carried: (carries) => { if (this.offers && carries.join() !== this.offers.carries.join()) (this.offers.carries = carries), this.log.push({ address: '' }); },
+      online: (uuid) => this.writer!.online(uuid),
+      own: (uuid) => this.writer!.ownStatus(uuid),
+      set: (uuid, links) => this.writer!.setStatus(uuid, links),
+      broadcast: (uuid, links) => this.writer!.broadcast(uuid, links),
+      hear: (uuid, heard, back) => this.writer!.hear(uuid, heard, back),
+      face: () => this.reader.face(this.reader.me, this.named),
+      faced: (did, face) => { this.reader.faced(did, face, this.named); },
+      know: (did) => { this.said(did); },
+      knownMembers: () => Boolean(this.members),
+      hasMember: (did) => this.members!.list.includes(did),
+      askMembers: () => { this.askMembers(true); },
+      moved: () => {
+        for (const at of this.placesAsked) this.log.push({ address: HERE + at });
+        if (this.hung.calls.length) this.hungNow();
+        this.tell();
+      },
+      bots: (did) => this.bots.botNode(did),
+    });
   }
 
   /** The look and the name: the dress, the look, what it is called, and their timers. */
   private lookOf: Look;
   /** What is new: the lines since a time, what others said last, and the links a new line is known by. */
   private latelyOf: Lately;
+  /** Who is around: the signals, the lookers and the presence. */
+  private where: Where;
+  private get there() { return this.where.there; }
+  private get around() { return this.where.room(); }
+  private get airs() { return this.where.signalled(); }
+  private get airing() { return this.where.airTimer(); }
+  private get deaf() { return this.where.unhear(); }
+  private get lookers() { return this.where.watchers(); }
+  private get joining() { return this.where.joinTimer(); }
+  private get presence() { return this.where.held(); }
   /** The name its own record gives it, once that came. */
   private get name(): string { return this.lookOf.name; }
 
@@ -1543,31 +1581,9 @@ export class Ad4mSpace implements PageSource {
     return tree;
   }
 
-  private get there(): Presence {
-    const { uuid } = this.handle;
-    return (this.presence ??= new Presence({
-      me: this.reader.me,
-      device: `${this.reader.me}#${crypto.randomUUID().slice(0, 13)}`,
-      everybody: () => this.writer!.online(uuid),
-      own: () => this.writer!.ownStatus(uuid),
-      set: (links) => this.writer!.setStatus(uuid, links),
-      changed: () => {
-        for (const at of this.placesAsked) this.log.push({ address: HERE + at });
-        if (this.hung.calls.length) this.hungNow();
-        this.tell();
-      },
-    }));
-  }
   // ---- who is where: by signals to everybody in the space, for as long as they are there ----
 
   private later?: ReturnType<typeof setTimeout>;
-  private around?: Around;
-  private deaf?: () => void;
-  /** Whether this space can tell others where one is. Not known until it was asked. */
-  private airs?: boolean;
-  private airTries = 0;
-  private airing?: ReturnType<typeof setTimeout>;
-  private lookers = new Set<() => void>();
   /** The node calls it another thing now, or it is shared since a moment: whoever wanted to know who is here is told from then on. */
   now(handle: Handle): void {
     const { name: had, author } = this.handle;
@@ -1581,83 +1597,12 @@ export class Ad4mSpace implements PageSource {
     }
     if (this.lookers.size) this.listen();
   }
-  near(look: () => void): () => void {
-    this.lookers.add(look);
-    this.listen();
-    // Who joins and is not here now says nothing: while somebody is in the space its members are asked for again.
-    this.joining ??= setInterval(() => (this.lookers.size ? this.askMembers(true) : (clearInterval(this.joining), (this.joining = undefined))), 3 * MEMBERS);
-    return () => void this.lookers.delete(look);
-  }
-  private joining?: ReturnType<typeof setInterval>;
-  private listen(): void {
-    if (this.around || !this.social || !this.writer!.may(this.handle.uuid).open) return;
-    if (!this.airs) {
-      if (this.airing || !this.lookers.size) return;
-      // The language of a space one has just joined says no until it runs: a no is asked again, and believed after some tries.
-      this.airing = setTimeout(() => (this.airing = undefined, this.listen()), Math.min(30_000, 1000 * 2 ** this.airTries));
-      return this.ask(AROUND, async () => {
-        const carries = await this.writer!.carries(this.handle.uuid);
-        const had = this.airs;
-        this.airs = carries.includes('signals') || (++this.airTries >= 5 ? false : undefined);
-        if (this.offers && carries.join() !== this.offers.carries.join()) (this.offers.carries = carries), this.log.push({ address: '' });
-        if (this.airs) clearTimeout(this.airing), (this.airing = undefined), this.listen();
-        if (this.airs !== had) for (const f of this.lookers) f();
-      });
-    }
-    const { uuid } = this.handle;
-    let calls = '';
-    this.around = new Around({
-      me: this.reader.me, device: crypto.randomUUID().slice(0, 13),
-      tell: (links) => this.writer!.broadcast(uuid, links),
-      face: () => this.reader.face(this.reader.me, this.named),
-      faced: (did, face) => this.reader.faced(did, face, this.named),
-      changed: () => {
-        for (const s of this.around!.list()) this.said(s.did);
-        // Somebody nobody knew of is here: they joined since the list was read.
-        if (this.members && this.around!.list().some((s) => !this.members!.list.includes(s.did))) this.askMembers(true);
-        for (const f of this.lookers) f();
-        // Who is in a call is a part of the page. Where somebody is or points is not.
-        const now = `${this.around!.knows} ` + this.around!.list().map((s) => `${s.did} ${s.call?.id ?? ''}`).sort().join();
-        if (now === calls) return;
-        calls = now;
-        for (const at of this.placesAsked) this.log.push({ address: HERE + at });
-        if (this.hung.calls.length) this.hungNow();
-        this.tell();
-      },
-    });
-    this.deaf = this.writer!.hear(uuid, (author, links) => this.around!.hear({ author, links }), () => this.around!.again());
-    void this.around.ask();
-  }
-  private everywhere(): Tree {
-    const tree = n('GROUP', null, n('NAME', AROUND), n('OF', 'person'));
-    if (!this.handle.sharedUrl) tree[3].push(n('MISSING', 'Only you are in this space.'));
-    else if (this.airs === false) tree[3].push(n('MISSING', 'This space carries no signals: who is here now is not known.'));
-    else if (!this.around) tree[3].push(pending);
-    else {
-      tree[3].push(this.offersAround());
-      // Asked, and those who are here have not had the time to answer.
-      if (!this.around.knows) tree[3].push(pending);
-      for (const s of this.around.list()) {
-        tree[3].push(['WHO', s.did, true, [n('DEVICE', s.device), n('PATH', null, ...s.path.map((a) => n('VALUE', a))), ...this.bots.botNode(s.did), ...(s.on ? [n('ON', s.on)] : []), ...(s.back ? [n('BACK', true)] : []), ...(s.hidden ? [n('HIDDEN', true)] : []),
-          ...(s.call ? [n('CALL', s.call.id, n('AT', s.call.at), ...(s.call.note ? [n('NOTE', s.call.note)] : []), ...(s.call.how ? [n('HOW', s.call.how)] : []), ...(s.call.turn ? [n('TURN', s.call.turn)] : []))] : []), ...(s.point ? [n('POINT', s.point.on, n('X', s.point.x), n('Y', s.point.y))] : [])]]);
-      }
-    }
-    return tree;
-  }
+  near(look: () => void): () => void { return this.where.near(look); }
+  private listen(): void { this.where.listen(); }
+  private everywhere(): Tree { return this.where.everywhere(); }
   /** My name or my picture is another. */
-  faceNow = (): void => this.around?.faceNow();
-  private offersAround = (): Tree => new Offers(new Map()).around(AROUND);
-  private beAround(what: Tree): Tree {
-    if (!this.around) return refusal('unavailable', 'who is here can not be told in this space');
-    const given = new Map((what[3][2]?.[3][0]?.[3] ?? []).map((e) => [String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => String(v[1])) : e[3][1]?.[1]]));
-    const name = what[3][1]?.[1];
-    const call = given.get('call');
-    if (name === 'be') void this.around.be({ path: (given.get('path') as string[]) ?? [], ...(given.get('on') ? { on: String(given.get('on')) } : {}), ...(given.get('back') ? { back: true } : {}), ...(given.get('hidden') ? { hidden: true } : {}), ...(call ? { call: { id: String(call), at: String(given.get('at') ?? ''), ...(given.get('note') ? { note: String(given.get('note')) } : {}), ...(given.get('how') ? { how: String(given.get('how')) } : {}), ...(given.get('turn') ? { turn: Number(given.get('turn')) } : {}) } } : {}) });
-    else if (name === 'point') void this.around.point(given.get('on') === undefined ? undefined : { on: String(given.get('on')), x: Number(given.get('x')), y: Number(given.get('y')) });
-    else if (name === 'leave') void this.around.be(undefined);
-    else return refusal('not-found', `${String(name)}: not an action of who is here`);
-    return n('RECEIPT', AROUND);
-  }
+  faceNow = (): void => this.where.faceNow();
+  private beAround(what: Tree): Tree { return this.where.be(what); }
 
   // ---- what a model finds in a call ----
 

@@ -60,10 +60,13 @@ export class Executor {
   named?: string;
   looks?: string;
   nameAsks = 0;
-  constructor(how: { name?: string; shared?: boolean; members?: string[]; blind?: boolean | 'not-known' | 'not-allowed' } = {}) {
+  /** Links the host has judged, as `since` gives them back. */
+  judged: LinkSeen[] = [];
+  constructor(how: { name?: string; shared?: boolean; members?: string[]; blind?: boolean | 'not-known' | 'not-allowed'; identity?: string } = {}) {
     const known = new Map<string, Profile | null>();
     const reader: Reader = {
       me: 'did:me',
+      ...(how.identity ? { identity: how.identity } : {}),
       profile: (did, changed) => {
         if (known.has(did)) return known.get(did);
         if (!this.asks.has(did)) setTimeout(() => (known.set(did, this.profiles.get(did) ?? null), changed(did)), 5);
@@ -91,7 +94,7 @@ export class Executor {
       file: async (at) => { const f = this.files.get(at); if (f === undefined) throw new Error('no such file'); return f; },
       proof: async (_, id) => (this.rows.has(id) ? 'valid' : 'unknown'),
       classesOf: async (_, ids) => { if (this.silent) throw this.silent === true ? new Error('timeout') : Object.assign(new Error(this.silent.message), this.silent); return (this.classes++, Object.fromEntries(ids.map((i) => [i, this.rows.has(i) ? [this.rows.get(i)!.cls] : []]))); },
-      since: async () => [],
+      since: async () => this.judged,
       watch: (_, seen) => (this.seen.add(seen), () => this.seen.delete(seen)),
       onGap: (missed) => (this.gaps.add(missed), () => this.gaps.delete(missed)),
       again: () => {},

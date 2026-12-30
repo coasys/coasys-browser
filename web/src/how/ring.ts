@@ -5,12 +5,13 @@
  *
  * All is measured in parts of the circle's width, from its middle, so it goes with it when it is moved nearer or farther.
  */
+import { botSign, botWords } from '../botof';
 import { GROUND, rings } from '../land';
 import { tintOf } from '../look';
 import type { Move } from './flow';
 import { kindOf, type Over, signOf, wordsOf } from './signs';
 
-export interface Face { did: string; name: string; hue: number; picture?: string; /** Here now. */ on?: boolean }
+export interface Face { did: string; name: string; hue: number; picture?: string; /** Here now. */ on?: boolean; /** Whose bot, when the host said so. */ ofName?: string }
 export interface Standing { over: Over; /** The others: not I. */ faces: Face[]; /** How it stands with them: a word of `SYNC`, or `away`. */ state: string; /** So far away only the shape of it is drawn. */ small: boolean; /** There is room for a letter. */ letters: boolean; /** On a phone fewer stand there until it is pressed. */ phone?: boolean }
 
 /** So many faces stand there at rest, and so many when it is looked at. The rest is a number. */
@@ -103,13 +104,16 @@ export function stand(box: HTMLElement, s: Standing): void {
     return e;
   };
   faces.forEach((f, i) => {
-    const e = add('dot', `${f.name || 'Somebody'}${f.on ? ', here now' : ''}`, i);
+    const title = [f.name || 'Somebody', f.ofName ? botWords(f.ofName) : '', f.on ? 'here now' : ''].filter(Boolean).join(', ');
+    const e = add('dot', title, i);
     e.dataset.person = f.did;
     e.dataset.tint = tintOf(f.hue);
+    e.setAttribute('aria-label', title);
     e.toggleAttribute('data-on', Boolean(f.on));
     if (f.picture) e.style.backgroundImage = `url(${JSON.stringify(f.picture)})`;
     else if (s.letters && f.name) e.textContent = [...f.name][0]!.toUpperCase();
     else e.classList.add('nobody');
+    if (f.ofName) e.append(botSign(f.ofName));
   });
   if (more && open) add('dot more', `${more} more`, faces.length).textContent = `+${more}`;
   box.append(...keep);

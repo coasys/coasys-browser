@@ -9,6 +9,7 @@
  *
  * What one says is written in the line at the bottom of the place (`ask.ts`): here is only what was said, over that line or at the side.
  */
+import { botMark, botName } from './botof';
 import type { Held, Live } from './call';
 import { answerTo, engine, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
 import { coded } from './levels';
@@ -28,7 +29,7 @@ const COMES = 20_000;
 
 /** `person` is what an agent is called there. */
 export interface Place { id: string; source: string; address: string; tree: Tree | null; name: string; me?: string; person(did: string): string }
-interface Said { id: string; text: string; did: string; at: string; re: string; /** How it came to be, where a line says so. */ how: string; /** It stands here and is not saved yet, for no long time. */ quick?: boolean }
+interface Said { id: string; text: string; did: string; at: string; re: string; /** How it came to be, where a line says so. */ how: string; /** It stands here and is not saved yet, for no long time. */ quick?: boolean; /** The person this line was written by a bot of. */ ofDid?: string }
 /** What the calls say of themselves. */
 export interface Spoken { live?: Live; held(place: Place | undefined, many: number): Held[]; heldAt(source: string, id: string, places: (Place | undefined)[]): Held | undefined }
 interface Which { source: string; id: string }
@@ -299,7 +300,8 @@ export class Side {
       const text = textOf(r, line.text.name) ?? (deep ? textOf(r, 'text') : titleOf(r));
       if (r[0] !== 'RECORD' || text === undefined || out.has(id)) return;
       const did = textOf(r, 'BY') ?? '';
-      out.set(id, { id, text, did, at: textOf(r, 'AT') ?? '', re, how: (how && textOf(r, how)) ?? '', ...(part(r, 'SENDING') && !textOf(r, 'SENDING') ? { quick: true } : {}) });
+      const ofDid = textOf(r, 'BOT_OF');
+      out.set(id, { id, text, did, at: textOf(r, 'AT') ?? '', re, how: (how && textOf(r, how)) ?? '', ...(ofDid ? { ofDid } : {}), ...(part(r, 'SENDING') && !textOf(r, 'SENDING') ? { quick: true } : {}) });
       const answers = line.action.answers && deep < DEEP ? r[3].find((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === line.action.answers) : undefined;
       for (const a of answers?.[3] ?? []) if (a[0] === 'REF') { const one = open(source, String(a[1])); if (one) add(one, `${whoIs(did, (d) => open(source, d), me)}: ${clip(text, 60)}`, deep + 1); }
     };
@@ -310,7 +312,10 @@ export class Side {
   private entry = callLine;
   private dress(source: string, me: string | undefined, person: (did: string) => string, l: Said) {
     const who = l.did.startsWith('did:') ? open(source, l.did) : null;
-    return { ...l, call: '', by: person(l.did), picture: (who && textOf(who, 'PICTURE')) ?? '', mine: l.did === me, at: plainly(l.at) };
+    const owner = l.ofDid ? open(source, l.ofDid) : null;
+    const member = l.ofDid ? open(source, '')?.[3].find((m) => m[0] === 'MEMBER' && String(m[1]) === l.ofDid) : undefined;
+    const named = (owner && textOf(owner, 'NAME')) || (member && textOf(member, 'NAME')) || '';
+    return { ...l, call: '', by: person(l.did), bot: l.ofDid ? botName(named) : '', picture: (who && textOf(who, 'PICTURE')) ?? '', mine: l.did === me, at: plainly(l.at) };
   }
   /** The last lines of a call, the first one first: for its own page. */
   linesOf(source: string, id: string, many: number): { list: { who: string; did: string; at: string; text: string }[]; total: number; waits: boolean } {
@@ -349,6 +354,15 @@ export class Side {
     this.view.session.provide('talk', { over: this.over, tabs: Boolean(live) && chat && !this.opened && !this.over, transcript: Boolean(shown), on: Boolean(live?.on), script: shown ? this.script(shown) : null });
     if (!shown && this.at?.tree) this.fillChat(this.at, this.at.tree);
     this.view.session.flush();
+    this.markBots();
+  }
+  /** The tree cannot hold the drawn sign. It is put on after the view is drawn, and only from the helper. */
+  private markBots(): void {
+    for (const old of this.body.querySelectorAll('.bot-of')) old.remove();
+    for (const el of this.body.querySelectorAll<HTMLElement>('[data-bot]')) {
+      const name = el.getAttribute('data-bot') ?? '';
+      if (name) el.append(botMark(name));
+    }
   }
   private fillChat({ source, me, person, name, address }: Place, tree: Tree): void {
     const line = this.kind();

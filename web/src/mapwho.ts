@@ -2,6 +2,7 @@
  * Faces on the map, at the thing each person looks at, and back and forward on a phone.
  * Who is where comes from `around:` through the port (`near`): a change moves the faces and does not draw the map again.
  */
+import { botName, botSign, botWords } from './botof';
 import { near, open, textOf } from './engine';
 import { coded, type Levels, split } from './levels';
 import { hueOf } from './names';
@@ -23,7 +24,7 @@ export class MapWho {
   private signs = new Map<string, HTMLElement>();
   private news = (): ReadonlySet<string> => this.world.unreadIn?.(split(this.plane.current).source) ?? new Set();
   private people: Person[] = [];
-  private named = new Map<string, { name: string; picture?: string }>();
+  private named = new Map<string, { name: string; picture?: string; ofName?: string }>();
   private source = '';
   private stop?: () => void;
   private phone = false;
@@ -75,18 +76,27 @@ export class MapWho {
     for (const p of this.people) this.named.set(p.did, this.about(p.did));
   }
   /** A name and a picture, as the rest of the page reads them: the record, or what the space says of a member. */
-  private about(did: string): { name: string; picture?: string } {
+  private about(did: string): { name: string; picture?: string; ofName?: string } {
     const t = open(this.source, did);
     const member = open(this.source, '')?.[3].find((m) => m[0] === 'MEMBER' && String(m[1]) === did);
     const known = this.world.known(did);
     const name = known?.name || (t && textOf(t, 'NAME')) || (member && textOf(member, 'NAME')) || this.world.nameFor(`${this.source}|`, did);
     const picture = known?.picture || (t && textOf(t, 'PICTURE')) || (member && textOf(member, 'PICTURE')) || undefined;
-    return { name, picture };
+    const who = open(this.source, AROUND)?.[3].find((w) => w[0] === 'WHO' && String(w[1]) === did);
+    const ofDid = (who && textOf(who, 'BOT_OF')) || (member && textOf(member, 'BOT_OF')) || (t && textOf(t, 'BOT_OF')) || '';
+    const owner = ofDid ? open(this.source, ofDid) : null;
+    const ownerMember = ofDid ? open(this.source, '')?.[3].find((m) => m[0] === 'MEMBER' && String(m[1]) === ofDid) : undefined;
+    const ofName = ofDid ? botName((owner && textOf(owner, 'NAME')) || (ownerMember && textOf(ownerMember, 'NAME')) || '') : '';
+    return { name, picture, ...(ofName ? { ofName } : {}) };
   }
   /** Who looks at this thing of the level one is in. */
   lookers(address: string): { did: string; name: string }[] {
     const here = this.here();
-    return this.people.filter((p) => lookedAt(p.path, here, p.point, (a) => a === address)).map((p) => ({ did: p.did, name: this.named.get(p.did)?.name || 'Somebody' }));
+    return this.people.filter((p) => lookedAt(p.path, here, p.point, (a) => a === address)).map((p) => {
+      const known = this.named.get(p.did);
+      const name = known?.ofName ? `${known.name || 'Somebody'}, ${botWords(known.ofName)}` : (known?.name || 'Somebody');
+      return { did: p.did, name };
+    });
   }
   /** The way from the space to this level, the same one a presence word carries. */
   private here(): string[] {
@@ -184,14 +194,17 @@ export class MapWho {
     if (!e) this.faces.set(did, (e = el('span', 'face'))), e.setAttribute('role', 'img'), this.said.delete(did), this.layer.append(e);
     const p = this.named.get(did);
     // The picture may come after the name.
-    const say = p && `${p.name}\n${p.picture ?? ''}`;
+    const say = p && `${p.name}\n${p.picture ?? ''}\n${p.ofName ?? ''}`;
     if (p && this.said.get(did) !== say) {
       this.said.set(did, say!);
       e.style.setProperty('--h', String(hueOf(did)));
-      e.dataset.name = p.name;
-      e.setAttribute('aria-label', p.name || 'Somebody');
+      const title = p.ofName ? `${p.name || 'Somebody'}, ${botWords(p.ofName)}` : (p.name || 'Somebody');
+      e.dataset.name = title;
+      e.title = title;
+      e.setAttribute('aria-label', title);
       e.textContent = p.picture ? '' : ([...p.name][0] ?? '?').toUpperCase();
       e.style.backgroundImage = p.picture ? `url(${JSON.stringify(p.picture)})` : '';
+      if (p.ofName) e.append(botSign(p.ofName));
     }
     return e;
   }

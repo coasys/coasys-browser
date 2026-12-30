@@ -34,8 +34,10 @@ export interface MeKnown {
   noId?: boolean;
   /** Absent when the list was not answered. An empty list was answered and is empty. */
   devices?: MeDevice[];
-  /** The same, for the key log. */
+  /** What was added, removed or replaced. History shows the lines that are not already a device. */
   log?: MeLine[];
+  /** What everybody can read, in plain words. Absent when it was not read. An empty list was read and is empty. */
+  public?: { title: string; detail?: string }[];
   /** The domain of an identity page the host names and this browser does not know. */
   otherPage?: string;
 }
@@ -108,6 +110,39 @@ export function linesOf(events: unknown[]): MeLine[] {
     else if (event.ends.length) out.push({ title: `You removed ${all(event.ends)}`, kind: 'remove' });
   }
   return out;
+}
+
+/**
+ * What History lists beside the devices that count now.
+ * An add whose keys still count is already those device lines, so it is not listed again.
+ * It stays when the add ended, or the device list has no line for every key it names:
+ * that is the reason a line is in both places. A removal, a new master key and the ID are not device lines.
+ */
+export function historyOf(devices: readonly MeDevice[], log: readonly MeLine[]): MeLine[] {
+  const left: Record<MeDevice['kind'], number> = { host: 0, bot: 0, device: 0 };
+  for (const device of devices) left[device.kind] += 1;
+  const take = (kinds: readonly MeDevice['kind'][], n: number): boolean => {
+    const copy = { ...left };
+    let need = n;
+    for (const kind of kinds) {
+      const used = Math.min(copy[kind], need);
+      copy[kind] -= used;
+      need -= used;
+    }
+    if (need) return false;
+    left.host = copy.host;
+    left.bot = copy.bot;
+    left.device = copy.device;
+    return true;
+  };
+  return log.filter((line) => {
+    if (line.kind !== 'add' || line.ended) return true;
+    const several = /^You added (\d+) devices$/.exec(line.title);
+    const n = line.title === 'You added a device' || line.title === 'You added a sign-in' ? 1 : several ? Number(several[1]) : 0;
+    if (!n) return true;
+    const signIn = line.of === 'signIn' || line.title.includes('sign-in');
+    return !take(signIn ? ['device'] : ['device', 'bot'], n);
+  });
 }
 
 /** One line per live key, in the order the host gave them. A key that has ended is not a device any more. */

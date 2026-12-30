@@ -14,6 +14,7 @@
  * - A frame is a label, a preview (content drawn, session paused) or live. Mounting happens only while
  *   the camera is still.
  */
+import { botMark } from './botof';
 import type { Grip } from './tilt';
 import { type Field, fieldOf, WORDS_FROM } from './arrange';
 import { icon } from './icon';
@@ -44,7 +45,7 @@ export interface Label {
   face?: string;
   look?: string;
   /** Who is in it, as far as that is known. A name may be missing. */
-  faces?: { did?: string; name: string; hue: number; picture?: string }[];
+  faces?: { did?: string; name: string; hue: number; picture?: string; ofName?: string }[];
   /** Something goes on in it now. */
   glow?: boolean;
   /** Something new was said there. */
@@ -57,7 +58,7 @@ export interface Label {
   word?: string;
   icon?: string;
   state?: string;
-  by?: { name: string; hue: number; picture?: string };
+  by?: { name: string; hue: number; picture?: string; /** The person, when who wrote it is a bot of them. */ ofName?: string };
   when?: string;
   body?: string;
   /** What a place is to me, in a word or two. */
@@ -74,7 +75,7 @@ export interface Label {
   talk?: string;
 }
 /** The other side of a card. */
-export interface Back { who: string; did: string; when: string; address: string; signed: string; tone: string; kind: string }
+export interface Back { who: string; did: string; when: string; address: string; signed: string; tone: string; kind: string; /** The person, when who said this is a bot of them. */ ofName?: string }
 
 export type FrameState = 'label' | 'preview' | 'live';
 
@@ -758,7 +759,11 @@ export class Plane {
         if (label.kids?.n) m.append(make('span', 'in', `${label.kids.n} ${label.kids.beside ? 'beside' : 'inside'}`));
         if (label.when) m.append(make('span', 'when', label.when));
         // Who wrote it, in words: a face stands for somebody who is there.
-        if (label.by) m.append(make('span', 'by', label.by.name));
+        if (label.by) {
+          const by = make('span', 'by', label.by.name);
+          if (label.by.ofName) by.append(botMark(label.by.ofName));
+          m.append(by);
+        }
       }
       if (label.suggested && this.world.judge) {
         const yes = make('span', 'judge');
@@ -1033,7 +1038,9 @@ export class Plane {
     const head = document.createElement('span');
     head.className = 'k';
     head.textContent = `${b.kind} · who said this`;
-    f.back.replaceChildren(head, row('by', b.who), ...(b.did ? [row('agent', cut(b.did), '', b.did)] : []), row('when', b.when), row('address', cut(b.address), '', b.address), row('signature', b.signed, b.tone || 'none'));
+    const by = row('by', b.who);
+    if (b.ofName) by.append(botMark(b.ofName));
+    f.back.replaceChildren(head, by, ...(b.did ? [row('agent', cut(b.did), '', b.did)] : []), row('when', b.when), row('address', cut(b.address), '', b.address), row('signature', b.signed, b.tone || 'none'));
   }
 
   /** Content, children or neither decide where the caption goes. */

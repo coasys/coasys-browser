@@ -29,6 +29,7 @@ import { bundleDna, className, sayOf as sayIn, flowMore, READY, readyDna } from 
 import { byPerson, inRun, keyOf as stepKey, ME, standingIn, wayTo } from '../stages';
 import { type Change as Redress, type Dress, DRESSED, dressOf, recordOf, targets } from './dress';
 import { sameName } from './people';
+import { DRAFT_NAME, SAYS as PUBLIC } from '../me/public';
 import { Around } from './around';
 import { talkAt } from '../talk';
 import { COUNTED } from '../unread';
@@ -44,6 +45,7 @@ import { PLACE, placeName } from '../place-name';
 import { BOOKS, connectsOf, FLOW_GIVES, FLOW_MANY, FLOW_READS, FLOW_SAYS, FLOW_TAKES, givesTarget, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
 import { appLink } from '../goto';
+import { authorOf } from '../botof';
 import { type Handle, type LinkSeen, NAMELESS, type Reader, type Row, SCHEME, SPACE } from './reader';
 import { KEY_WAIT, POLL_MS, QUIET_MS, stopAsking, waitingForKey, type KeyWaitStatus } from '../keywait';
 
@@ -382,8 +384,9 @@ export class Ad4mSpace implements PageSource {
       return kind ? n('DESCRIPTION', address, ...kindOf(String(kind), shapes, this.flows)) : record && part(record, 'PENDING') ? n('DESCRIPTION', address, pending) : refusal('not-found', address);
     }
     const shared = Boolean(this.handle.sharedUrl);
-    return n('DESCRIPTION', '', n('KIND', shared ? 'NEIGHBOURHOOD' : 'PERSPECTIVE'), n('NAME', this.name),
-      n('FIELD', null, n('NAME', 'NAME'), n('LABEL', 'name'), n('TYPE', 'string'), n('REQUIRED'), n('WHAT_FOR', 'What this space is called on your node. Others may call it something else.'), ...(this.writer?.renames(this.handle.uuid) ? [] : [n('FIXED')])),
+    const draft = this.isDraft;
+    return n('DESCRIPTION', '', n('KIND', shared ? 'NEIGHBOURHOOD' : 'PERSPECTIVE'), n('NAME', draft ? PUBLIC.title : this.name),
+      n('FIELD', null, n('NAME', 'NAME'), n('LABEL', 'name'), n('TYPE', 'string'), n('REQUIRED'), n('WHAT_FOR', 'What this space is called on your node. Others may call it something else.'), ...(this.writer?.renames(this.handle.uuid) && !draft ? [] : [n('FIXED')])),
       n('FIELD', null, n('NAME', 'ADDRESS'), n('LABEL', 'address'), n('TYPE', 'string'), n('FIXED'), n('WHAT_FOR', shared ? 'Whoever has it can join.' : 'Only your own node knows it.')),
       ...insideOf(shapes, this.books()).map((i) => (this.onlySaid(textOf(i, 'NAME')!) ? ['INSIDE', i[1], i[2], [...i[3].filter((c) => c[0] !== 'IS'), n('IS', MESSAGE)]] as Tree : i)),
       shared ? n('KEPT_BY', 'group', n('WHAT', 'Every member can change the kinds of things here: no other rule is checked by the node today')) : n('KEPT_BY', 'me'),
@@ -1123,9 +1126,12 @@ export class Ad4mSpace implements PageSource {
   }
   /** What is only talk here is not offered as something to make at a thing: it would stand nowhere. A call and a line take theirs. */
   private withoutSaid = (of: string, can: Tree): Tree => (this.onlySaid(of) ? can : [can[0], can[1], can[2], can[3].filter((a) => !(a[0] === 'ACTION' && textOf(a, 'KIND') === 'add' && this.onlySaid(textOf(a, 'OF') ?? '')))]);
+  /** The private place the public profile is edited in. A shared one is never it, whatever it is called. */
+  private get isDraft(): boolean { return this.handle.name === DRAFT_NAME && !this.handle.sharedUrl; }
   /** Its name is the node's to write, by whoever may. */
   private renames(can: Tree): Tree {
-    if (this.writer?.renames(this.handle.uuid)) can[3].push(n('ACTION', null, n('NAME', 'edit'), n('KIND', 'edit'), n('LABEL', 'Rename'), n('PARAMS', null, n('PARAM', null, n('NAME', 'NAME'), n('TYPE', 'string'), n('LABEL', 'name'), n('REQUIRED')))));
+    // The draft is found by its name. Renaming it would make another, and the first would be lost.
+    if (!this.isDraft && this.writer?.renames(this.handle.uuid)) can[3].push(n('ACTION', null, n('NAME', 'edit'), n('KIND', 'edit'), n('LABEL', 'Rename'), n('PARAMS', null, n('PARAM', null, n('NAME', 'NAME'), n('TYPE', 'string'), n('LABEL', 'name'), n('REQUIRED')))));
     return can;
   }
 
@@ -1213,7 +1219,8 @@ export class Ad4mSpace implements PageSource {
   /** What it is, without its content. */
   private itself(): Tree {
     const { uuid, sharedUrl, state } = this.handle;
-    const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', this.name), n('ADDRESS', this.address), n('LOOK', this.look), n('ME', this.reader.me));
+    const draft = this.isDraft;
+    const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', draft ? PUBLIC.title : this.name), n('ADDRESS', this.address), n('LOOK', this.look), n('ME', this.reader.me), ...(draft ? [n('DRAFT')] : []));
     if (state) tree[3].push(n('STATE', state));
     if (!this.madeByMe) tree[3].push(n('THEIRS'));
     if (sharedUrl && this.over) tree[3].push(...(this.over.say ? [n('OVER', this.over.say)] : []), n('WAY', this.over.way, n('NAME', this.over.name), n('HOST', this.over.host)));
@@ -1233,7 +1240,7 @@ export class Ad4mSpace implements PageSource {
     if (this.dress?.ground) tree[3].push(n('GROUND', this.dress.ground));
     // Who says so now, and else what was seen in two looks: older pages do not say it.
     const inCall = [...new Set([...(this.around?.list() ?? []).filter((w) => w.call).map((w) => w.did), ...there])];
-    if (inCall.length) tree[3].push(n('CALL', null, ...inCall.map((did) => n('MEMBER', did, ...(this.said(did)?.name ? [n('NAME', this.said(did)!.name!)] : [])))));
+    if (inCall.length) tree[3].push(n('CALL', null, ...inCall.map((did) => n('MEMBER', did, ...(this.said(did)?.name ? [n('NAME', this.said(did)!.name!)] : []), ...this.botNode(did)))));
     if (this.members) tree[3].push(...this.members.list.map((d) => this.member(d)));
     if (this.news) tree[3].push(n('NEWS', null, ...[...this.news].map(([at, { at: when, by, all }]) => n('PLACE', at, n('AT', when), n('BY', by), ...all.map((w) => n('WHEN', w))))));
     return tree;
@@ -1368,7 +1375,7 @@ export class Ad4mSpace implements PageSource {
   /** Somebody who is in it, with the name and the picture they gave themselves. */
   private member(did: string): Tree {
     const said = this.people.has(did) ? this.said(did) : undefined;
-    return n('MEMBER', did, ...(said?.name ? [n('NAME', said.name)] : []), ...(said?.picture ? [n('PICTURE', said.picture)] : []), ...(this.face.on?.includes(did) ? [n('ONLINE')] : []));
+    return n('MEMBER', did, ...(said?.name ? [n('NAME', said.name)] : []), ...(said?.picture ? [n('PICTURE', said.picture)] : []), ...(this.face.on?.includes(did) ? [n('ONLINE')] : []), ...this.botNode(did));
   }
   /** A shared space with no kinds: why, as far as it is known, and since when. It is looked again by itself. */
   private bare?: { since: number; why: string; unchecked: number; /** Nothing at all has come to who joined it: for a while, and as long as this node has met nobody of it, though somebody made it. */ nothing: boolean; timer?: ReturnType<typeof setTimeout> };
@@ -1655,16 +1662,37 @@ export class Ad4mSpace implements PageSource {
     this.people.add(did);
     return this.reader.profile(did, this.named);
   }
+  /** The device key whose profile carries this person's name. The verdict names the did:scid. */
+  private deviceFor(did: string): string | undefined {
+    if (this.reader.identity && did === this.reader.identity) return this.reader.me;
+    return this.deviceOf.get(did);
+  }
+  /**
+   * The profile a name is read from. Me and the faces read the device key. A did:scid has no such profile,
+   * so the name is taken from the key that speaks for it, and a profile still on its way stays pending.
+   */
+  private voice(did: string): ReturnType<Reader['profile']> {
+    const own = this.said(did);
+    const device = this.deviceFor(did);
+    if (!device || device === did) return own;
+    const theirs = this.said(device);
+    if (theirs?.name || own?.name) return theirs?.name ? theirs : own;
+    if (theirs === undefined) return undefined;
+    return theirs ?? own;
+  }
   /** Somebody's name came, or is another. It can be the name of somebody else too. */
   private named = (did: string): void => {
     const name = sameName(this.reader.profile(did, this.named)?.name ?? '');
-    for (const other of this.people) if (other === did || (name && sameName(this.reader.profile(other, this.named)?.name ?? '') === name)) this.log.push({ address: other });
+    for (const other of this.people) {
+      const via = this.deviceFor(other);
+      if (other === did || via === did || (name && sameName(this.reader.profile(other, this.named)?.name ?? '') === name)) this.log.push({ address: other });
+    }
     this.tell();
   };
   private person(did: string): Tree {
     // Somebody else may have the same name, and nobody has looked at them.
     this.askMembers();
-    const said = this.said(did);
+    const said = this.voice(did);
     const tree = n('RECORD', did, n('OF', 'person'));
     if (said?.name) {
       tree[3].push(n('NAME', said.name));
@@ -1673,7 +1701,7 @@ export class Ad4mSpace implements PageSource {
     }
     if (said?.picture) tree[3].push(n('PICTURE', said.picture));
     if (said?.about) tree[3].push(n('about', said.about));
-    if (said?.bot) tree[3].push(n('kind', 'a program'));
+    tree[3].push(...this.botNode(did));
     for (const href of said?.links ?? []) tree[3].push(n('LINK', href));
     tree[3].push(n('DID', did));
     if (said === undefined) tree[3].push(pending);
@@ -1776,7 +1804,7 @@ export class Ad4mSpace implements PageSource {
       // Asked, and those who are here have not had the time to answer.
       if (!this.around.knows) tree[3].push(pending);
       for (const s of this.around.list()) {
-        tree[3].push(['WHO', s.did, true, [n('DEVICE', s.device), n('PATH', null, ...s.path.map((a) => n('VALUE', a))), ...(s.on ? [n('ON', s.on)] : []), ...(s.back ? [n('BACK', true)] : []), ...(s.hidden ? [n('HIDDEN', true)] : []),
+        tree[3].push(['WHO', s.did, true, [n('DEVICE', s.device), n('PATH', null, ...s.path.map((a) => n('VALUE', a))), ...this.botNode(s.did), ...(s.on ? [n('ON', s.on)] : []), ...(s.back ? [n('BACK', true)] : []), ...(s.hidden ? [n('HIDDEN', true)] : []),
           ...(s.call ? [n('CALL', s.call.id, n('AT', s.call.at), ...(s.call.note ? [n('NOTE', s.call.note)] : []), ...(s.call.how ? [n('HOW', s.call.how)] : []), ...(s.call.turn ? [n('TURN', s.call.turn)] : []))] : []), ...(s.point ? [n('POINT', s.point.on, n('X', s.point.x), n('Y', s.point.y))] : [])]]);
       }
     }
@@ -2152,7 +2180,7 @@ export class Ad4mSpace implements PageSource {
       const field = p.name;
       const value = field ? row[field] : undefined;
       // A fixed value only says which shape this is.
-      if (!field || p.has_value !== undefined || value === undefined || value === null || value === '') continue;
+      if (!field || field === 'BOT_OF' || p.has_value !== undefined || value === undefined || value === null || value === '') continue;
       if (isReference(p)) {
         if (Array.isArray(value)) tree[3].push(n('GROUP', null, n('NAME', field), n('COUNT', value.length), ...value.map((v) => ref('REF', String(v)))));
         else tree[3].push(ref(field, String(value)));
@@ -2161,6 +2189,8 @@ export class Ad4mSpace implements PageSource {
     }
     if (row.author) tree[3].push(n('BY', String(row.author)));
     if (row.createdAt) tree[3].push(n('AT', String(row.createdAt)));
+    const owner = this.ofRecord(String(row.id), row.author ? String(row.author) : undefined);
+    if (owner) tree[3].push(n('BOT_OF', owner));
     // What may be done comes with the record itself, not with every one of a list.
     tree[3].push(ref('CAN', row.id));
     return tree;
@@ -2232,7 +2262,10 @@ export class Ad4mSpace implements PageSource {
   private loadShapes(): void {
     if (this.problems.has('shapes') || (this.busy.has('shapes') && this.shapesAsked === this.shapesNow)) return;
     this.shapesAsked = this.shapesNow;
+    // Every link of the space: once when its links begin to be heard. Later ones come by themselves, and a gap asks again.
+    const unheard = !this.unwatch;
     this.unwatch ??= this.reader.watch(this.handle.uuid, this.link);
+    if (unheard) this.askJudgements();
     Ad4mSpace.all.add(this);
     this.ask('shapes', async () => {
       const read = this.shapesNow;
@@ -2460,10 +2493,14 @@ export class Ad4mSpace implements PageSource {
   /** The last word about each of the latest statements: whether it went. */
   private echoed = new Map<string, boolean>();
   private link = (link: LinkSeen): void => {
+    const judged = this.noteVerdict(link);
     // What I write in a shared space is told twice, by my node and again by the link language. The second time nothing is new.
     if (link.author && link.at) {
       const key = keyOf(link);
-      if (this.echoed.get(key) === Boolean(link.gone)) return;
+      if (this.echoed.get(key) === Boolean(link.gone)) {
+        if (judged) this.restamp();
+        return;
+      }
       this.echoed.delete(key);
       this.echoed.set(key, Boolean(link.gone));
       if (this.echoed.size > ECHOES) this.echoed.delete(this.echoed.keys().next().value!);
@@ -2471,14 +2508,121 @@ export class Ad4mSpace implements PageSource {
     this.heard(link);
     this.seen.links.push(link);
     this.seen.timer ||= setTimeout(this.lookAgain, this.pace());
+    if (judged) this.restamp();
   };
   private lookedAgain = 0;
   private pace = (): number => (Date.now() - this.lookedAgain > 5 * TOGETHER ? FIRST : TOGETHER);
   private missed(): void {
     this.seen.all = true;
     this.seen.timer ||= setTimeout(this.lookAgain, this.pace());
+    this.askJudgements();
   }
 
+  /**
+   * Who a key writes as, from links the host has judged. The latest valid link wins for a face: a later valid link that is not a bot
+   * clears it. One item is a bot when any of its links by that author was valid and by a bot. A revoked, flagged or unchecked link
+   * sets nothing and clears nothing. The profile's own bot flag is not read.
+   */
+  private botOf = new Map<string, string>();
+  private botAt = new Map<string, string>();
+  /** A person's did:scid, and a device did:key that speaks for them. Their name is on that key. */
+  private deviceOf = new Map<string, string>();
+  private itemBot = new Map<string, Map<string, { bot?: string }>>();
+  private judgedOnce = false;
+  /** The person, when the helper says this link is a bot. */
+  private botPerson(link: LinkSeen): string | undefined {
+    return authorOf(link, () => 'named').kind === 'bot' ? link.person!.trim() : undefined;
+  }
+  /** A valid link by a person records which device key speaks for that did:scid. A bot's key is not that. */
+  private noteDevice(link: LinkSeen): boolean {
+    if (link.verdict?.kind !== 'valid' || this.botPerson(link)) return false;
+    const person = link.person?.trim() ?? '';
+    const author = link.author;
+    if (!person || !author || person === author) return false;
+    const had = this.deviceOf.get(person);
+    if (had === author || (had && author !== this.reader.me)) {
+      this.said(had ?? author);
+      return false;
+    }
+    this.deviceOf.set(person, author);
+    this.said(author);
+    return true;
+  }
+  private noteVerdict(link: LinkSeen): boolean {
+    if (!link.author || !link.verdict?.kind || link.gone) return false;
+    const deviceChanged = this.noteDevice(link);
+    const author = link.author;
+    const items = this.itemBot.get(link.source) ?? new Map();
+    this.itemBot.set(link.source, items);
+    const before = items.get(author);
+    const person = this.botPerson(link);
+    const next = { bot: person || before?.bot };
+    items.set(author, next);
+    let authorChanged = false;
+    if (link.verdict.kind === 'valid') {
+      const at = link.at ?? '';
+      if ((this.botAt.get(author) ?? '') <= at) {
+        this.botAt.set(author, at);
+        const was = this.botOf.get(author);
+        if (person) {
+          if (was !== person) authorChanged = true;
+          this.botOf.set(author, person);
+          this.said(person);
+        } else if (was !== undefined) {
+          this.botOf.delete(author);
+          authorChanged = true;
+        }
+      }
+    }
+    return authorChanged || deviceChanged || before?.bot !== next.bot;
+  }
+  /** The person an item was written by a bot of, once a verdict for that item was seen. No verdict: nothing is invented. */
+  private ofRecord(id: string, author: string | undefined): string | undefined {
+    if (!author) return undefined;
+    return this.itemBot.get(id)?.get(author)?.bot;
+  }
+  private botNode(did: string): Tree[] {
+    const owner = this.botOf.get(did);
+    if (owner) this.said(owner);
+    return owner ? [n('BOT_OF', owner)] : [];
+  }
+  private stamp(tree: Tree, person: string | undefined): boolean {
+    const had = textOf(tree, 'BOT_OF');
+    if ((person ?? '') === (had ?? '')) return false;
+    tree[3] = tree[3].filter((c) => c[0] !== 'BOT_OF');
+    if (person) tree[3].push(n('BOT_OF', person));
+    return true;
+  }
+  /** What is already held is marked again. Faces and counts are built when they are asked for. */
+  private restamp(): void {
+    const touched = [''];
+    for (const [id, held] of this.records) {
+      const tree = held.tree;
+      if (!tree || tree[0] !== 'RECORD') continue;
+      if (this.stamp(tree, this.ofRecord(id, textOf(tree, 'BY')))) touched.push(id);
+    }
+    touched.push(PEOPLE, AROUND);
+    this.log.push(...touched.map((address) => ({ address })));
+    for (const f of this.lookers) f();
+    this.tell();
+  }
+  /** Links already in the space. The model of a record does not carry the verdict, so it is read from the links. */
+  private askJudgements(): void {
+    const since = this.reader.since;
+    if (!since) return;
+    const pull = (): void => {
+      void since(this.handle.uuid, new Date(0).toISOString()).then((links) => {
+        let changed = false;
+        for (const l of links) if (this.noteVerdict(l)) changed = true;
+        if (changed) this.restamp();
+      }).catch(() => {});
+    };
+    pull();
+    if (!this.judgedOnce) {
+      this.judgedOnce = true;
+      setTimeout(pull, 4000);
+    }
+  }
   /**
    * What the new links can have changed is asked for again: the records they name, as far as somebody looks at
    * them, and the questions that one of these records may answer otherwise now.

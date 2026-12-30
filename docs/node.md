@@ -126,7 +126,7 @@ AppImage. The executor is the one AD4M's CI built for the commit in `desktop/exe
 - **The first time** a person is led through a few steps (`guide.ts`): who they are, their name and picture, an AI of their own. The steps are a tree of the
   machine (`GUIDE` at `machine|Setup`), and what is on a step is a place like any other. Each can be skipped, and is in Me or My host later.
 - **The ID** is made, restored or linked in a window of its own (`desktop/identity`, We's `identity-portal`), with its own session, scheme and preload.
-  The keeper of the master key is AD4M's `ad4m-custody`, a process beside the node (`scripts/keeper.mjs` builds it). It has a folder of its own here and is not
+  The keeper of the master key is AD4M's `ad4m-custody`, a process beside the node (`scripts/keeper.mjs` builds it from the same commit). It has a folder of its own here and is not
   let near the keyring: We's development app has its keys there under the same names. The page hears how a step ended, and what is public.
 - **Copies** (`copy.js`): everything in one file, sealed with a password. **Care** (`care.js`): too little room, and data of a newer version, are said before the
   node is started on it.

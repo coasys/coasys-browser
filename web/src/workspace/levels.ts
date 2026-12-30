@@ -36,11 +36,10 @@ import { News } from './news';
 import { Pins, samePin, samePlace } from './pins';
 import { Placing } from './placing';
 import { coded, EXAMPLES, split, Visit } from './visit';
+import { type Mode, Views } from './views';
 
 export { coded, EXAMPLES, split };
-
-/** `data` is the canvas, `list` the same things as rows. */
-export type Mode = 'view' | 'data' | 'list' | 'raw';
+export type { Mode };
 
 /** What the levels need of the sources, by name. */
 export interface Port {
@@ -187,7 +186,8 @@ const fieldNow = (t: Tree, field: string): unknown => {
 
 export class Levels {
   root = 'home';
-  private mode = new Map<string, Mode>();
+  /** Which way a level is shown. */
+  private choice: Views;
   private cache = new Map<string, Link[]>();
   private trees = new Map<string, Tree | null>();
   private said = new Map<string, Description | null>();
@@ -280,7 +280,7 @@ export class Levels {
       read: () => READ,
       spoken: (i) => this.spoken(i),
       showsBrought: (id) => this.showsBrought(id),
-      viewChosen: (id) => this.mode.get(id) === 'view',
+      viewChosen: (id) => this.choice.picked(id) === 'view',
       onMap: (source, id) => Boolean(this.whole(source)?.at.has(id)),
       held: (id, source) => this.trees.get(id) ?? this.port.open(source, '', HEAD),
       watchKey: () => this.port.watchKey,
@@ -297,6 +297,34 @@ export class Levels {
       answerTo: (source, receipt) => this.port.answerTo(source, receipt),
       trouble: (why) => { this.trouble?.(why); },
       changed: this.changed,
+    });
+    this.choice = new Views(HEAP, {
+      root: () => this.root,
+      node: () => this.node,
+      startView: (id) => this.start(id)?.view,
+      isSpace: (id) => this.isSpace(id),
+      tree: (id) => this.tree(id),
+      quiet: (source) => this.quiet.has(source),
+      asleep: (source) => this.asleep(source),
+      forSpaces: () => this.setting.forSpaces,
+      asks: (view) => this.setting.asks(view),
+      fits: (what, source) => this.setting.fits(what, source),
+      hasCard: () => Boolean(this.setting.card),
+      card: (kind, size, source) => this.setting.card?.(kind, size, source),
+      others: (kind, size, source) => this.setting.others?.(kind, size, source),
+      hasBrought: () => Boolean(this.setting.brought),
+      brought: (what, source) => this.setting.brought!(what, source),
+      one: () => Boolean(this.setting.one),
+      examples: () => Boolean(this.setting.examples),
+      mapped: (id) => Boolean(this.map(id)),
+      listed: (id) => this.listed(id),
+      onPath: (id) => this.path.includes(id),
+      onWhole: (source, id) => Boolean(this.whole(source)?.at.has(id)),
+      dropCache: (id) => { this.cache.delete(id); },
+      keep: (source, address, change) => this.keep(source, address, change),
+      kept: (source, address) => this.mine(source, address),
+      speaks: (source, address) => this.speaks(source, address),
+      arrangeShow: (source, address) => this.arrangeOf(source, address).show,
     });
     for (const s of [...setting.sources, ...(setting.node ? [setting.node] : []), ...(setting.beneath ?? [])]) port.watch(s, this.changed);
   }
@@ -820,107 +848,36 @@ export class Levels {
 
   /** The view for a level: the one it was put here with, or the one that is FOR its shape or kind. */
   viewOf(id: string): string | undefined {
-    const put = this.start(id)?.view;
-    if (put || id === this.root) return put;
-    const { source, address, field } = split(id);
-    const t = this.tree(id);
-    if (!t || field || split(id).make || split(id).word !== undefined) return undefined;
-    if (this.quiet.has(source) && !address) {
-      // A view that was written for another space fits where the shapes it asks for are.
-      const names = part(t, 'SHAPES')?.[3].map((s) => String(s[1])) ?? [];
-      return this.setting.forSpaces.find((v) => this.setting.asks(v).every((s) => names.includes(s)));
-    }
-    // A shape's view is for the whole group of it; one record gets the view for records.
-    const fit = t[0] === 'GROUP' ? this.setting.fits(textOf(t, 'OF') ?? '', source) : this.setting.fits(t[0], source);
-    // Whatever offers actions, or is a node, can be shown by the view for any record: fields, then what can be done.
-    return fit ?? (part(t, 'CAN')?.[3].length ? 'record' : undefined);
+    return this.choice.viewOf(id);
   }
-
   /** What else shows a level, beside the view above: what somebody brought for its kind, and what is made to show one of them whole. */
   otherViews(id: string): { view: string; card: boolean }[] {
-    const { source, address, field, make, word } = split(id);
-    const t = !address || field || make || word !== undefined || this.asleep(source) ? undefined : this.tree(id);
-    if (!t || !['GROUP', 'RECORD'].includes(t[0])) return [];
-    const [kind, one] = [textOf(t, 'OF') ?? '', t[0] === 'RECORD'];
-    const large = one ? this.setting.card?.(kind, 'large', source) : undefined;
-    return [...(large ? [{ view: large, card: true }] : []), ...(this.setting.others?.(kind, one ? 'large' : '', source) ?? []).map((view) => ({ view, card: one }))];
+    return this.choice.otherViews(id);
   }
   /** Whether the things of a level stand on a map, round or as a tree, when it is not shown as something else. */
   standsOnMap(id: string): boolean {
-    if (id === this.root || id === EXAMPLES || id === this.node) return false;
-    if (this.modeOf(id) === 'data') return Boolean(this.map(id));
-    return Boolean(this.setting.one) && this.modes(id).includes('data') && (id === `${split(id).source}|` || this.holds(id));
+    return this.choice.standsOnMap(id);
   }
-
   /** The fragment a thing is drawn with, if there is one for its kind: by its size on the screen, and whether one is in it. */
   card(id: string, px: number, entered: boolean): string | undefined {
-    const { field, make, word, source } = split(id);
-    if (!this.setting.card || id === this.root || field || make || word !== undefined || this.asleep(source)) return undefined;
-    const t = this.tree(id);
-    if (t?.[0] !== 'RECORD' || (entered && this.modeOf(id) !== 'view')) return undefined;
-    // A suggestion has its two buttons, and what a call spoke of has its number: a view knows of neither.
-    if (!entered && (part(t, 'SUGGESTED') || part(t, 'SAID'))) return undefined;
-    const kind = textOf(t, 'OF') ?? '';
-    // On a level the browser draws the kind and the name, and the fragment what stands under them, when there is room for it.
-    return entered ? this.setting.card(kind, 'large', source) : px >= 170 ? this.setting.card(kind, 'small', source) : undefined;
+    return this.choice.card(id, px, entered);
   }
-
   modes(id: string): Mode[] {
-    if ((id === this.root && this.setting.examples) || id === EXAMPLES) return ['data', 'list'];
-    if (id === this.root || split(id).field || split(id).make || split(id).word !== undefined) return [];
-    const list: Mode[] = this.listed(id) ? ['list'] : [];
-    const view = this.viewOf(id);
-    // One way to look at it, and as a list. A view that was put at a place of its own stays there.
-    if (this.setting.one && !(this.start(id)?.view && !this.isSpace(id)) && !this.showsBrought(id) && this.tree(id)?.[0] !== 'NODE') return ['data', ...list, 'raw'];
-    // The view for any record says less of a space than the space itself does.
-    return view && !(view === 'record' && ['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(this.tree(id)?.[0] ?? '')) ? ['view', 'data', ...list, 'raw'] : ['data', ...list, 'raw'];
+    return this.choice.modes(id);
   }
   modeOf(id: string): Mode {
-    const set = this.mode.get(id);
-    if (set) return set;
-    // A list because I chose it, or because the kind says so and nobody brought a view for it.
-    if (this.shows(id) === 'list' && (this.shows(id, true) !== 'list' || !this.showsBrought(id))) return 'list';
-    if (this.setting.one && (id === `${split(id).source}|` ? id !== this.node : this.holds(id))) return 'data';
-    return this.start(id)?.view || this.hasLarge(id) || this.showsBrought(id) ? 'view' : 'data';
-  }
-  /** Whether a thing is on the map of all of its space: then what one is in is a map too, with something on it or not. */
-  private holds(id: string): boolean {
-    const { source, address, field, make, word } = split(id);
-    if (!address || field || make || word !== undefined || this.asleep(source) || !this.path.includes(`${source}|`)) return false;
-    if (address === HEAP) return true;
-    const m = this.whole(source);
-    return Boolean(m?.at.has(id));
+    return this.choice.modeOf(id);
   }
   /** A group with a view that somebody put there for it. */
   private showsBrought(id: string): boolean {
-    const { source, address, field, make, word } = split(id);
-    if (!this.setting.brought || !address || field || make || word !== undefined || this.asleep(source) || id === this.root || id === EXAMPLES) return false;
-    const t = this.tree(id);
-    return t?.[0] === 'GROUP' && this.setting.brought(textOf(t, 'OF') ?? '', source);
+    return this.choice.showsBrought(id);
   }
   /** What is shown whole when one is in it: a kind with a fragment for that. */
   private hasLarge(id: string): boolean {
-    const { source, field, make, word } = split(id);
-    if (!this.setting.card || field || make || word !== undefined || this.asleep(source)) return false;
-    const t = this.tree(id);
-    return t?.[0] === 'RECORD' && Boolean(this.setting.card(textOf(t, 'OF') ?? '', 'large', source));
+    return this.choice.hasLarge(id);
   }
   setMode(id: string, mode: Mode): void {
-    this.mode.set(id, mode);
-    this.cache.delete(id);
-    if (mode !== 'data' && mode !== 'list') return;
-    // Kept for me, by level. The canvas is what there is without a word about it.
-    const { source, address } = split(id);
-    const home = id === this.root || id === EXAMPLES;
-    this.keep(home ? '' : source, home ? (id === this.root ? '' : id) : address, (m) => { if (mode === 'list') m.show = 'list'; else if (this.shows(id, true) === 'list') m.show = 'canvas'; else delete m.show; });
-  }
-
-  /** As a list or a canvas: as I chose, or else as the kind says. `said`: only what the kind says. */
-  private shows(id: string, said = false): 'list' | 'canvas' | undefined {
-    const { source, address, field, make, word } = split(id);
-    if (id === this.root || id === EXAMPLES) return said ? undefined : this.mine('', id === this.root ? '' : id).show;
-    if (field || make || word !== undefined || this.asleep(source) || !source) return undefined;
-    return (said ? undefined : this.mine(source, address).show) ?? (address && this.speaks(source, address) ? this.arrangeOf(source, address).show : undefined);
+    this.choice.setMode(id, mode);
   }
 
   // ---- the things of a level as rows ----

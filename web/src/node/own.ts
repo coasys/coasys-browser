@@ -3,10 +3,8 @@
  * model, an app that asks to be let in. Each is a read or a deed the description names under `by`, and stands beside the
  * plain ones in the same trees. Like `description.json`, this file may name calls, and nothing outside the adapters does.
  */
-import { AI_SERVER_INSTALL_LINKS, Literal } from '@coasys/ad4m';
-import { toLocalHardware, toLocalPlan, toLocalProgress, toLocalStatus, toModelStatus } from '../../../.we/packages/backend-system/ad4m/src/modelAdminAdapter';
-import { describeLocalAi } from '../../../.we/packages/app-shell/src/shared/stores/runtime/localAiView';
-import { EMPTY_ENDPOINT_FORM, endpointFormFrom, endpointName, withService, apiKeyProblem, maxContextProblem, toEndpointDraft, describeDetected, describeEndpoint, describeModel } from '../../../.we/packages/app-shell/src/shared/stores/runtime/aiModelDraft';
+import { AI_SERVER_INSTALL_LINKS, Literal, type AIModel, type AiEndpoint, type DetectedEndpoint, type LocalAiHardware, type LocalAiPlan, type LocalAiProgress, type LocalAiStatus } from '@coasys/ad4m';
+import { EMPTY_ENDPOINT_FORM, MODEL_KIND, endpointFormFrom, endpointKind, endpointName, hostKind, withService, apiKeyProblem, maxContextProblem, toEndpointDraft, shown } from './ai';
 
 
 import { pictureFrom, profileFrom } from '../ad4m/people';
@@ -118,7 +116,6 @@ async function publish(rpc: Rpc, add: Link['data'][], goes: (l: Link['data']) =>
 }
 
 // ---- public AI settings snapshot: no form drafts or secrets cross the port ----
-const aiKinds: Record<string, string> = { LLM: 'llm', EMBEDDING: 'embedding', TRANSCRIPTION: 'transcription', SPEECH: 'speech' };
 const rows = (v: unknown): Row[] => Array.isArray(v) ? v as Row[] : [];
 const object = (v: unknown): Row => v && typeof v === 'object' ? v as Row : {};
 async function aiSetup(o: Own): Promise<Row> {
@@ -126,7 +123,7 @@ async function aiSetup(o: Own): Promise<Row> {
   const read = async (method: string, params = {}): Promise<unknown> => permits(method) ? o.rpc.call(method, params) : null;
   const [models_, endpoints_, tasks_, defaults_] = await Promise.all([
     read('ai.models'), read('ai.endpoints'), read('ai.tasks'),
-    Promise.all(Object.keys(aiKinds).map(modelType => read('ai.getDefaultModel', { modelType }))),
+    Promise.all(Object.keys(MODEL_KIND).map(modelType => read('ai.getDefaultModel', { modelType }))),
   ]);
   const models = rows(models_), endpoints = rows(endpoints_);
   // The page's actions are on the lists of the node, one thing each. A thing that came or changed elsewhere is in this
@@ -140,41 +137,22 @@ async function aiSetup(o: Own): Promise<Row> {
   const canConfigureAi = permits('ai.addModel'), canManageAiEndpoints = permits('ai.endpoints');
   const canUseLocalAi = permits('ai.localStatus'), canConfigureLocalAi = permits('ai.localInstall');
   const pending = [...((o.kept.get('aiPending') as Map<number, string> | undefined)?.values() ?? [])];
-  let localAi: unknown = { loaded: false, installed: false, installing: false, items: [], gpus: [], runtimes: [], notes: [], planNotes: [], reasons: [], unavailable: [] };
-  if (canUseLocalAi) {
-    const [status_, hardware_, plan_] = await Promise.all([read('ai.localStatus'), read('ai.localHardware'), read('ai.localPlan')]);
-    const progress = o.kept.get('progress');
-    localAi = describeLocalAi({
-      hardware: toLocalHardware(hardware_ as Parameters<typeof toLocalHardware>[0]),
-      plan: toLocalPlan(plan_ as Parameters<typeof toLocalPlan>[0]),
-      status: toLocalStatus(status_ as Parameters<typeof toLocalStatus>[0]),
-      progress: progress ? toLocalProgress(progress as Parameters<typeof toLocalProgress>[0]) : null,
-      installingHere: pending.includes('install') || pending.includes('useModel'), operator: canConfigureLocalAi,
-    });
-  }
-  const endpointKinds: Record<string, Parameters<typeof describeEndpoint>[0]['kind']> = {
-    OLLAMA: 'ollama', LLAMA_SERVER: 'llama-server', VLLM: 'vllm', OPEN_AI: 'openai',
-    ANTHROPIC: 'anthropic', OPEN_AI_AUDIO: 'openai-audio', OPEN_AI_COMPATIBLE: 'openai-compatible',
-  };
-  const publicEndpoints = endpoints.slice(0, 100).map(e => ({
-    id: String(e.id), name: String(e.name), baseUrl: String(e.baseUrl), kind: endpointKinds[String(e.kind)] ?? 'openai-compatible',
-    hasApiKey: Boolean(e.hasApiKey), capabilities: [], managed: Boolean(e.managed),
-    health: { state: String(object(e.health).state ?? 'unknown').toLowerCase() as Parameters<typeof describeEndpoint>[0]['health']['state'],
-      detail: String(object(e.health).detail ?? ''), models: (object(e.health).servedModels ?? []) as string[] },
-  }));
-  const publicModels = models.slice(0, 100).map(m => ({
-    id: String(m.id), name: String(m.name), kind: (aiKinds[String(m.modelType)] ?? 'llm') as Parameters<typeof describeModel>[0]['kind'],
-    endpointId: String(m.endpointId), remoteModel: String(m.remoteModel), isDefault: defaults.has(m.id),
-    status: toModelStatus(m.status as Parameters<typeof toModelStatus>[0]),
-  }));
+  const progress = o.kept.get('progress');
+  const [status_, hardware_, plan_] = canUseLocalAi
+    ? await Promise.all([read('ai.localStatus'), read('ai.localHardware'), read('ai.localPlan')])
+    : [null, null, null];
+  const picture = shown({
+    models: models as AIModel[], endpoints: endpoints as AiEndpoint[], detected: rows(o.kept.get('detected')) as DetectedEndpoint[],
+    defaultIds: [...defaults], hardware: hardware_ as LocalAiHardware | null, plan: plan_ as LocalAiPlan | null,
+    status: status_ as LocalAiStatus | null, progress: (progress ?? null) as LocalAiProgress | null,
+    useLocal: canUseLocalAi, installingHere: pending.includes('install') || pending.includes('useModel'), operator: canConfigureLocalAi,
+  });
   return {
     canManageAi: permits('ai.models'), canConfigureAi, canManageAiEndpoints, canUseLocalAi, canConfigureLocalAi,
     // What one may not do is not on the page: why it is not, is.
     why: canConfigureAi ? '' : 'You can use these models, not change them: who runs this host adds models and servers.',
     aiSetupOptions: [...(canConfigureLocalAi ? ['local'] : []), ...(canConfigureAi ? ['server', 'skip'] : [])],
-    pending, error: String(o.kept.get('aiError') ?? ''), localAi, aiDetectedEndpoints: rows(o.kept.get('detected')).map(e => describeDetected({ kind: endpointKinds[String(e.kind)] ?? 'openai-compatible', baseUrl: String(e.baseUrl), capabilities: [], models: (e.servedModels ?? []) as string[] })), aiInstallLinks: [{ label: 'Ollama', url: AI_SERVER_INSTALL_LINKS.ollama }, { label: 'speaches', url: AI_SERVER_INSTALL_LINKS.speaches }],
-    aiModels: publicModels.map(m => describeModel(m, publicEndpoints)),
-    aiEndpoints: publicEndpoints.map(e => describeEndpoint(e, publicModels)),
+    pending, error: String(o.kept.get('aiError') ?? ''), ...picture, aiInstallLinks: [{ label: 'Ollama', url: AI_SERVER_INSTALL_LINKS.ollama }, { label: 'speaches', url: AI_SERVER_INSTALL_LINKS.speaches }],
     aiTasks: rows(tasks_).slice(0, 100).map(t => ({ id: String(t.taskId ?? t.id), name: String(t.name ?? t.taskId ?? t.id), systemPrompt: String(t.systemPrompt ?? '') })),
   };
 }
@@ -203,10 +181,9 @@ async function addAiModel(o: Own, values: Row): Promise<unknown> {
   o.again('AiSetup'); o.again('Model'); o.again('Standard'); return id;
 }
 
-const endpointKinds: Record<string, Parameters<typeof endpointFormFrom>[0]['kind']> = { OLLAMA: 'ollama', LLAMA_SERVER: 'llama-server', VLLM: 'vllm', OPEN_AI: 'openai', ANTHROPIC: 'anthropic', OPEN_AI_AUDIO: 'openai-audio', OPEN_AI_COMPATIBLE: 'openai-compatible' };
 function endpointForm(row: Row) {
-  return endpointFormFrom({ id: String(row.id), name: String(row.name ?? ''), kind: endpointKinds[String(row.kind)] ?? 'openai-compatible', baseUrl: String(row.baseUrl ?? ''),
-    hasApiKey: Boolean(row.hasApiKey), capabilities: [], managed: Boolean(row.managed), health: { state: 'unknown', detail: '', models: [] },
+  return endpointFormFrom({ id: String(row.id), name: String(row.name ?? ''), kind: endpointKind(String(row.kind)), baseUrl: String(row.baseUrl ?? ''),
+    hasApiKey: Boolean(row.hasApiKey),
     ...(row.maxNumCtx ? { maxContext: Number(row.maxNumCtx) } : {}), ...(row.requestTimeoutSecs ? { requestTimeoutSecs: Number(row.requestTimeoutSecs) } : {}), ...(row.maxConcurrent ? { maxConcurrent: Number(row.maxConcurrent) } : {}) });
 }
 async function endpointSettings(o: Own): Promise<Row[]> {
@@ -236,7 +213,7 @@ async function writeAiEndpoint(o: Own, values: Row, row?: Row): Promise<unknown>
   if (problem) throw { code: 400, message: problem } satisfies RpcError;
   const existing = rows(await o.rpc.call('ai.endpoints'));
   const draft = toEndpointDraft(form, endpointName(form, existing.filter(e => e.id !== row?.id).map(e => String(e.name))));
-  const kind = Object.entries(endpointKinds).find(([, v]) => v === draft.kind)?.[0] ?? 'OPEN_AI_COMPATIBLE';
+  const kind = hostKind(draft.kind);
   // A cached hasApiKey can be stale. On edit, an explicit removal with a blank key
   // must send the empty string even when the shared draft omits it (omit means keep).
   const remove = row && form.apiKeyRemoved && !form.apiKey.trim();

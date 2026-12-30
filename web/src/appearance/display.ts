@@ -6,7 +6,7 @@
  * theme is applied to follows a change by itself. What WE keeps in its settings store is kept here
  * in localStorage.
  */
-import { setDisplayPreferences, type DisplayPreferences } from '@we/schema-shared';
+import { setDisplayPreferences, type DisplayPreferences } from '@we/themes/presets';
 
 const KEEP = 'display';
 /** What the store may hold: a word it wrote is kept, anything else is dropped. */

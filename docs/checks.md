@@ -158,6 +158,7 @@ the key and a computer that was linked (`signin-world.mjs`), and a node that is 
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-newid.mjs [pictures]       # a new identity
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-connect.mjs [pictures]     the whole way, with a second person
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-ways.mjs [pictures]        with an ID that was made on the site
+    node desktop/scripts/check-pin.mjs /path/to/ad4m-executor.zst                             the sum in desktop/executor.json, and no keeper pin
 
     AD4M_REPO=… SITE_REPO=… [CHROMIUM=…] [STORE_PORT=…] node desktop/scripts/check-phone-link.mjs     “Link this computer” with the phone’s flow: an ID made on the local site, the desktop’s code scanned on `/d`, the match code typed, the computer a device of that ID
 

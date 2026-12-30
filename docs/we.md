@@ -40,7 +40,7 @@ catalog), by an alias in `web/vite.config.ts`: the package only exports the whol
 ## Doors
 
 The page imports WE in three files: the parts, the theming and the functions. `scripts/check-names.mjs` fails for any other import of WE in
-`web/src` and `desktop` (the ID window apart; `web/src/env.d.ts` only declares types). It is not in CI, and other parts of that script are red.
+`web/src` and `desktop` (the ID window apart; `web/src/env.d.ts` only declares types). CI runs that part (`--we`); other parts of that script are red and not in CI.
 
 ## Workarounds
 

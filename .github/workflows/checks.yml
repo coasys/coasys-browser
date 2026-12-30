@@ -88,6 +88,9 @@ jobs:
               pnpm "${FILTERS[@]}" --workspace-concurrency=4 run build)
           fi
 
+      - name: Identity window
+        run: node scripts/identity-tests.mjs
+
       - name: Engine
         run: scripts/engine.sh
 

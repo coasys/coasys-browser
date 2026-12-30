@@ -19,19 +19,9 @@ import type { Grip } from '../map/tilt';
 import { type Field, fieldOf, WORDS_FROM } from '../map/arrange';
 import { icon } from '../appearance/icon';
 import { tintOf } from '../appearance/look';
+import { Known, type Link } from './known';
 
-export interface Link {
-  child: string;
-  /** Centre of the child, from the parent's centre, in parent diameters (-0.5 .. 0.5). */
-  x: number;
-  y: number;
-  /** Diameter, or width, of the child in parent diameters. */
-  d: number;
-  /** How high it is for its width, when it is no circle. */
-  r?: number;
-  /** Its words are so much smaller. */
-  scale?: number;
-}
+export type { Link };
 
 /** What is written on a circle, and how it looks. `tone` is what can be done with it, `look` what it is. */
 export interface Label {
@@ -278,6 +268,7 @@ export class Plane {
     private opts: PlaneOptions,
   ) {
     this.path = [world.root];
+    this.known = new Known(world);
     this.el = document.createElement('div');
     this.el.className = 'plane';
     this.el.dataset.layers = opts.layers;
@@ -547,14 +538,10 @@ export class Plane {
     return at;
   }
 
+  private known: Known;
   private link(parent: string, child: string): Link {
-    // The last known link is kept, so a way out exists while the parent shows another view.
-    const key = `${parent}>${child}`;
-    const now = this.world.links(parent).find((l) => l.child === child);
-    if (now) this.known.set(key, now);
-    return now ?? this.world.spot?.(parent, child) ?? this.known.get(key) ?? { child, x: 0, y: 0, d: 0.3 };
+    return this.known.link(parent, child);
   }
-  private known = new Map<string, Link>();
 
   // ---- drawing ----
 
@@ -1471,7 +1458,7 @@ export class Plane {
     const host = this.host.getBoundingClientRect();
     const x = ((box.x + box.width / 2 - host.left - this.vw / 2) / this.cam.k + this.cam.x) / this.d;
     const y = ((box.y + box.height / 2 - host.top - this.nav - (this.vh - this.nav) / 2) / this.cam.k + this.cam.y) / this.d;
-    this.known.set(`${this.current}>${id}`, { child: id, x, y, d: 0.11 });
+    this.known.remember(this.current, { child: id, x, y, d: 0.11 });
   }
 
   // ---- moving ----

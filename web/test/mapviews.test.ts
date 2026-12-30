@@ -120,6 +120,15 @@ const layOut = (): { host: HTMLElement; views: PlaceViews; frame: Frame; id: str
   globalThis.devicePixelRatio = 1;
   globalThis.getComputedStyle = (() => ({ color: 'rgb(1, 1, 1)', getPropertyValue: () => '' })) as unknown as typeof getComputedStyle;
   const proto = HTMLElement.prototype as HTMLElement & { style?: Record<string, string>; _style?: Record<string, string> };
+  proto.dispatchEvent = function (this: HTMLElement, init: Event) {
+    const event = { type: init.type, target: this, bubbles: true, stopPropagation() {}, preventDefault() {} };
+    let node: (HTMLElement & { parent?: HTMLElement | null; listeners?: Record<string, ((e: typeof event) => void)[]> }) | null = this;
+    while (node) {
+      for (const fn of node.listeners?.[event.type] ?? []) fn(event);
+      node = node.parent ?? null;
+    }
+    return true;
+  };
   if (!proto.toggleAttribute) proto.toggleAttribute = function (this: HTMLElement, name: string, force?: boolean) {
     const on = force === undefined ? !this.hasAttribute(name) : force;
     if (on) this.setAttribute(name, '');

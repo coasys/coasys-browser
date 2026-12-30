@@ -73,7 +73,7 @@ of the shapes, fields and flows; it has none for a space itself, and nobody who 
 A space can bring views (`dna.ts`, `views.ts`): records with a key and a version, the text as a file of the node's file language. A change is one
 more version, so an earlier one can be brought back, on the page that says what the place is. Mine come first (kept on this device), then the
 space's, then the browser's. A view from a space is never trusted; one that can not be read or drawn is left out, and the level says why.
-What fits a thing is chosen at the switch at the top of the map, with whose view it is; a thing one is near to has a button of its own for that.
+What fits a thing is chosen at the switch at the top of the map, with whose view it is; a thing one is near to has a button of its own for that, and the view then fills the page. Back returns to the map.
 The page that says what a place is shows its modules; see [The DNA page](#the-dna-page). Kinds whose address the browser keeps are folded away behind "Built in: N" (`builtin.ts`), and a line of text (`we://TextBlock`) is among them.
 
 ## The other side of a space

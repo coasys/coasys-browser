@@ -28,7 +28,10 @@ const seen = () => {
   const [west, call, right, low] = ['--west', '--beside-call', '--east', '--line-room'].map(num);
   const tools = innerWidth >= 700 ? document.querySelector('.tools')?.getBoundingClientRect() : undefined;
   const aside = tools?.width ? Math.max(0, tools.right - (west + call)) : 0;
-  const head = Math.max(64, ...[...document.querySelectorAll('.viewswitch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.y < 160).map((q) => q.bottom));
+  // The same head the map uses: what stands in the middle under the bar, including the greeting.
+  const mid = (innerWidth + west + call - right) / 2;
+  const over = [...document.querySelectorAll('.viewswitch, .sift, .whohere, .map-side, .hello, .saybar, .since, .horizon b, .call[data-size=small]')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.y < 160 && q.x < mid + 110 && q.right > mid - 110);
+  const head = Math.max(64, ...over.map((q) => q.bottom));
   const pad = 8;
   const page = { x: west + call + aside + pad, y: head + pad, w: innerWidth - (west + call + aside) - right - pad * 2, h: innerHeight - head - low - pad * 2 };
   if (!place) return { none: true, page };

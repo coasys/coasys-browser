@@ -15,7 +15,8 @@ One table, `desktop/electron/universes.js`, which the web build (`web/vite.confi
 | production | Coasys | org.coasys.browser | ~/.coasys-browser | coasys.id | https://coasys.app |
 
 - The development row keeps the id and the folder of v0.2.0-dev.1, so those installs keep their data. Inside the program the name
-  stays "Coasys Browser" (what the keyring entry is named by); only the package and the file are "Coasys Dev".
+  stays "Coasys Browser" (what the keyring entry is named by); only the package and the file are "Coasys Dev". Staging and
+  production run under their product name, so each has a keyring entry of its own.
 - The ids and folders differ from the We app's (`org.coasys.app*`, `~/.coasys`, `~/.ad4m-*`). The We app's production build is also called "Coasys":
   nothing here is keyed by the product name. Electron's `userData` is the folder `window` inside the data folder.
 - The folder's mark file names its universe; a folder of another one is refused.

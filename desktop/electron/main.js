@@ -19,7 +19,7 @@ import { devices, MAC, macMenu } from './mac.js';
 import { Models } from './models.js';
 import { Node } from './node.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './we/identityWindow.js';
-import { runningUniverse } from './universes.js';
+import { runningUniverse, universe } from './universes.js';
 import { handleFromWindow } from './we/ipcSender.js';
 
 const HERE = import.meta.dirname;
@@ -48,7 +48,9 @@ try {
   app.exit(1);
   throw e;
 }
-app.setName('Coasys Browser');
+// The name keys the system keyring's entry for `safeStorage` (`key.js`). Development keeps the name of v0.2.0-dev.1, whose installs
+// have their passphrase sealed under it; staging and production have a keyring entry of their own.
+app.setName(UNIVERSE === 'development' || UNIVERSE === 'local' ? 'Coasys Browser' : universe(UNIVERSE).product);
 app.setPath('userData', folder.window);
 app.setPath('sessionData', folder.window);
 if (process.platform === 'linux' && !app.commandLine.hasSwitch('password-store') && keyringOnBus()) app.commandLine.appendSwitch('password-store', 'gnome-libsecret');

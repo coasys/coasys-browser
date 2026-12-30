@@ -3,8 +3,8 @@
  * model, an app that asks to be let in. Each is a read or a deed the description names under `by`, and stands beside the
  * plain ones in the same trees. Like `description.json`, this file may name calls, and nothing outside the adapters does.
  */
-import { AI_SERVER_INSTALL_LINKS, Literal } from '@coasys/ad4m';
-import { EMPTY_ENDPOINT_FORM, endpointFormFrom, endpointName, withService, apiKeyProblem, maxContextProblem, toEndpointDraft, shown } from './ai';
+import { AI_SERVER_INSTALL_LINKS, Literal, type AIModel, type AiEndpoint, type DetectedEndpoint, type LocalAiHardware, type LocalAiPlan, type LocalAiProgress, type LocalAiStatus } from '@coasys/ad4m';
+import { EMPTY_ENDPOINT_FORM, MODEL_KIND, endpointFormFrom, endpointKind, endpointName, hostKind, withService, apiKeyProblem, maxContextProblem, toEndpointDraft, shown } from './ai';
 
 
 import { pictureFrom, profileFrom } from '../ad4m/people';
@@ -116,7 +116,6 @@ async function publish(rpc: Rpc, add: Link['data'][], goes: (l: Link['data']) =>
 }
 
 // ---- public AI settings snapshot: no form drafts or secrets cross the port ----
-const aiKinds: Record<string, string> = { LLM: 'llm', EMBEDDING: 'embedding', TRANSCRIPTION: 'transcription', SPEECH: 'speech' };
 const rows = (v: unknown): Row[] => Array.isArray(v) ? v as Row[] : [];
 const object = (v: unknown): Row => v && typeof v === 'object' ? v as Row : {};
 async function aiSetup(o: Own): Promise<Row> {
@@ -124,7 +123,7 @@ async function aiSetup(o: Own): Promise<Row> {
   const read = async (method: string, params = {}): Promise<unknown> => permits(method) ? o.rpc.call(method, params) : null;
   const [models_, endpoints_, tasks_, defaults_] = await Promise.all([
     read('ai.models'), read('ai.endpoints'), read('ai.tasks'),
-    Promise.all(Object.keys(aiKinds).map(modelType => read('ai.getDefaultModel', { modelType }))),
+    Promise.all(Object.keys(MODEL_KIND).map(modelType => read('ai.getDefaultModel', { modelType }))),
   ]);
   const models = rows(models_), endpoints = rows(endpoints_);
   // The page's actions are on the lists of the node, one thing each. A thing that came or changed elsewhere is in this
@@ -143,8 +142,9 @@ async function aiSetup(o: Own): Promise<Row> {
     ? await Promise.all([read('ai.localStatus'), read('ai.localHardware'), read('ai.localPlan')])
     : [null, null, null];
   const picture = shown({
-    models, endpoints, detected: rows(o.kept.get('detected')), defaultIds: [...defaults],
-    hardware: hardware_, plan: plan_, status: status_, progress,
+    models: models as AIModel[], endpoints: endpoints as AiEndpoint[], detected: rows(o.kept.get('detected')) as DetectedEndpoint[],
+    defaultIds: [...defaults], hardware: hardware_ as LocalAiHardware | null, plan: plan_ as LocalAiPlan | null,
+    status: status_ as LocalAiStatus | null, progress: (progress ?? null) as LocalAiProgress | null,
     useLocal: canUseLocalAi, installingHere: pending.includes('install') || pending.includes('useModel'), operator: canConfigureLocalAi,
   });
   return {
@@ -181,10 +181,9 @@ async function addAiModel(o: Own, values: Row): Promise<unknown> {
   o.again('AiSetup'); o.again('Model'); o.again('Standard'); return id;
 }
 
-const endpointKinds: Record<string, Parameters<typeof endpointFormFrom>[0]['kind']> = { OLLAMA: 'ollama', LLAMA_SERVER: 'llama-server', VLLM: 'vllm', OPEN_AI: 'openai', ANTHROPIC: 'anthropic', OPEN_AI_AUDIO: 'openai-audio', OPEN_AI_COMPATIBLE: 'openai-compatible' };
 function endpointForm(row: Row) {
-  return endpointFormFrom({ id: String(row.id), name: String(row.name ?? ''), kind: endpointKinds[String(row.kind)] ?? 'openai-compatible', baseUrl: String(row.baseUrl ?? ''),
-    hasApiKey: Boolean(row.hasApiKey), capabilities: [], managed: Boolean(row.managed), health: { state: 'unknown', detail: '', models: [] },
+  return endpointFormFrom({ id: String(row.id), name: String(row.name ?? ''), kind: endpointKind(String(row.kind)), baseUrl: String(row.baseUrl ?? ''),
+    hasApiKey: Boolean(row.hasApiKey),
     ...(row.maxNumCtx ? { maxContext: Number(row.maxNumCtx) } : {}), ...(row.requestTimeoutSecs ? { requestTimeoutSecs: Number(row.requestTimeoutSecs) } : {}), ...(row.maxConcurrent ? { maxConcurrent: Number(row.maxConcurrent) } : {}) });
 }
 async function endpointSettings(o: Own): Promise<Row[]> {
@@ -214,7 +213,7 @@ async function writeAiEndpoint(o: Own, values: Row, row?: Row): Promise<unknown>
   if (problem) throw { code: 400, message: problem } satisfies RpcError;
   const existing = rows(await o.rpc.call('ai.endpoints'));
   const draft = toEndpointDraft(form, endpointName(form, existing.filter(e => e.id !== row?.id).map(e => String(e.name))));
-  const kind = Object.entries(endpointKinds).find(([, v]) => v === draft.kind)?.[0] ?? 'OPEN_AI_COMPATIBLE';
+  const kind = hostKind(draft.kind);
   // A cached hasApiKey can be stale. On edit, an explicit removal with a blank key
   // must send the empty string even when the shared draft omits it (omit means keep).
   const remove = row && form.apiKeyRemoved && !form.apiKey.trim();

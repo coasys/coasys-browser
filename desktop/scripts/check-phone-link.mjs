@@ -14,6 +14,10 @@
  *  - an identity-services checkout of dev with `pnpm install` done (Worker, site; the launcher builds the site);
  *  - Playwright with its Chromium (web/node_modules);
  *  - free ports 8080, 8082, 8083, 8025, 8787 (the `local` universe) and nothing else from Coasys running.
+ * What it does not prove: `--universe local` runs ad4m's local agent language, not the published one that carries the
+ * claim to the store in a real universe. A published one older than the executor passes here and fails for a person
+ * (30 Dec: it dropped the claim's `reveal`, and the phone said "Not linked").
+ *
  * Nothing leaves 127.0.0.1. State goes to a folder below the system temp folder, which is kept for the logs.
  */
 import { randomUUID } from 'node:crypto';

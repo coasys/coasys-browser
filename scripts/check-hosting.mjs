@@ -6,6 +6,8 @@
  * (b) The mounted surface, in a DOM: hosting on puts a full-window layer up and makes the app root
  * inert; the rail names WE's pages and the pages say WE's sentences. Hosting off mounts nothing.
  *
+ * Hosting switched while the page is open (`hostFollow.ts`): host mode is there or gone within 2 s, without a reload.
+ *
  * No executor. The Rpc is a fake. Node 24.
  *
  *   node scripts/check-hosting.mjs
@@ -382,6 +384,70 @@ findTag(accessLayer, 'switch').dispatchEvent({ type: 'change', detail: true });
 await new Promise((done) => setTimeout(done, 40));
 ok('free access reads the node again', /ada@example\.com[\s\S]{0,80}Free access/.test(accessLayer.textContent) && !/ada@example\.com[\s\S]{0,40}Metered/.test(accessLayer.textContent), accessLayer.textContent.slice(accessLayer.textContent.indexOf('ada@'), accessLayer.textContent.indexOf('ada@') + 120));
 accessApp.inert = false;
+
+// Hosting is switched while the page is open: host mode follows, with no reload.
+const { followHosting } = await import('../web/src/node/hostFollow.ts');
+const { closeHosting } = await import('../web/src/node/hostSurface.ts');
+const until = async (is, ms = 2000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((done) => setTimeout(done, 20))) if (is()) return true;
+  return is();
+};
+const hostLayer = () => document.body.querySelector('[data-host-layer]');
+async function live({ url = 'http://127.0.0.1:12000', role = 'operator' } = {}) {
+  closeHosting();
+  const app = fresh('home');
+  const says = document.createElement('div');
+  says.className = 'sayings';
+  document.body.append(says);
+  const node = fake({ enabled: false, role, free: null, status: { joined: false }, config: { values: {} } });
+  let heard;
+  let busy = false;
+  let cleared = 0;
+  node.rpc.on = (f) => (heard = f);
+  const follow = followHosting(node.rpc, { url, carried: false, mount: () => mountHosting(document.body, node.rpc, { ...mountOpts, url, carried: false }), unmount: closeHosting, clear: () => (cleared += 1), inCall: () => busy, sayings: () => says, every: 50 });
+  await new Promise((done) => setTimeout(done, 40));
+  /** As the page does it: the follower sees the call go out. */
+  const press = (on) => follow.asked('user.setMultiUserEnabled', { enabled: on }, node.rpc.call('user.setMultiUserEnabled', { enabled: on }));
+  return { app, says, node, follow, press, busy: (is) => (busy = is), cleared: () => cleared, told: () => heard?.('config-changed') };
+}
+
+const a = await live();
+a.press(true);
+ok('turned on in this page: host mode is there within 2 s, without a reload', (await until(() => hostLayer())) && a.app.inert === true && a.cleared() === 1, a.cleared());
+ok('turned on in this page: it opens on the Node page', await until(() => hostLayer()?.textContent.includes(COPY.how)), hostLayer()?.textContent.slice(0, 300));
+a.press(false);
+ok('turned off in this page: the home is back within 2 s', (await until(() => !hostLayer())) && a.app.inert === false && a.cleared() === 2);
+a.follow.stop();
+
+const b = await live();
+b.node.state.enabled = true;
+ok('turned on elsewhere: host mode comes up', await until(() => hostLayer()));
+b.node.state.enabled = false;
+ok('turned off elsewhere: the home is back', (await until(() => !hostLayer())) && b.app.inert === false);
+b.busy(true);
+b.node.state.enabled = true;
+b.told();
+ok('turned on elsewhere during a call: one line, and the screen stays', (await until(() => b.says.textContent.includes('Open the host pages'))) && !hostLayer() && b.cleared() === 1, b.says.textContent);
+b.says.querySelector('button').click();
+ok('the line opens the host pages', (await until(() => hostLayer())) && !b.says.textContent.includes('Open the host pages'));
+b.follow.stop();
+
+const c = await live();
+const field = document.createElement('textarea');
+document.body.append(field);
+field.focus();
+c.node.state.enabled = true;
+ok('turned on elsewhere while somebody writes: the line, not the layer', (await until(() => c.says.textContent.includes('Open the host pages'))) && !hostLayer());
+c.follow.stop();
+document.activeElement = null;
+
+for (const [who, facts] of [['a tenant', { role: 'tenant' }], ['a remote host', { url: 'https://host.example:12001' }]]) {
+  const d = await live(facts);
+  d.press(true);
+  await new Promise((done) => setTimeout(done, 200));
+  ok(`${who}: the switch brings no host mode`, !hostLayer() && d.cleared() === 0);
+  d.follow.stop();
+}
 
 console.log(bad ? `\n${bad} FAILED, ${good} passed` : `\nall ${good} passed`);
 process.exit(bad ? 1 : 0);

@@ -60,7 +60,7 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 let win;
 let how = '';
 const node = new Node({
-  folder, bin: EXECUTOR, empty: packed('empty.sqlite', '.executor/empty.sqlite'), keeper: packed('ad4m-custody', '.executor/ad4m-custody'), version, universe: UNIVERSE, extra,
+  folder, bin: EXECUTOR, empty: packed('empty.sqlite', '.executor/empty.sqlite'), keeper: packed('ad4m-custody', '.executor/ad4m-custody'), version, commit, universe: UNIVERSE, extra,
   secret: () => { const p = passphrase(folder.key, safeStorage); how = p.how; return p; },
   tell: () => tell(),
   browse: (url) => outside(url),

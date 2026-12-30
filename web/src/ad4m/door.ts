@@ -21,6 +21,8 @@ import { CONNECT } from '../app/universe';
 import { addPort, dropPort, pokeAll } from '../engine/engine';
 import { onHostBack } from '../panels/hostOpen';
 import { closeHosting, mountHosting } from '../node/hostSurface';
+import { followHosting, type Follow } from '../node/hostFollow';
+import { layerOpen } from '../me/layer';
 import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
 import type { Rpc } from '../node/rpc';
@@ -238,8 +240,10 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     show();
   };
   /** Forgotten here first, whatever the node says. `false`: it did not answer, so it does not know yet. */
+  let hosting: Follow | undefined;
+  const unhost = () => (hosting?.stop(), closeHosting());
   const leave = async (): Promise<boolean> => {
-    closeHosting();
+    unhost();
     kept.forget();
     const [old, by] = [spaces, session];
     spaces = session = undefined;
@@ -256,7 +260,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   };
   /** The same node with another key, after it started again: nobody has to leave the level they are in. */
   const again = () => {
-    closeHosting();
+    unhost();
     spaces?.close();
     node?.close();
     if (node) dropPort(sourceOf(node.rpc.url, NODE));
@@ -322,12 +326,19 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       if (!back) addPort(itself, node);
       node.onRights = () => (show(), now.rights());
     }
-    if (node) void mountHosting(document.body, node.rpc, { url: node.rpc.url, carried: Boolean(host), onLeave: () => doorway.logOut() });
+    if (node) {
+      const { rpc } = node;
+      const at = { url: node.rpc.url, carried: Boolean(host) };
+      const mount = () => mountHosting(document.body, rpc, { ...at, onLeave: () => doorway.logOut() });
+      hosting?.stop();
+      hosting = followHosting(rpc, { ...at, mount, unmount: closeHosting, clear: () => layerOpen()?.close(), inCall: () => Boolean(doorway.inCall?.()), sayings: () => document.querySelector('body > .sayings') });
+      void mount();
+    }
     ready = true;
     spaces = now;
     now.onRefused(() => spaces === now && void tokenOver());
     node?.rpc.onRefused(() => node === beside && void tokenOver());
-    if (node) node.rpc.asked = (type, params, answer) => { if (type === JOIN || (type === MAKE.space && params.name !== PASSING && params.name !== DRAFT_NAME)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };
+    if (node) node.rpc.asked = (type, params, answer) => { hosting?.asked(type, params, answer); if (type === JOIN || (type === MAKE.space && params.name !== PASSING && params.name !== DRAFT_NAME)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };
     making.look();
     // Which spaces there are, before it is asked whether the one somebody is in is one of them.
     if (back) await Promise.race([list, new Promise((ok) => setTimeout(ok, 5000))]);

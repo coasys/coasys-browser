@@ -3,6 +3,9 @@
  * `{ id, result }` or `{ id, error }` back, and frames without an id are events. A line that breaks is
  * opened again. What was asked on the old one is answered as lost, never sent twice.
  */
+/** The close by which the node says that the token is over, or was never good. */
+const REFUSED = 1008;
+
 /** `lost`: it was sent, and the line broke before an answer came. Nobody knows whether it was done. */
 export interface RpcError { code: number; message: string; lost?: boolean }
 
@@ -24,13 +27,17 @@ export class Rpc {
   /** Told of every call and its answer, whoever makes it. */
   asked?: (type: string, params: Record<string, unknown>, answer: Promise<unknown>) => void;
   private over = false;
+  /** Why the node refused this token. While it is set no line is opened. */
+  private refused?: string;
+  private refusals = new Set<(why: string) => void>();
   private tries = 0;
 
   constructor(readonly url: string, private token: string | undefined) {
     this.open();
   }
   private open(): void {
-    const at = `${this.url.replace(/^http/, 'ws')}/api/v1/ws${this.token ? `?token=${encodeURIComponent(this.token)}` : ''}`;
+    const token = this.token;
+    const at = `${this.url.replace(/^http/, 'ws')}/api/v1/ws${token ? `?token=${encodeURIComponent(token)}` : ''}`;
     const ws = (this.ws = new WebSocket(at));
     let up = false;
     this.ready = new Promise((ok, no) => {
@@ -56,13 +63,19 @@ export class Rpc {
         else call.ok(frame.result);
       } else if (frame.type) for (const f of this.heard) f(frame.type, frame as Record<string, unknown>);
     };
-    ws.onclose = () => {
+    ws.onclose = (e?: CloseEvent) => {
       for (const call of this.waiting.values()) call.no({ code: 0, message: 'The connection closed before an answer came', lost: true });
       this.waiting.clear();
       if (up && !this.over) for (const f of this.turns) f(false);
+      // Of the token this line had: with another one by now the next line says what holds for that.
+      if (!this.over && e?.code === REFUSED && token === this.token) {
+        this.refused = e.reason || 'the token was refused';
+        for (const f of this.refusals) f(this.refused);
+        return;
+      }
       // One that never opened is refused, not lost: only a line that worked is worth another try.
       if (this.over || (!up && !this.tries)) return;
-      setTimeout(() => this.over || this.open(), Math.min(15_000, 500 * 2 ** this.tries++));
+      setTimeout(() => this.over || this.refused || this.open(), Math.min(15_000, 500 * 2 ** this.tries++));
     };
   }
 
@@ -142,9 +155,19 @@ export class Rpc {
     this.told = true;
     void this.call('events.watch', Object.fromEntries(types.map((t) => [t, null]))).catch(() => {});
   }
-  /** The next line opens with this token. */
+  /** Told when the node refuses the token, also when it has done so already. */
+  onRefused(refused: (why: string) => void): void {
+    this.refusals.add(refused);
+    if (this.refused) refused(this.refused);
+  }
+  /** The next line opens with this token. After a refusal it opens now. */
   renew(token: string): void {
+    const again = this.refused !== undefined && token !== this.token;
     this.token = token;
+    if (!again || this.over) return;
+    this.refused = undefined;
+    this.tries ||= 1;
+    this.open();
   }
   /** For the check: a line that breaks. */
   cut(): void {

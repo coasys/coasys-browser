@@ -34,7 +34,7 @@ import { doorway } from '../workspace/way';
 import type { Host } from '../machine/host';
 import { renewed } from './connectClient';
 import { Kept, LastHost, type Session } from './kept';
-import { quietly, showQuiet } from './quiet';
+import { REFUSED, quietly, showQuiet } from './quiet';
 import { connect as lineTo, readAddress } from './reader';
 import { Ad4mSpaces, sourceOf } from './spaces';
 import { Staying } from './staying';
@@ -147,6 +147,31 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   let due = false;
   const ears = new WeakMap<Staying, Proposing>();
   const clearQuiet = () => showQuiet($<HTMLElement>('.quiet'), { sentence: null, action: null }, () => {});
+  const sayRefused = (go: () => void) => showQuiet($<HTMLElement>('.quiet'), { sentence: REFUSED, action: BEGIN }, () => { clearQuiet(); go(); });
+  /** The session is over: nothing of it stays, no line is open, and one sentence says why. */
+  const ended = async (mine: Staying) => {
+    if (session !== mine) return;
+    dialog.close();
+    await run('', async () => (await leave(), `Your session ended. ${last.get() ? 'One press signs you in again.' : 'Connect again.'}`));
+    // Unless somebody signed in meanwhile.
+    if (!session && !signing) sayRefused(() => doorway.signIn());
+  };
+  /** The session whose renewal was tried after a refusal: once is all. */
+  let tried: Staying | undefined;
+  /** A line was closed for the token. The lines have stopped by themselves. */
+  const tokenOver = async () => {
+    const mine = session;
+    if (host) return;
+    // A token from the address has nothing to renew it.
+    if (!mine) return void (signing || sayRefused(() => doorway.begin()));
+    if (tried === mine) return;
+    tried = mine;
+    const token = mine.token;
+    await mine.renewNow().catch((e) => console.warn('not renewed:', e instanceof Error ? e.message : e));
+    // Renewed: the lines were given the new token, and open again.
+    if (mine.token && mine.token !== token) return void (tried = undefined);
+    await ended(mine);
+  };
   /** That node has let one wait. */
   let slow = false;
   /** It was there, and its line has been down for a while. */
@@ -300,6 +325,8 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     if (node) void mountHosting(document.body, node.rpc, { url: node.rpc.url, carried: Boolean(host), onLeave: () => doorway.logOut() });
     ready = true;
     spaces = now;
+    now.onRefused(() => spaces === now && void tokenOver());
+    node?.rpc.onRefused(() => node === beside && void tokenOver());
     if (node) node.rpc.asked = (type, params, answer) => { if (type === JOIN || (type === MAKE.space && params.name !== PASSING && params.name !== DRAFT_NAME)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };
     making.look();
     // Which spaces there are, before it is asked whether the one somebody is in is one of them.
@@ -330,7 +357,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     });
     mine.addEventListener('authstatechange', (e) => {
       if ((e as CustomEvent).detail !== 'unauthenticated' || session !== mine) return;
-      void run('', async () => (await leave(), `Your session ended. ${last.get() ? 'One press signs you in again.' : 'Connect again.'}`)).then(() => dialog.open || dialog.showModal());
+      void ended(mine);
     });
   };
   /** To the node of the session one has. It may be slow or away: then it is waited for, and nothing is forgotten. */

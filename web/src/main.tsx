@@ -32,7 +32,7 @@ import './how/ring.css';
 import './how/how.css';
 import './me/me.css';
 import { Listing, turn } from './panels/listing';
-import { SOURCE } from './map/mapviews';
+import { SOURCE, viewFact } from './map/mapviews';
 import { Ways, type Way } from './panels/viewswitch';
 import { Strip } from './panels/sift';
 import './panels/list.css';
@@ -726,6 +726,7 @@ const inspector = new Inspector({
   up: (id) => { if (namesIts(id) && !drawnBelow(id)) return undefined; const m = world.map(plane.current); const p = m?.by[m.at.get(id) ?? -1]; return m && p !== undefined && p >= 0 && p !== m.heap ? m.things[p]!.id : undefined; },
   below: (id) => (ONE ? askBelow(world, id, say) : undefined),
   follows: (id, field) => hang.lists(hang.kindOf(id) ?? '', field),
+  views: (id) => viewFact(map.offers(id)),
 });
 const aboutX = el('button', 'x', '×');
 aboutX.type = 'button';

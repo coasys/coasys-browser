@@ -1,0 +1,286 @@
+{
+ "name": "Project management",
+ "recordTypes": [
+  {
+   "name": "StateOfAffair",
+   "icon": "flag",
+   "description": "A goal: a sentence about the world as the team wants it. It is broken down into smaller goals until the leaves are day-sized work.",
+   "manifest": {
+    "version": "1",
+    "entities": {
+     "StateOfAffair": {
+      "extends": "WeNode",
+      "interpretationHint": "A goal, stored as a StateOfAffair node with modality \"intention\": a present-tense sentence describing the world as the team wants it to be. If it is true it is green; if not, it is broken down into smaller goals until the leaves are day-sized work. Always write modality \"intention\" for a goal. A belief, observation, vision or plan the speakers state is a node with that modality. A single task to do is a work item, not a goal.",
+      "extractable": true,
+      "properties": {
+       "title": {
+        "predicate": "soa://title",
+        "type": "string",
+        "required": true,
+        "identity": true,
+        "interpretationHint": "The state of affairs as one present-tense sentence, written as if already true."
+       },
+       "modality": {
+        "predicate": "soa://modality",
+        "type": "string",
+        "options": [
+         "belief",
+         "observation",
+         "intention",
+         "vision",
+         "plan",
+         "skill"
+        ],
+        "default": "intention",
+        "interpretationHint": "How the team holds it. Exactly one of: \"belief\", \"observation\", \"intention\", \"vision\", \"plan\" or \"skill\". \"intention\" for a goal the team wants to reach."
+       },
+       "description": {
+        "predicate": "soa://description",
+        "type": "string",
+        "control": "textarea",
+        "interpretationHint": "Why it matters and how the team will know it is true, in one or two sentences."
+       },
+       "status": {
+        "predicate": "soa://status",
+        "type": "string",
+        "options": [
+         "green",
+         "yellow",
+         "red",
+         "purple"
+        ],
+        "default": "red",
+        "interpretationHint": "Exactly one of: \"green\" (true in the world, done), \"yellow\" (small and day-sized, ready to pick up), \"red\" (not true yet, and not yet sized) or \"purple\" (an ongoing stream, not a milestone). \"red\" unless the speakers say otherwise."
+       },
+       "confidence": {
+        "predicate": "soa://confidence",
+        "type": "number",
+        "interpretationHint": "How sure the speakers are that it is true or can be made true, from 0 to 1. Leave empty when not said."
+       },
+       "priority": {
+        "predicate": "soa://priority",
+        "type": "number",
+        "interpretationHint": "Leave empty. The team sets it by hand; a bigger number is more important."
+       },
+       "assignee": {
+        "predicate": "soa://assignee",
+        "type": "string",
+        "interpretationHint": "Who carries this node, as the transcript names them. Empty when nobody does."
+       },
+       "tags": {
+        "predicate": "soa://tags",
+        "type": "string",
+        "interpretationHint": "Words that group nodes, separated by commas. Leave empty unless the speakers use them."
+       },
+       "source": {
+        "predicate": "soa://source",
+        "type": "string",
+        "interpretationHint": "Where the node came from, such as a call or a document. Leave empty."
+       }
+      },
+      "relations": {
+       "children": {
+        "target": "",
+        "cardinality": "many",
+        "containment": true,
+        "ordered": true,
+        "interpretationHint": "Smaller states of affairs, and work items, that together make this one true. Set by where a record is filed, not by name."
+       },
+       "supports": {
+        "predicate": "soa://rel_supports",
+        "target": "StateOfAffair",
+        "cardinality": "many",
+        "interpretationHint": "The nodes this one gives a reason to believe. Leave empty unless the speakers say so."
+       },
+       "contradicts": {
+        "predicate": "soa://rel_contradicts",
+        "target": "StateOfAffair",
+        "cardinality": "many",
+        "interpretationHint": "The nodes this one cannot be true together with."
+       },
+       "similar": {
+        "predicate": "soa://rel_similar",
+        "target": "StateOfAffair",
+        "cardinality": "many",
+        "interpretationHint": "The nodes that say nearly the same thing in other words."
+       },
+       "same": {
+        "predicate": "soa://rel_same",
+        "target": "StateOfAffair",
+        "cardinality": "many",
+        "interpretationHint": "The nodes that are this same state of affairs, written twice."
+       },
+       "requires": {
+        "predicate": "soa://rel_requires",
+        "target": "StateOfAffair",
+        "cardinality": "many",
+        "interpretationHint": "The nodes that must be true first. Reads from this node to the one it needs."
+       },
+       "enables": {
+        "predicate": "soa://rel_enables",
+        "target": "StateOfAffair",
+        "cardinality": "many",
+        "interpretationHint": "The nodes that become possible once this one is true."
+       },
+       "refines": {
+        "predicate": "soa://rel_refines",
+        "target": "StateOfAffair",
+        "cardinality": "many",
+        "interpretationHint": "The broader node this one makes more exact."
+       },
+       "blocks": {
+        "predicate": "soa://rel_blocks",
+        "target": "StateOfAffair",
+        "cardinality": "many",
+        "interpretationHint": "The nodes that cannot be true while this one is not."
+       }
+      },
+      "display": {
+       "label": "Goal",
+       "title": "title",
+       "summary": "description"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "WorkItem",
+   "icon": "check-square",
+   "description": "One piece of work under a goal. It moves across the Work flow and can link to an issue or pull request on any host.",
+   "manifest": {
+    "version": "1",
+    "entities": {
+     "WorkItem": {
+      "extends": "WeNode",
+      "interpretationHint": "A piece of work the speakers say needs doing and is not done yet: \"we need to…\", \"I will…\", \"someone should…\". Small enough for one person to take on in about a day or a few. A goal the team wants to reach is a goal, not a work item.",
+      "extractable": true,
+      "properties": {
+       "title": {
+        "predicate": "we://shape/cartridge-workitem/title",
+        "type": "string",
+        "required": true,
+        "identity": true,
+        "interpretationHint": "The work, as a short imperative that starts with a verb."
+       },
+       "description": {
+        "predicate": "we://shape/cartridge-workitem/description",
+        "type": "string",
+        "control": "textarea",
+        "interpretationHint": "What done looks like, in a sentence or two."
+       },
+       "priority": {
+        "predicate": "we://shape/cartridge-workitem/priority",
+        "type": "string",
+        "options": [
+         "urgent",
+         "high",
+         "medium",
+         "low"
+        ],
+        "default": "medium",
+        "interpretationHint": "Exactly one of: \"urgent\", \"high\", \"medium\" or \"low\". \"medium\" unless the speakers say otherwise."
+       },
+       "rank": {
+        "predicate": "we://shape/cartridge-workitem/rank",
+        "type": "number",
+        "interpretationHint": "Leave empty. The backlog sets the order by hand."
+       },
+       "size": {
+        "predicate": "we://shape/cartridge-workitem/size",
+        "type": "string",
+        "options": [
+         "S",
+         "M",
+         "L"
+        ],
+        "interpretationHint": "\"S\" is under a day, \"M\" is a few days, \"L\" is a week or more. Empty when not said."
+       },
+       "owner": {
+        "predicate": "we://shape/cartridge-workitem/owner",
+        "type": "string",
+        "interpretationHint": "Who took it on, as the transcript names them. Empty when nobody did."
+       },
+       "due": {
+        "predicate": "we://shape/cartridge-workitem/due",
+        "type": "string",
+        "control": "date",
+        "interpretationHint": "The date it should be done by, as YYYY-MM-DD. Empty when not said."
+       },
+       "link": {
+        "predicate": "we://shape/cartridge-workitem/link",
+        "type": "string",
+        "control": "url",
+        "interpretationHint": "The full address of the issue or pull request, on any host, when the speakers give one. Empty otherwise."
+       }
+      },
+      "relations": {},
+      "display": {
+       "label": "Work item",
+       "title": "title",
+       "summary": "owner"
+      }
+     }
+    }
+   }
+  }
+ ],
+ "workflows": [
+  {
+   "name": "Work",
+   "entities": [
+    "WorkItem"
+   ],
+   "hint": "How a piece of work goes from an idea to done.",
+   "states": [
+    {
+     "name": "Backlog",
+     "hint": "Planned under a node, not yet picked up."
+    },
+    {
+     "name": "Ready",
+     "hint": "Clear enough to start."
+    },
+    {
+     "name": "Doing",
+     "hint": "Somebody is working on it."
+    },
+    {
+     "name": "Review",
+     "hint": "Built, and waiting for a second pair of eyes."
+    },
+    {
+     "name": "Done",
+     "hint": "Reviewed and merged."
+    }
+   ],
+   "transitions": [
+    {
+     "from": "Backlog",
+     "to": "Ready",
+     "name": "Make ready"
+    },
+    {
+     "from": "Ready",
+     "to": "Doing",
+     "name": "Start"
+    },
+    {
+     "from": "Doing",
+     "to": "Review",
+     "name": "Ask for review"
+    },
+    {
+     "from": "Review",
+     "to": "Done",
+     "name": "Finish"
+    },
+    {
+     "from": "Review",
+     "to": "Doing",
+     "name": "Send back"
+    }
+   ]
+  }
+ ]
+}

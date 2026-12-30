@@ -3,5 +3,5 @@ import '@we/tokens/css';
 import '@we/tokens/css/fonts';
 import '@we/themes';
 
-export { injectDSInteropStyles } from '@we-src/dsInterop';
+export { injectDSInteropStyles } from '@we/host/interop';
 export { applyThemeVars, clearThemeVars, type DisplayPreferences, setDisplayPreferences } from '@we/themes/presets';

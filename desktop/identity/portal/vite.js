@@ -2,14 +2,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-// `@we/themes/presets`, from the checkout this app builds against. Node loads this file when the window is built.
+// `@we/themes/presets`, from npm. Node loads this file when the window is built.
 import {
   fontFaceProblem,
   parseOverrides,
   resolveDisplay,
   themeParametersToStyle,
   withDisplay,
-} from '../../../.we/packages/design-system/2-themes/dist/presets.js';
+} from '@we/themes/presets';
 
 /**
  * The identity window's policy: nothing but its own script, style and fonts, images only from itself

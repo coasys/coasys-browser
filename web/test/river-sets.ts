@@ -61,7 +61,7 @@ export function sets(way: Way): Set[] {
   const list: Set[] = [
     { key: 'affairs-flows', name: textOf(flows, 'NAME')!, dna: whole },
     ...[...bundles].map(([key, b]) => ({ key, name: textOf(b, 'NAME')!, dna: ofBundleTree(b) })),
-    ...WE.map((k) => ({ k, w: JSON.parse(read(`.we/bundles/${k}.bundle.json`)) as We & { name: string } })).map(({ k, w }) => ({ key: `we-${k}`, name: `WE: ${w.name}`, dna: ofWe(w) })),
+    ...WE.map((k) => ({ k, w: JSON.parse(read(`web/test/river/we/${k}.json`)) as We & { name: string } })).map(({ k, w }) => ({ key: `we-${k}`, name: `WE: ${w.name}`, dna: ofWe(w) })),
     ...made.filter((b) => b !== flows).map((b) => ({ key: String(b[1]), name: textOf(b, 'NAME')!, dna: ofBundleTree(b) })),
   ];
   const facts = said(way);

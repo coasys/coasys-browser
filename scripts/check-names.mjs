@@ -24,8 +24,8 @@ const DOORS = ['web/src/components/libraries/we.ts', 'web/src/appearance/we-them
 /** The types of what has none, for the compiler alone. */
 const TYPES = 'web/src/env.d.ts';
 const page = ['web/src', 'desktop'].flatMap((d) => readdirSync(`${root}${d}`, { recursive: true }).map((f) => `${d}/${f}`)).filter((f) => /\.(m?[jt]sx?|css|html)$/.test(f) && !/\/(node_modules|dist[\w-]*|out|wasm)\/|^desktop\/(identity\/|vite\.identity|test\/)/.test(f) && f !== TYPES);
-const WE = /(?:@we\/|@we-src\b|(?<![\w/])\.we\/|\/\.we\/)[\w./-]*/g;
-const loose = page.filter((f) => !DOORS.includes(f)).flatMap((f) => [...readFileSync(`${root}${f}`, 'utf8').matchAll(WE)].map((m) => `${f}: ${m[0].replace(/^\//, '')}`));
+const WE = /@we\/[\w./-]*/g;
+const loose = page.filter((f) => !DOORS.includes(f)).flatMap((f) => [...readFileSync(`${root}${f}`, 'utf8').matchAll(WE)].map((m) => `${f}: ${m[0]}`));
 ok(`WE is imported by ${DOORS.length} files of the page, and by no other`, loose.length === 0, loose);
 if (process.argv.includes('--we')) end();
 

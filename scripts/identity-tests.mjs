@@ -5,8 +5,7 @@
  *
  *   node scripts/identity-tests.mjs
  *
- * Vitest is a dev dependency of `desktop` (`cd desktop && pnpm install`). The checkout of coasys/we at the
- * commit in `scripts/setup.sh` has to be built first, so `@we/themes` and `@we/tokens` are there.
+ * Vitest, `@we/themes` and `@we/tokens` are dev dependencies of `desktop` (`cd desktop && pnpm install`).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -16,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const vitest = path.join(root, 'desktop/node_modules/.bin/vitest');
 if (!existsSync(vitest)) {
-  console.error('identity-tests: vitest is not installed. Run `cd desktop && pnpm install`, and scripts/setup.sh for coasys/we.');
+  console.error('identity-tests: vitest is not installed. Run `cd desktop && pnpm install`.');
   process.exit(1);
 }
 const run = spawnSync(vitest, ['run'], { cwd: path.join(root, 'desktop/identity/portal'), stdio: 'inherit' });

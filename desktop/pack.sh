@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 # First: when something fails below there is no file, and not the one of the last time.
 rm -rf desktop/out
-[ -e .we/package.json ] && [ -e .ad4m/connect-lib ] || scripts/setup.sh
+[ -e .ad4m/connect-lib ] || scripts/setup.sh
 [ -f web/src/wasm/engine_wasm_bg.wasm ] && [ -z "$ENGINE" ] || scripts/engine.sh
 (cd web && pnpm install --silent && node node_modules/vite/bin/vite.js build --logLevel error)
 cd desktop

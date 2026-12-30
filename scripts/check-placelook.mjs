@@ -3,19 +3,20 @@
  * bar, behind its map), read by We's own `Space` as We reads it, changed by the other one from the place's page and from its
  * card at home, taken away again, and not offered to who may only look.
  *
- *   PORT=… AD4M_WORLD=… LINK_BUNDLE=… node scripts/check-placelook.mjs [folder for pictures]      (the world of `people-world.mjs`)
+ *   PORT=… AD4M_WORLD=… LINK_BUNDLE=… WE_DIR=… node scripts/check-placelook.mjs [folder for pictures]      (the world of `people-world.mjs`, and `we-checkout.mjs`)
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
+import { weCheckout } from './we-checkout.mjs';
 
 const shots = process.argv[2];
 const { ok, end } = counter();
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const [mc, yc] = [world.mira, world.yuki].map((w) => new Ad4mClient(w.url, w.admin));
-const we = path.resolve(import.meta.dirname, '../.we');
+const we = weCheckout();
 
 /** We's own `Space`, bundled for this check. */
 async function ofWe() {

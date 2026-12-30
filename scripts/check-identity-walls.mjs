@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const IDENTITY = path.join(root, 'desktop/identity');
 
-/** The policy in coasys/we `packages/identity-portal/csp.txt` at the commit in `scripts/setup.sh`. */
+/** The policy in coasys/we `packages/identity-portal/csp.txt` at 0e712f95e. */
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; frame-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'";
 
 const SOURCE = /\.(?:[cm]?[jt]sx?|html|css)$/;

@@ -19,19 +19,13 @@ import type { Grip } from '../map/tilt';
 import { type Field, fieldOf, WORDS_FROM } from '../map/arrange';
 import { icon } from '../appearance/icon';
 import { tintOf } from '../appearance/look';
+import { Drag } from './drag';
+import { Known, type Link } from './known';
+import { Lines } from './lines';
+import { Stages } from './stages';
+import { Wheel } from './wheel';
 
-export interface Link {
-  child: string;
-  /** Centre of the child, from the parent's centre, in parent diameters (-0.5 .. 0.5). */
-  x: number;
-  y: number;
-  /** Diameter, or width, of the child in parent diameters. */
-  d: number;
-  /** How high it is for its width, when it is no circle. */
-  r?: number;
-  /** Its words are so much smaller. */
-  scale?: number;
-}
+export type { Link };
 
 /** What is written on a circle, and how it looks. `tone` is what can be done with it, `look` what it is. */
 export interface Label {
@@ -223,20 +217,6 @@ const HUGE = 8;
 const ASIDE_MS = 240;
 /** So wide the card of a thing is when one is in it. */
 const LARGE = 620;
-/** A line along corners, each a bit round. */
-function corners(way: [number, number, number?][], round: number): string {
-  const p = (n: number) => n.toFixed(4);
-  const pts = way.filter((q, i) => !i || Math.hypot(q[0] - way[i - 1]![0], q[1] - way[i - 1]![1]) > 1e-6);
-  let d = `M${p(pts[0]![0])} ${p(pts[0]![1])}`;
-  for (let i = 1; i < pts.length; i++) {
-    const [a, b, c] = [pts[i - 1]!, pts[i]!, pts[i + 1]];
-    const [la, lc] = [Math.hypot(b[0] - a[0], b[1] - a[1]), c ? Math.hypot(c[0] - b[0], c[1] - b[1]) : 0];
-    const r = c ? Math.min(round, la / 2, lc / 2) : 0;
-    d += `L${p(b[0] - ((b[0] - a[0]) / la) * r)} ${p(b[1] - ((b[1] - a[1]) / la) * r)}`;
-    if (c && r) d += `Q${p(b[0])} ${p(b[1])} ${p(b[0] + ((c[0] - b[0]) / lc) * r)} ${p(b[1] + ((c[1] - b[1]) / lc) * r)}`;
-  }
-  return d;
-}
 /** On a map a double press so many pixels beside a thing is for it. */
 const BESIDE = 14;
 
@@ -256,7 +236,8 @@ export class Plane {
   private d = 0;
   private raf = 0;
   private anim?: { t0: number; from: { x: number; y: number; k: number }; to: { x: number; y: number; k: number }; ms: number; done: () => void; /** To another level, and not only to make room on this one. */ way?: string[] };
-  private wheel = { dk: 1, dx: 0, dy: 0, x: 0, y: 0, idle: 0 as unknown as ReturnType<typeof setTimeout>, on: false };
+  private zoom: Wheel;
+  private hand: Drag;
   private mountQueue: string[] = [];
   private mountTimer = 0;
   private motion?: { from: string; to: string; frames: number[]; last: number };
@@ -278,20 +259,79 @@ export class Plane {
     private opts: PlaneOptions,
   ) {
     this.path = [world.root];
+    this.known = new Known(world);
+    this.stages = new Stages(this.world, {
+      edges: () => this.opts.edges(),
+      said: (id) => this.opts.said?.(id) ?? 0,
+      left: (id) => this.left(id),
+      side: (id) => this.side(id),
+      top: (id) => this.top(id),
+      foot: (id) => this.foot(id),
+      nav: () => this.nav,
+      vw: () => this.vw,
+      vh: () => this.vh,
+      d: () => this.d,
+      sides: () => this.sides(),
+    });
     this.el = document.createElement('div');
     this.el.className = 'plane';
     this.el.dataset.layers = opts.layers;
     const pane = document.createElement('div');
     pane.className = 'pane';
     host.append(this.el, pane);
-    this.string.setAttribute('viewBox', '-0.5 -0.5 1 1');
-    this.string.classList.add('strings');
-    this.sheet.className = 'paper';
-    this.el.append(this.string, this.sheet);
+    this.lines = new Lines(this.el, this.world, {
+      current: () => this.current,
+      d: () => this.d,
+      rest: () => this.rest,
+      pathKey: () => this.path.join('/'),
+      level: () => this.path.length,
+      held: () => this.shift,
+    });
     this.over.className = 'over';
     this.el.append(this.over);
     this.camera = this.el.animate([{ transform: 'none' }, { transform: 'none' }], { duration: 1, fill: 'both' });
     this.camera.pause();
+    this.zoom = new Wheel(this.host, this.world, {
+      current: () => this.current,
+      path: () => this.path,
+      moving: () => this.moving,
+      page: () => this.frames.get(this.path.join('/'))?.rect,
+      cut: () => { this.cut(); },
+      dropAnim: () => { this.anim = undefined; },
+      unstay: () => { this.el.classList.remove('staying'); },
+      stopMount: () => { clearTimeout(this.mountTimer); },
+      setMoving: (on) => { this.setMoving(on); },
+      wheelMotion: () => { this.motion = { from: this.current, to: 'wheel', frames: [], last: 0 }; },
+      kick: () => { this.kick(); },
+      cam: () => this.cam,
+      setCam: (cam) => { this.cam = cam; },
+      fit: () => this.fit(this.path),
+      seen: () => this.seen(this.path),
+      holds: () => this.holds?.() ?? false,
+      grip: (x, y) => this.tipped?.grip(x, y),
+      keep: (grip, scale, oy) => this.tipped?.keep(grip, scale, oy),
+      d: () => this.d,
+      vw: () => this.vw,
+      vh: () => this.vh,
+      nav: () => this.nav,
+      place: (path) => this.place(path),
+      go: (path) => { void this.go(path); },
+      awayMoved: () => { this.away = 'moved'; },
+      endMotion: () => { this.endMotion(); },
+      plan: () => { this.plan(); },
+      reduced: () => calm.matches,
+    });
+    this.hand = new Drag(this.world, {
+      path: () => this.path,
+      current: () => this.current,
+      frames: () => this.frames.values(),
+      k: () => this.cam.k,
+      d: () => this.d,
+      markPanned: () => (this.panned = true),
+      strings: () => { this.strings(); },
+      drawn: () => this.listeners.drawn,
+      ease: (change) => { this.ease(change); },
+    });
     this.resize = new ResizeObserver(() => this.measure());
     this.resize.observe(host);
     this.measure();
@@ -309,7 +349,7 @@ export class Plane {
     cancelAnimationFrame(this.moreTimer);
     cancelAnimationFrame(this.dealing);
     clearTimeout(this.mountTimer);
-    clearTimeout(this.wheel.idle);
+    this.zoom.clear();
     this.resize.disconnect();
     this.camera.cancel();
     this.host.removeEventListener('wheel', this.onWheel, true);
@@ -332,7 +372,7 @@ export class Plane {
     return [...this.path];
   }
   get moving(): boolean {
-    return Boolean(this.anim) || this.wheel.on;
+    return Boolean(this.anim) || this.zoom.turning();
   }
   /** The level the camera flies to, for as long as it does: a flight that was cut off leads nowhere. */
   get bound(): string[] | undefined {
@@ -340,7 +380,7 @@ export class Plane {
   }
   /** One may come to another level by this. When a level only makes room for something beside it, one does not. */
   get between(): boolean {
-    return Boolean(this.bound) || this.wheel.on;
+    return Boolean(this.bound) || this.zoom.turning();
   }
   counts(): Record<FrameState, number> {
     const n = { label: 0, preview: 0, live: 0 };
@@ -473,46 +513,15 @@ export class Plane {
   }
   private aside = '0 0 0 0';
 
-  /**
-   * Where a level is on the screen at rest: its middle, and how big. Without a panel it is as big as it was worked out. With one all of
-   * its things go into the part that is free: moved as little as can be, and smaller when they have to be.
-   */
   private stage(id: string): { x: number; y: number; k: number } {
-    const e = this.opts.edges();
-    const said = this.opts.said?.(id) ?? 0;
-    const [left, side, top] = [this.left(id), this.side(id), this.top(id) + said];
-    const under = this.nav + top;
-    if (this.world.hasContent(id)) return { x: (this.vw + left - side) / 2, y: under + (this.vh - under - this.foot(id)) / 2 + (this.world.scrolled?.(id) ?? 0), k: 1 };
-    const base = { x: (this.vw + e.left - e.right) / 2, y: (this.vh + this.nav + e.top - e.bottom) / 2 + (this.world.scrolled?.(id) ?? 0), k: 1 };
-    if (!left && !side && !top) return base;
-    const d = this.d;
-    const boxes = this.world.links(id).map((l) => [l.x - l.d / 2, l.y - (l.d * (l.r ?? 1)) / 2, l.x + l.d / 2, l.y + (l.d * (l.r ?? 1)) / 2].map((v) => v * d));
-    const paper = this.world.paper?.(id);
-    if (paper) boxes.push([paper.x - paper.w / 2, paper.y - paper.h / 2, paper.x + paper.w / 2, paper.y + paper.h / 2 + 50 / d].map((v) => v * d));
-    const map = this.world.extent?.(id);
-    if (map) boxes.push([-map.w / 2, -map.h / 2, map.w / 2, map.h / 2].map((v) => v * d));
-    // The card of a thing one is in stands in the middle, and is as wide as it is made.
-    if (!boxes.length) return { x: (this.vw + left - side) / 2, y: under + (this.vh - under) / 2, k: 1 };
-    const all = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...boxes.map((b) => b[i])));
-    // With the handles at their corners. Above and below there is room for these already.
-    const [x0, y0, x1, y1] = [all[0] - 8, all[1], all[2] + 24, all[3]];
-    const [west, east, north, south] = [left + e.left, this.vw - (side ? side + 16 : e.right), under + (said ? 16 : e.top), this.vh - e.bottom];
-    // What comes or goes while somebody looks does not move the picture, as long as all of it can be seen.
-    const key = `${this.sides()} ${said} ${d}`;
-    const had = this.stages.get(id);
-    if (had?.key === key && had.x + x0 * had.k >= west - 1 && had.x + x1 * had.k <= east + 1 && had.y + y0 * had.k >= north - 1 && had.y + y1 * had.k <= south + 1) return had;
-    const k = Math.max(0.35, Math.min(1, (east - west) / (x1 - x0), (south - north) / (y1 - y0)));
-    const hold = (v: number, from: number, to: number) => (from > to ? (from + to) / 2 : Math.max(from, Math.min(to, v)));
-    const now = { key, x: hold(base.x, west - x0 * k, east - x1 * k), y: hold(base.y, north - y0 * k, south - y1 * k), k };
-    this.stages.set(id, now);
-    return now;
+    return this.stages.stage(id);
   }
   /** The upper right corner of the free part of the window, in the pixels of the level: what can be done with the level itself hangs there. */
   corner(): { x: number; y: number } {
     const s = this.stage(this.current);
     return { x: Math.round((this.vw - this.side() - 14 - s.x) / s.k), y: Math.round((this.nav + this.top() - s.y) / s.k) };
   }
-  private stages = new Map<string, { key: string; x: number; y: number; k: number }>();
+  private stages: Stages;
   /** The camera that shows a frame at rest. */
   private fit(path: string[]): { x: number; y: number; k: number } {
     const at = this.place(path);
@@ -547,14 +556,10 @@ export class Plane {
     return at;
   }
 
+  private known: Known;
   private link(parent: string, child: string): Link {
-    // The last known link is kept, so a way out exists while the parent shows another view.
-    const key = `${parent}>${child}`;
-    const now = this.world.links(parent).find((l) => l.child === child);
-    if (now) this.known.set(key, now);
-    return now ?? this.world.spot?.(parent, child) ?? this.known.get(key) ?? { child, x: 0, y: 0, d: 0.3 };
+    return this.known.link(parent, child);
   }
-  private known = new Map<string, Link>();
 
   // ---- drawing ----
 
@@ -647,7 +652,7 @@ export class Plane {
         this.drop(f);
         this.frames.delete(key);
       }
-    this.string.style.zIndex = String(2 * this.path.length + 1);
+    this.lines.raise(2 * this.path.length + 1);
     this.sift();
     this.strings();
     for (const fn of this.listeners.drawn) fn();
@@ -923,80 +928,9 @@ export class Plane {
   }
   private easing?: Map<string, Link>;
   private easeEnd = 0;
-  /** Lines from what something belongs to, in its colour. They are drawn once per change, under the cards. */
-  private strings(): void {
-    const lines = this.world.lines?.(this.current) ?? [];
-    const by = new Map<string, string>();
-    const held = this.shift;
-    const at = new Map(this.world.links(this.current).map((l) => [l.child, held?.own.has(l.child) ? { ...l, x: l.x + held.x, y: l.y + held.y } : l]));
-    const p = (n: number) => n.toFixed(4);
-    const elbows = this.world.elbows?.(this.current);
-    const under = this.world.under?.(this.current);
-    const ways = this.world.ways?.(this.current);
-    for (const [a, b] of lines) {
-      const [from, to] = [at.get(a), at.get(b)];
-      if (!from || !to) continue;
-      const way = held?.own.has(a) || held?.own.has(b) ? undefined : ways?.get(b);
-      if (way) { by.set(a, `${by.get(a) ?? ''}${corners(way, 7 / this.d)}`); continue; }
-      if (under?.has(b) && to.y - (to.d * (to.r ?? 1)) / 2 > from.y + (from.d * (from.r ?? 1)) / 2) {
-        // One rail down the left edge of the branch, along each row, and into every card.
-        const q = (to.scale ?? 1) / this.d;
-        const [x0, y0, y1, x1] = [from.x - from.d / 2 + 9 * q, from.y + (from.d * (from.r ?? 1)) / 2, to.y - (to.d * (to.r ?? 1)) / 2, to.x - to.d / 2 + 16 * q];
-        by.set(a, `${by.get(a) ?? ''}M${p(x0)} ${p(y0)}V${p(y1 - 6 * q)}H${p(x1)}V${p(y1)}`);
-        continue;
-      }
-      // Out of the side that looks at it, and into the side that looks back.
-      const [dx, dy] = [to.x - from.x, to.y - from.y];
-      const [hf, ht] = [(from.d * (from.r ?? 1)) / 2, (to.d * (to.r ?? 1)) / 2];
-      const across = Math.abs(dy) < hf + ht + 14 / this.d;
-      const [x0, y0, x1, y1] = across ? [from.x + (Math.sign(dx) * from.d) / 2, from.y, to.x - (Math.sign(dx) * to.d) / 2, to.y] : [from.x, from.y + Math.sign(dy) * hf, to.x, to.y - Math.sign(dy) * ht];
-      const [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2];
-      if (elbows && !across) {
-        // Down from the parent, along the same rail for all of its row, and down to each.
-        const rail = from.y + Math.sign(dy) * (hf + 22 / this.d);
-        const turn = Math.min(8 / this.d, Math.abs(x1 - x0) / 2, Math.abs(y1 - rail)) || 0;
-        const [sx, sy] = [Math.sign(x1 - x0), Math.sign(dy)];
-        by.set(a, `${by.get(a) ?? ''}M${p(x0)} ${p(y0)}V${p(rail)}${turn ? `H${p(x1 - sx * turn)}Q${p(x1)} ${p(rail)} ${p(x1)} ${p(rail + sy * turn)}` : ''}V${p(y1)}`);
-        continue;
-      }
-      by.set(a, `${by.get(a) ?? ''}M${p(x0)} ${p(y0)}C${across ? `${p(mx)} ${p(y0)} ${p(mx)} ${p(y1)}` : `${p(x0)} ${p(my)} ${p(x1)} ${p(my)}`} ${p(x1)} ${p(y1)}`);
-    }
-    const paths = [...by].map(([a, d]) => `<path data-tint="${tintOf(this.world.label(a).hue)}" d="${d}"/>`);
-    for (const { from, to } of this.world.ghosts?.(this.current) ?? []) {
-      const h = to.d * (to.r ?? 1);
-      if (from) paths.push(`<path class="plan" d="M${p(from.x)} ${p(from.y)}L${p(to.x)} ${p(to.y)}"/>`);
-      paths.push(`<rect class="plan" x="${p(to.x - to.d / 2)}" y="${p(to.y - h / 2)}" width="${p(to.d)}" height="${p(h)}" rx="${p(12 / this.d)}"/>`);
-    }
-    const now = this.path.join('/') + this.d + this.rest + paths.join('');
-    if (now === this.string.dataset.now) return;
-    this.string.dataset.now = now;
-    this.string.style.setProperty('--px', String(1 / (this.d * this.rest)));
-    this.string.innerHTML = paths.join('');
-  }
-  /** What a level has under its things: the sheet a record's fields stand on. */
-  private ground(): void {
-    const sheet = this.world.paper?.(this.current);
-    this.sheet.hidden = !sheet;
-    this.sheet.style.zIndex = String(2 * this.path.length + 1);
-    if (sheet) {
-      const label = this.world.label(this.current);
-      const now = JSON.stringify([sheet, label.name, label.word, label.state, label.icon, this.d]);
-      if (now !== this.sheet.dataset.now) {
-        this.sheet.dataset.now = now;
-        this.sheet.dataset.tint = tintOf(label.hue);
-        this.sheet.style.cssText += `;left:${sheet.x * this.d}px;top:${sheet.y * this.d}px;width:${sheet.w * this.d}px;height:${sheet.h * this.d}px`;
-        this.sheet.innerHTML = '<span class="k"><em></em><span class="st"></span></span><b></b>';
-        this.sheet.querySelector('em')!.textContent = label.word ?? label.kind ?? '';
-        this.sheet.querySelector('b')!.textContent = label.name;
-        this.sheet.querySelector('.k')!.prepend(icon(label.icon));
-        const state = this.sheet.querySelector<HTMLElement>('.st')!;
-        state.textContent = label.state ?? '';
-        state.hidden = !label.state;
-      }
-    }
-  }
-  private sheet = document.createElement('div');
-  private string = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  private lines: Lines;
+  private strings(): void { this.lines.strings(); }
+  private ground(): void { this.lines.ground(); }
 
   // ---- the other side ----
 
@@ -1471,7 +1405,7 @@ export class Plane {
     const host = this.host.getBoundingClientRect();
     const x = ((box.x + box.width / 2 - host.left - this.vw / 2) / this.cam.k + this.cam.x) / this.d;
     const y = ((box.y + box.height / 2 - host.top - this.nav - (this.vh - this.nav) / 2) / this.cam.k + this.cam.y) / this.d;
-    this.known.set(`${this.current}>${id}`, { child: id, x, y, d: 0.11 });
+    this.known.remember(this.current, { child: id, x, y, d: 0.11 });
   }
 
   // ---- moving ----
@@ -1496,7 +1430,7 @@ export class Plane {
     const at = this.place(path);
     this.cut();
     this.growth?.end();
-    this.stages.delete(to);
+    this.stages.forget(to);
     this.world.heading?.(to);
     for (const fn of this.listeners.bound) fn(path);
     this.away = undefined;
@@ -1575,8 +1509,8 @@ export class Plane {
       if (this.motion.last) this.motion.frames.push(t - this.motion.last);
       this.motion.last = t;
     }
-    if (this.wheel.on) {
-      this.applyWheel();
+    if (this.zoom.turning()) {
+      this.zoom.apply();
       this.write();
     } else if (this.anim) {
       const a = this.anim;
@@ -1632,127 +1566,20 @@ export class Plane {
 
   // ---- input ----
 
-  private onWheel = (e: WheelEvent): void => {
-    const pinch = e.ctrlKey || e.metaKey;
-    // Also on the way into another level: the wheel does not stop one there.
-    if (this.world.stays?.(this.current)) return e.preventDefault(), e.stopPropagation();
-    // A plain wheel belongs to the entered frame where something under the pointer can use it.
-    if (!pinch && !this.wheel.on && !this.crossing && this.usesWheel(e)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    // On the way through the edge of a thing the wheel is not heard, nor the rest of the turn that brought one there: else the same turn
-    // would go on in the next one.
-    if (this.spent(e)) return;
-    // A page is left by Esc, by back and by the way at the top, and never by the wheel: also not at its end, and not by two fingers.
-    if (!this.wheel.on && !this.moving && this.world.hasContent(this.current)) return;
-    const unit = e.deltaMode === 1 ? 16 : 1;
-    const box = this.host.getBoundingClientRect();
-    this.wheel.x = e.clientX - box.left;
-    this.wheel.y = e.clientY - box.top;
-    this.wheel.dk *= Math.exp(-Math.max(-150, Math.min(150, e.deltaY * unit)) * (pinch && Math.abs(e.deltaY) < 40 ? 0.01 : 0.0022));
-    if (!this.wheel.on) {
-      this.wheel.on = true;
-      this.cut();
-      this.anim = undefined;
-      this.el.classList.remove('staying');
-      clearTimeout(this.mountTimer);
-      this.setMoving(true);
-      this.motion = { from: this.current, to: 'wheel', frames: [], last: 0 };
-    }
-    clearTimeout(this.wheel.idle);
-    this.wheel.idle = setTimeout(this.wheelEnd, 170);
-    this.kick();
-  };
+  private onWheel = (e: WheelEvent): void => { this.zoom.onWheel(e); };
 
   /** A view is open on the map: what is typed into it is kept, so no turn of the wheel leads to another place. Set by who draws the map. */
   holds?: () => boolean;
-  private usesWheel(e: WheelEvent): boolean {
-    // A view at its place is not in the frame. The wheel over it is for it, also at its end.
-    if (e.composedPath().some((n) => n instanceof HTMLElement && n.matches('.map-place .live'))) return true;
-    // One is in a page: it goes with the wheel, whatever of it is under the pointer, and also from the edge below it.
-    if (this.moving || !this.world.hasContent(this.current)) return false;
-    const rect = this.frames.get(this.path.join('/'))?.rect;
-    if (rect && !e.composedPath().includes(rect)) this.goes(rect)?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 16 : 1) });
-    return true;
-  }
-  /** What goes up and down of a page: itself, or, where a view has one big box in it that does, that one. */
-  private goes(rect: HTMLElement): Element | undefined {
-    const can = (n: Element) => n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY);
-    return can(rect) ? rect : [...rect.querySelectorAll('*')].filter((n) => n.clientHeight > rect.clientHeight / 2 && can(n)).sort((a, b) => b.clientWidth - a.clientWidth)[0];
-  }
-  /** The page one is in goes up and down with the keys too, before anything in it was pressed. After that Chrome does it itself. */
-  private turnPage(e: KeyboardEvent): boolean {
-    const by = { ArrowDown: 60, ArrowUp: -60, PageDown: 0.9, ' ': e.shiftKey ? -0.9 : 0.9, PageUp: -0.9, End: Infinity, Home: -Infinity }[e.key];
-    const rect = by !== undefined && !this.moving && document.activeElement === document.body && !document.querySelector('dialog[open], :popover-open') && this.world.hasContent(this.current) ? this.frames.get(this.path.join('/'))?.rect : undefined;
-    const box = rect && this.goes(rect);
-    if (!box) return false;
-    const to = Math.abs(by!) === Infinity ? (by! > 0 ? box.scrollHeight : 0) : box.scrollTop + (Math.abs(by!) < 1 ? by! * box.clientHeight : by!);
-    box.scrollTo({ top: to, behavior: calm.matches ? 'auto' : 'smooth' });
-    return true;
-  }
+  private turnPage(e: KeyboardEvent): boolean { return this.zoom.turnPage(e); }
 
   /** The ground of a map can be tipped. Then what is under the pointer is not where the flat one has it. */
   tipped?: { grip(x: number, y: number): Grip | undefined; keep(grip: Grip, scale: number, oy: number): { x: number; y: number } | undefined };
-  /** What the wheel holds, and where the pointer was: the same all the way in. */
-  private held?: { grip: Grip; x: number; y: number; at: string };
-  private applyWheel(): void {
-    const { dk, x, y } = this.wheel;
-    this.wheel.dk = 1;
-    const px = x - this.vw / 2;
-    const py = y - this.nav - (this.vh - this.nav) / 2;
-    const k0 = this.cam.k;
-    const rest = this.fit(this.path).k;
-    const k = Math.max(this.holds?.() ? Math.min(k0, rest * 0.8) : this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * this.most(), k0 * dk));
-    const at = this.current;
-    if (k <= k0 || !this.held || this.held.at !== at || Math.hypot(this.held.x - x, this.held.y - y) > 3) {
-      const grip = this.tipped?.grip(x, y);
-      this.held = grip && { grip, x, y, at };
-    }
-    this.cam = { x: this.cam.x + px / k0 - px / k, y: this.cam.y + py / k0 - py / k, k };
-    if (this.held) {
-      const now = this.seen(this.path);
-      const to = this.tipped?.keep(this.held.grip, this.span * now.k, now.y);
-      if (to) this.cam = { x: this.cam.x - (to.x - now.x) / k, y: this.cam.y - (to.y - now.y) / k, k };
-    }
-    // Out to all of a map one comes to its middle, from wherever one was.
-    if (k < k0 && k < rest * 2.2 && this.world.extent?.(this.current)) {
-      const whole = this.fit(this.path);
-      const by = Math.min(1, Math.max(0, (k0 - k) / Math.max(1e-9, k0 - rest)));
-      this.cam = { x: this.cam.x + (whole.x - this.cam.x) * by, y: this.cam.y + (whole.y - this.cam.y) * by, k };
-    }
-    if (k < k0 || this.world.extent?.(this.current)) this.cross(k > k0, rest);
-  }
-
-  private crossing?: { last: number; until: number };
   /**
    * Whether a turn of the wheel is still the one that took somebody through the edge of a level: it does nothing more.
    * A pause is one of the wheel, by when it was turned: a slow picture between two of its events is none.
    */
-  spent({ timeStamp: now }: WheelEvent): boolean {
-    if (!this.crossing) return false;
-    const quiet = now - this.crossing.last;
-    this.crossing.last = now;
-    // Where the camera stays there is nothing further to go to: the turn is over only when it stops.
-    if (this.moving || (quiet < 160 && (now < this.crossing.until || this.world.stays?.(this.current)))) return true;
-    this.crossing = undefined;
-    return false;
-  }
-  /** On a map one goes into what fills the window at once, and does not have to stop the wheel for it. Out of what gets small one goes from anywhere, one level for one turn. */
-  private cross(nearer: boolean, rest: number): void {
-    if (this.holds?.()) return;
-    const into = nearer ? this.world.crosses?.(this.current, this.cam.x / this.d, this.cam.y / this.d, this.d * this.cam.k) : undefined;
-    const out = !nearer && this.path.length > 1 && this.cam.k < rest * 0.72;
-    if (!into && !out) return;
-    clearTimeout(this.wheel.idle);
-    this.wheel.on = false;
-    this.wheel.dk = 1;
-    this.held = undefined;
-    const now = performance.now();
-    this.crossing = { last: now, until: now + 1600 };
-    void this.go(into ? [...this.path, into] : this.path.slice(0, -1));
-  }
-  /** So near one may go: on a map until a single point of it fills the window. */
-  private most = (): number => Math.max(14, this.world.extent?.(this.current)?.near ?? 0);
+  spent(e: WheelEvent): boolean { return this.zoom.spent(e); }
+
   /** From where somebody looks at the level one is at, when that is not from where everybody does at first. */
   eye(): { x: number; y: number; k: number } | undefined {
     return this.away ? { x: this.cam.x / this.d, y: this.cam.y / this.d, k: this.cam.k } : undefined;
@@ -1770,7 +1597,7 @@ export class Plane {
     if (this.world.stays?.(this.current)) return;
     const rest = this.fit(this.path).k;
     this.away = 'moved';
-    this.fly({ ...this.cam, k: Math.max(rest * 0.8, Math.min(rest * this.most(), this.cam.k * by)) }, this.current, this.current, undefined, ASIDE_MS);
+    this.fly({ ...this.cam, k: Math.max(rest * 0.8, Math.min(rest * this.zoom.most(), this.cam.k * by)) }, this.current, this.current, undefined, ASIDE_MS);
   }
   /** The camera goes to a place of the level, so many times nearer than at rest. */
   toward(x: number, y: number, by: number): void {
@@ -1784,46 +1611,6 @@ export class Plane {
   }
   /** What the host draws itself and is a thing of the level: by where it was pressed. */
   drawnAt?: (e: MouseEvent, /** So many pixels beside it are for it too. */ near?: number) => string | undefined;
-
-  /** The wheel stopped: enter what fills the screen, leave what has become small, or stay. */
-  private wheelEnd = (): void => {
-    this.wheel.on = false;
-    this.held = undefined;
-    const rest = this.fit(this.path).k;
-    if (this.holds?.()) {
-      this.away = 'moved';
-      this.endMotion();
-      return this.plan();
-    }
-    if (this.cam.k < rest * 0.72 && this.path.length > 1) {
-      void this.go(this.path.slice(0, -1));
-      return;
-    }
-    const crossed = this.world.crosses?.(this.current, this.cam.x / this.d, this.cam.y / this.d, this.d * this.cam.k);
-    let path = crossed ? [...this.path, crossed] : this.path;
-    for (; !crossed; ) {
-      const next = this.world.links(path[path.length - 1]).find((l) => {
-        const at = this.place([...path, l.child]);
-        const r = (this.d / 2) * at.s * this.cam.k;
-        const far = Math.hypot(at.x - this.cam.x, at.y - this.cam.y) * this.cam.k;
-        return r > Math.min(this.vw, this.vh) * 0.4 && far < r;
-      });
-      if (!next) break;
-      path = [...path, next.child];
-    }
-    if (path !== this.path) {
-      void this.go(path);
-      return;
-    }
-    if (this.world.hasContent(this.current)) {
-      // A template is only used at scale 1.
-      void this.go(this.path);
-      return;
-    }
-    this.away = 'moved';
-    this.endMotion();
-    this.plan();
-  };
 
   /** What the host drew into a circle to be used: an editor, the actions on the rim. */
   // By the way the press came: what was pressed may be gone from its box by now, and then it says no longer where it was.
@@ -1921,42 +1708,10 @@ export class Plane {
   private panned = false;
   /** Take a thing and put it elsewhere: what is in it comes along. */
   private drag(e: PointerEvent, f: Frame): void {
-    const start = { x: e.clientX, y: e.clientY };
-    const level = this.path.length;
-    const own = new Set([f.id, ...(this.world.hangs?.(this.current, f.id) ?? [])]);
-    const here = this.path.join('/');
-    const all = [...this.frames.values()].filter((g) => g.path.length > level && own.has(g.path[level]) && g.path.slice(0, level).join('/') === here).map((g) => ({ g, x: g.x, y: g.y }));
-    let moved = false;
-    const move = (m: PointerEvent) => {
-      const [dx, dy] = [m.clientX - start.x, m.clientY - start.y];
-      if (!moved && Math.hypot(dx, dy) < 5) return;
-      if (!moved) f.el.classList.add('held');
-      moved = this.panned = true;
-      for (const { g, x, y } of all) {
-        [g.x, g.y] = [x + dx / this.cam.k, y + dy / this.cam.k];
-        g.el.style.transform = `translate(${g.x}px, ${g.y}px) scale(${g.s / g.size})`;
-      }
-      this.shift = { own, x: dx / this.cam.k / this.d, y: dy / this.cam.k / this.d };
-      this.strings();
-      for (const fn of this.listeners.drawn) fn();
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-      this.shift = undefined;
-      if (!moved) return;
-      f.el.classList.remove('held');
-      const at: [number, number] = [f.x / this.d, f.y / this.d];
-      for (const { g } of all) g.x = NaN;
-      this.ease(() => this.world.move?.(this.current, f.id, at));
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+    this.hand.drag(e, f);
   }
   /** What is in the hand now, and how far: its lines go with it. */
-  private shift?: { own: Set<string>; x: number; y: number };
+  private get shift() { return this.hand.held(); }
   /** Whoever draws a map says whether a press is for a thing on it: then the hand has that, and not the map. */
   grab?: (e: PointerEvent) => boolean;
   /** Something was taken with the hand: the press that ends it is none on a thing. */

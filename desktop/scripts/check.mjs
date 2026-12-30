@@ -84,7 +84,7 @@ else {
 let words;
 if (IDENTITY) {
   await shot('01-who');
-  const made = await ceremony(app, page, 'Make a new identity', { shot: (box, n) => shots && box.screenshot({ path: `${shots}/01-identity-${n}.png` }) });
+  const made = await ceremony(app, page, 'Make a new ID', { shot: (box, n) => shots && box.screenshot({ path: `${shots}/01-identity-${n}.png` }) });
   words = made.words;
   const me = await until(async () => { const s = await rpc(page, 'identity.status'); return s.did && s; });
   ok('an identity is made in a window of its own: 12 words, two of them asked for, a passphrase', words?.length === 12 && /^did:scid:/.test(me?.did ?? ''), made.seen);
@@ -452,7 +452,7 @@ if (words) {
   const kv = new DatabaseSync(path.join(there, '.coasys-browser-dev/node/ad4m/languages', speaks, 'language-kv.sqlite'));
   kv.prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(`agent-${mine}`, JSON.stringify({ ...profile, proof: { ...profile.proof, record } }));
   kv.close();
-  const back = await ceremony(app, page, 'Bring one back', { words, shot: (box, n) => shots && box.screenshot({ path: `${shots}/16-back-${n}.png` }) });
+  const back = await ceremony(app, page, 'Restore your ID', { words, shot: (box, n) => shots && box.screenshot({ path: `${shots}/16-back-${n}.png` }) });
   const it = await until(async () => { const s = await rpc(page, 'identity.status'); return s.did && s; });
   ok('an identity is brought back with its words on an empty computer', it?.did === JSON.parse(readFileSync(path.join(HOME, 'did.json'), 'utf8')), [back.seen, it?.did]);
   ok('no other computer is ticked to be locked out, and it says what a tick does', back.ticks.length > 0 && back.ticks.every((x) => x.of > 0 && x.ticked === 0 && /They all stay/.test(x.text) && /locked out/.test(x.text)), back.ticks);
@@ -470,14 +470,14 @@ if (words) {
   await node('machine|Copy');
   await answers(app, { open: path.join(HOME, 'all.copy'), button: 0 });
   await app.evaluate(({ app }) => { app.relaunch = () => { globalThis.again = true; }; });
-  await act('Bring a copy back', 'Choose the file');
+  await act('Restore a copy', 'Choose the file');
   await page.locator('.layer[open] .sheet .edit input[type=password]').fill('not the password at all');
   await page.keyboard.press('Enter');
   await page.locator('.layer[open] .sheet .edit button.danger').click();
   ok('a copy with a wrong password changes nothing', await until(async () => /password is another one/.test(await page.locator('.layer[open] .sheet main').innerText()), 60_000), await page.locator('.layer[open] .sheet main').innerText());
   await until(async () => page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running')), 60_000);
   await page.waitForTimeout(1500);
-  await act('Bring a copy back', 'Choose the file');
+  await act('Restore a copy', 'Choose the file');
   await page.locator('.layer[open] .sheet .edit input[type=password]').fill(PASS);
   await page.keyboard.press('Enter');
   const gone = new Promise((r) => app.on('close', r));

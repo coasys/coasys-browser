@@ -24,7 +24,7 @@ for the tab, and can be looked into from outside (`window.browser`).
 
 ## Without a node
 
-What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts/units.mjs`, the build, `check.mjs` and `check-harm.mjs`.
+What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts/units.mjs`, `scripts/copy-check.mjs` (the Coasys ID term list in the strings, with `--self` for its own words), the build, `check.mjs` and `check-harm.mjs`.
 
     (cd web && pnpm exec tsc --noEmit)
     cargo test; node scripts/units.mjs
@@ -46,7 +46,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     PORT=4179 node scripts/check-theme.mjs                        # any theme after any other, against a fresh page, and a space as a map
     node scripts/check-names.mjs                                  # no file outside the adapters names a call of the executor
     node scripts/check-me.mjs                                     # Me over the page, with nothing invented
-    node scripts/check-id-window.mjs                              # master-key acts open the identity page, or a code for the phone
+    node scripts/check-id-window.mjs                              # master-key acts open the Coasys ID page, or a code for the phone
     node scripts/check-one-watch.mjs                              # one events.watch on a line: only web/src/node/rpc.ts calls it
 
 `check-names.mjs` is not in CI, and four of its eight parts are red (29 Dec 2026): `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,

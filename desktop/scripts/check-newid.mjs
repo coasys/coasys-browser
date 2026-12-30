@@ -86,11 +86,11 @@ const see = (p, name) => shots && p.screenshot({ path: `${shots}/${name}.png` })
 
 /** From the press to the words written and confirmed: the window of the identity then waits for the browser. */
 async function begin() {
-  const [box] = await Promise.all([app.waitForEvent('window', { timeout: 15_000 }), page.locator('[data-act="Make a new identity"]').first().click()]);
+  const [box] = await Promise.all([app.waitForEvent('window', { timeout: 15_000 }), page.locator('[data-act="Make a new ID"]').first().click()]);
   await box.setViewportSize({ width: 520, height: 900 });
   let words;
   await until(async () => {
-    if (await box.getByText('Go on in your browser').count()) return true;
+    if (await box.getByText('Continue in your browser').count()) return true;
     const shown = await box.locator('div.word').allInnerTexts();
     if (shown.length === 12) { words = shown.map((w) => w.replace(/^\s*\d+\s*/, '').trim()); await box.locator('input[type=checkbox]').check(); await box.locator('button', { hasText: 'Continue' }).click(); await box.waitForTimeout(300); }
     else if ((await box.locator('input[type=text]').count()) === 2) { const l = (await box.locator('label').allInnerTexts()).map((t) => Number(/\d+/.exec(t)[0])); for (const i of [0, 1]) await box.locator('input[type=text]').nth(i).fill(words[l[i] - 1]); await box.locator('button', { hasText: 'Confirm' }).click(); await box.waitForTimeout(300); }
@@ -110,7 +110,7 @@ const space = await rpc(page, 'perspective.create', { name: 'Before' });
 
 // ---- she stops on the page ----
 let { box } = await begin();
-ok('after the words the window says to go on in the browser', await box.getByText('Go on in your browser').isVisible(), await box.locator('body').innerText());
+ok('after the words the window says to go on in the browser', await box.getByText('Continue in your browser').isVisible(), await box.locator('body').innerText());
 ok('and the words are gone from the window', (await box.locator('input, .word').count()) === 0 && (await box.locator('h1').count()) === 1, await box.locator('body').innerText());
 await see(box, '1-go-on-in-your-browser');
 let [url] = (await until(async () => { const l = await opened(); return l.length && l; })) ?? [];
@@ -132,7 +132,7 @@ await page.reload();
 await toSettings(page);
 await choose(page, 'Identity');
 await page.waitForTimeout(800);
-ok('in the settings, under “Your identity”, one can be made', (await page.locator('.layer[open] .sheet main [data-act="Make a new identity"]').count()) === 1, await page.locator('.layer[open] .sheet main').innerText());
+ok('in the settings, under “Your ID”, one can be made', (await page.locator('.layer[open] .sheet main [data-act="Make a new ID"]').count()) === 1, await page.locator('.layer[open] .sheet main').innerText());
 await see(page, '1-later');
 
 // ---- the whole way ----

@@ -16,11 +16,14 @@ export function together(mine: Going, others: Going[], can: boolean): Going {
 /** A choice after all there were. */
 export const after = (how: Way, mine: Going, others: Going[]): Going => ({ how, turn: Math.max(mine.turn, ...others.map((o) => o.turn)) + 1 });
 
-/** What stands at the switch. `carries`: what the space says it can carry a call with. `silent`: nothing came through the node. */
-export function wayWords(how: Way, carries: string[], silent: boolean, wished?: 'mine' | 'theirs'): { via: boolean; viaFixed: boolean; viaSays: string; viaNo: string; viaGrey: string } {
+/**
+ * What stands at the switch. `carries`: what the space says it can carry a call with. `silent`: nothing came through the node.
+ * `served`: whether the node serves everybody who is in the call, as far as it has said.
+ */
+export function wayWords(how: Way, carries: string[], silent: boolean, wished?: 'mine' | 'theirs', served?: boolean): { via: boolean; viaFixed: boolean; viaSays: string; viaNo: string; viaGrey: string } {
   const via = how === 'relay';
-  const here = carries.includes('relay') || carries.includes('shut');
-  const why = !here ? 'Only when everybody is at the same host' : !carries.includes('signals') ? 'This space carries no signals, so there is no direct way.' : '';
+  const here = (carries.includes('relay') || carries.includes('shut')) && served !== false;
+  const why = !here ? 'Only when everybody in the call is at the same host' : !carries.includes('signals') ? 'This space carries no signals, so there is no direct way.' : '';
   const no = carries.includes('shut') ? 'This host can not carry a call: its address for sound and pictures can not be reached from outside.' : silent ? 'No sound and no picture came through this node.' : '';
   return { via, viaFixed: Boolean(why), viaGrey: why, viaSays: [via ? 'Through the host.' : 'Directly between you.', why || (via ? '' : no)].filter(Boolean).join(' '), viaNo: via || !wished ? '' : wished === 'theirs' ? 'Somebody in the call goes directly, so all of you do.' : 'It stays direct.' };
 }

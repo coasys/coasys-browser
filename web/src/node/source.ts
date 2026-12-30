@@ -18,7 +18,7 @@ import { ASK } from '../ad4m/asks';
 import { type Because, may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
 import { linkLanguage } from './links';
-import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta, NODE, asHost, NOUNS, type NounMeta, PASSES, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE, JOIN } from './description';
+import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, SERVES, DNA, type FieldMeta, NODE, asHost, NOUNS, type NounMeta, PASSES, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE, JOIN } from './description';
 import { DEEDS, EVENTS, heard, type Own, READS } from './own';
 import type { Finder, Step } from '../ad4m/found';
 import type { Agents } from '../agent/port';
@@ -56,6 +56,8 @@ export interface Writer {
   step(uuid: string, run: string, to: string, /** Words that go with it. */ says?: string): Promise<unknown>;
   /** What a call can go by in this space, for this caller. */
   carries(uuid: string): Promise<string[]>;
+  /** Whether this node can pass on a call of these agents. A node that can not be asked says yes: `carries` then went by all members. */
+  serves(uuid: string, dids: string[]): Promise<boolean>;
   /** Whether this caller may know who is in it. */
   knows(uuid: string): boolean;
   /**
@@ -210,10 +212,23 @@ export class NodeSource implements PageSource {
     carries: async (uuid) => {
       const can = (name: string) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, uuid).open;
       if (!can(CALLS)) return [];
-      const have = await Promise.all(Object.entries(CARRIES).map(async ([by, read]) => (can(read) && (await this.rpc.call(read, { uuid }).catch(() => false)) === true ? by : '')));
+      const yes = async (read: string, params: Record<string, unknown>) => can(read) && (await this.rpc.call(read, params).catch(() => false)) === true;
+      const signals = await yes(CARRIES.signals, { uuid });
+      // Where one hears who is in a call, the call goes by them (`serves`), and here it is enough that the node can carry for me. A
+      // node that can not be asked that, and a space without signals, go by all members.
+      const forMe = signals && this.caller.did && can(SERVES) ? await this.rpc.call(SERVES, { uuid, dids: [this.caller.did] }).then((r) => r === true, () => undefined) : undefined;
+      const have = [signals ? 'signals' : '', (forMe ?? (await yes(CARRIES.relay, { uuid }))) ? 'relay' : ''];
       // Everybody is at this node, and it can not pass their call on: they go from person to person.
       if (have.includes('relay') && (await this.rpc.call(PASSES, {}).then((s) => shut(s as Passing, this.rpc.url), () => false))) have[have.indexOf('relay')] = 'shut';
       return have.filter(Boolean);
+    },
+    serves: async (uuid, dids) => {
+      if (!MAP.methods[SERVES] || !may(SERVES, MAP.methods[SERVES], this.caller, uuid).open) return true;
+      return this.rpc.call(SERVES, { uuid, dids }).then((r) => r === true, (e: RpcError) => {
+        if (e.lost) throw e;
+        // An older host. Anything else that goes wrong is no yes.
+        return /unknown type/i.test(e.message ?? '');
+      });
     },
     renames: (uuid) => Boolean(MAP.methods[RENAME]) && may(RENAME, MAP.methods[RENAME], this.caller, uuid).open,
     rename: (uuid, name) => this.rpc.call(RENAME, { uuid, name }),

@@ -2,7 +2,7 @@
  * Calls at a place. One is offered where the `CAN` has an action that makes a call here (its shape has
  * the interface the call view is FOR: a call has the same form as any event, so its form alone says
  * nothing) and the space says how it can carry one: by signals between people, or by this executor when
- * everybody is at it.
+ * it serves everybody in the call.
  *
  * The call, when it began and ended and who came to it are records, written through the CAN like any other.
  * Who is in it now is something else. Where the space carries signals the source tells who is at the call
@@ -21,7 +21,7 @@ import { answerTo, engine, near, open, page, part, send, textOf, type Tree, watc
 import { Connection, noWay } from './ice';
 import { coded } from '../workspace/levels';
 import { whoIs } from '../kinds/names';
-import { presentIn } from './present';
+import { everybody, presentIn } from './present';
 import type { Place } from '../panels/side';
 import { Lobby, looksFirst } from './lobby';
 import { beginsAt, talkAt } from '../kinds/talk';
@@ -51,6 +51,8 @@ export type Media = (source: string, room: string, carries: string[], own: Promi
 const LOOK = 60_000;
 const EMPTY = 6000;
 const AROUND = 'around:';
+/** Whether the node serves some agents, asked of the source with their keys behind it. */
+const SERVED = 'serves:';
 /** So many of the last lines stand under a call. All of them are at its record. */
 const LINES = 6;
 /** The call one was in when the page went away, kept in this tab. */
@@ -92,7 +94,7 @@ const SPOKE = 50;
 export interface Live { source: string; id: string; place: string; on: boolean; /** What is heard now and is not a line yet. */ now: string }
 
 interface Here { place: Place; action: Offered; carries: string[]; words: { started: string; ended: string; present: string }; live?: Tree }
-type In = Here & { id: string; since: number; /** The calls that could be read here when I went in: it was seen then which of them ran. */ knew: Set<string>; /** The node has the record with me in it, or has said no. Till then there is no sound. */ made?: Promise<Went | undefined>; way: string[]; own: Devices; session?: MediaSession; note: string; how: Going['how']; /** The number of the choice that is about. */ turn: number; /** Nothing came through the node. */ silent?: boolean; /** It was to go through the node, and that can not be: by my node, or by somebody else in it. */ wished?: 'mine' | 'theirs'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; /** Nothing comes over the relay, and there is no other way. */ dead?: boolean; asked?: string; no?: string; /** Whether it was read when it was looked at last, and whether that went wrong. */ read?: string; said: Transcript; /** The newest line there is, and it while it is new. */ newest?: string; latest?: string; fades?: ReturnType<typeof setTimeout>; /** Another call was going on here, and this one is to be another. */ apart?: boolean; view: ReturnType<CallWindow['mount']>; stop: () => void };
+type In = Here & { id: string; since: number; /** The calls that could be read here when I went in: it was seen then which of them ran. */ knew: Set<string>; /** The node has the record with me in it, or has said no. Till then there is no sound. */ made?: Promise<Went | undefined>; way: string[]; own: Devices; session?: MediaSession; note: string; how: Going['how']; /** The number of the choice that is about. */ turn: number; /** Nothing came through the node. */ silent?: boolean; /** Whether the node serves everybody who is in the call: what it said last. */ served?: boolean; /** Who has said by signals that they are in it. */ heard: Set<string>; /** It was to go through the node, and that can not be: by my node, or by somebody else in it. */ wished?: 'mine' | 'theirs'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; /** Nothing comes over the relay, and there is no other way. */ dead?: boolean; asked?: string; no?: string; /** Whether it was read when it was looked at last, and whether that went wrong. */ read?: string; said: Transcript; /** The newest line there is, and it while it is new. */ newest?: string; latest?: string; fades?: ReturnType<typeof setTimeout>; /** Another call was going on here, and this one is to be another. */ apart?: boolean; view: ReturnType<CallWindow['mount']>; stop: () => void };
 
 /** The place a call is at: the end of the way that is said with it. */
 const lastOf = (way?: string): string | undefined => { try { const all = JSON.parse(way ?? '') as unknown; return Array.isArray(all) ? String(all.at(-1) ?? '') : undefined; } catch { return undefined; } };
@@ -533,7 +535,7 @@ export class Calls {
     const heard = near(source, () => (this.others(now), this.agree(now)));
     const looks = setInterval(() => (this.agree(now), void this.meet(now), (now.waits.size || now.read || !now.session?.others().length) && this.fill()), 2000);
     const hears = () => (heard(), clearInterval(looks));
-    const now: In = { ...here, since: Date.now(), knew: new Set([id, ...(this.unended(here)?.[3] ?? []).map((r) => String(r[1]))]), waits: new Map(), ...this.begins(here, id), way, said, place: { ...here.place, name }, id, own, note: '', made: answerTo(source, answer), apart, view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
+    const now: In = { ...here, since: Date.now(), knew: new Set([id, ...(this.unended(here)?.[3] ?? []).map((r) => String(r[1]))]), waits: new Map(), heard: new Set(), ...this.begins(here, id), way, said, place: { ...here.place, name }, id, own, note: '', made: answerTo(source, answer), apart, view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
     this.coming = undefined;
     this.toldOn = undefined;
@@ -566,6 +568,8 @@ export class Calls {
       return own.outgoing();
     })();
     ready.catch(() => {});
+    await this.decides(now);
+    if (this.in !== now) return;
     await this.line(now, ready);
     if (this.in !== now) return;
     // After the session, which writes into the same status when it begins.
@@ -585,13 +589,14 @@ export class Calls {
   }
 
   /**
-   * All have to go one way. A node thinks that everybody is at it as long as it has not heard of the others: then one goes by
+   * All have to go one way. Who has not heard of the others thinks that the node serves all who are in the call: then one goes by
    * its relay and the other from person to person, and they never meet. So each says which way they go. The way from person to
    * person is there for everybody: one who goes it takes the others along, and so does one who is in the call and not on the relay.
    * A node may also say that it passes the call on and nobody gets to it from outside. Then nothing comes, and they go the other way too.
    */
   private agree(now: In): void {
     if (this.in !== now || !now.session || this.joining) return;
+    this.serves(now);
     const there = this.ways(now.place, now.id);
     const next = together(now, there.map((w) => w.going), this.can(now));
     if (next.how !== now.how) return this.over(now, next, now.how === 'relay' && now.turn > 0 && next.turn === now.turn ? 'theirs' : undefined);
@@ -613,7 +618,26 @@ export class Calls {
     });
   }
   /** Whether my node can carry it, as far as that is known. */
-  private can = (at: { carries: string[]; silent?: boolean }): boolean => !at.carries.includes('signals') || (at.carries.includes('relay') && !at.silent);
+  private can = (at: { carries: string[]; silent?: boolean; served?: boolean }): boolean => !at.carries.includes('signals') || (at.carries.includes('relay') && !at.silent && at.served !== false);
+  /** Whether my node serves everybody who is in the call now. Till it has answered for those, what it said before holds. */
+  private serves(at: In): boolean | undefined {
+    if (!at.carries.includes('signals') || !at.carries.includes('relay')) return undefined;
+    const { source, me } = at.place;
+    const call = open(source, at.id);
+    const who = everybody(me!, call ? this.present(source, call, at.words).who : [], call ? this.listed(call, at.words) : [], open(source, AROUND), at.id, at.heard);
+    const said = part(open(source, SERVED + JSON.stringify(who)) ?? node(''), 'SERVED')?.[1];
+    if (said !== undefined && Boolean(said) !== at.served) (at.served = Boolean(said)), this.changed();
+    return said === undefined ? undefined : Boolean(said);
+  }
+  /** Before the line is opened: which way it goes, by the node's first answer. Without one in time it goes from person to person. */
+  private async decides(now: In): Promise<void> {
+    if (!now.carries.includes('signals') || !now.carries.includes('relay')) return;
+    let said: boolean | undefined;
+    for (const since = Date.now(); this.in === now && (said = this.serves(now)) === undefined && Date.now() - since < ANSWERS; ) await new Promise((r) => setTimeout(r, 50));
+    if (this.in !== now) return;
+    now.served = said ?? false;
+    Object.assign(now, this.begins(now, now.id));
+  }
   /** Who joins goes the way the others go. */
   private begins(here: Here, id: string): Going {
     const can = this.can(here) && ['relay', 'shut'].some((c) => here.carries.includes(c));
@@ -628,7 +652,7 @@ export class Calls {
   /** Through the node or not, for everybody in the call. */
   private flip(now: In): void {
     if (this.in !== now || this.joining || !now.session) return;
-    if (wayWords(now.how, now.carries, false).viaFixed) return;
+    if (wayWords(now.how, now.carries, false, undefined, now.served).viaFixed) return;
     const how = now.how === 'relay' ? 'mesh' : 'relay';
     now.wished = how === 'relay' && !this.can(now) ? 'mine' : undefined;
     if (now.wished) return this.fill();
@@ -986,7 +1010,7 @@ export class Calls {
     at.view.session.provide('call', {
       servers: Boolean(at.session) && at.how === 'mesh' && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY),
       ...state,
-      ...this.written(at, person), ...this.findings(at, person), ...wayWords(at.how, at.carries, Boolean(at.silent), at.wished),
+      ...this.written(at, person), ...this.findings(at, person), ...wayWords(at.how, at.carries, Boolean(at.silent), at.wished, at.served),
       place: at.place.name, size: this.size, relay: at.session && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) && this.go.relay() ? (at.session.relay ? 'Look at the relay' : 'Set up a relay') : '', broken: Boolean(at.session?.over() || at.dead || [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) || (at.note && !this.joining)), by: at.how === 'relay' ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
       note: at.session?.over() || (at.dead ? 'You do not hear or see each other: nothing comes through your node, its address for calls can not be reached from here. This space carries no signals, so there is no direct way either.' : '') || this.unreached(at, present, new Set(others.filter((o) => o.up).map((o) => o.who)), person) || this.alone(at, call, present, person) || at.note || state.note || (!at.session && !this.joining && Date.now() - at.since >= SOON ? 'Your sound is not on its way yet…' : '') || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
       // By the list alone somebody can be in it who is not.

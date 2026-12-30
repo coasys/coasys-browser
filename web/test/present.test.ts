@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { presentIn } from '../src/calls/present';
+import { everybody, presentIn } from '../src/calls/present';
 import { node as n, type Tree } from '../src/engine/tree';
 
 const NOW = 1e12;
@@ -22,4 +22,12 @@ test('as long as it is not known the list is taken, and it is said to be unsure'
 test('without signals there is the list, for half a day', () => {
   assert.deepEqual(who(call(3600_000, ['a'], false), () => null), { who: ['a'], sure: false });
   assert.deepEqual(who(call(13 * 3600_000, ['a'], false), () => null), { who: [], sure: false });
+});
+test('everybody in one call: me, who is there, who says that they are in it, and who is on its list and never said it', () => {
+  const says = (who: string, call: string): Tree => n('WHO', who, n('CALL', call));
+  const around = n('GROUP', null, says('did:late', 'c'), says('did:other', 'd'), n('WHO', 'did:looking'));
+  const heard = new Set<string>();
+  assert.deepEqual(everybody('did:me', ['did:there'], ['did:we', 'did:me'], around, 'c', heard), ['did:late', 'did:me', 'did:there', 'did:we']);
+  // Who said it and is gone stays on a list of who came: that list does not count them any more.
+  assert.deepEqual(everybody('did:me', [], ['did:late', 'did:we'], null, 'c', heard), ['did:me', 'did:we']);
 });

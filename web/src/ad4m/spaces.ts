@@ -66,7 +66,7 @@ export class Ad4mSpaces {
   /** The sound and pictures of a call in one of them. */
   media(source: string, room: string, carries: string[], own: Promise<MediaStream>): Promise<MediaSession> {
     const uuid = source.slice(executorOf(this.url).length + 1);
-    return joinMedia({ url: this.url, token: this.token }, uuid, this.spaces.get(uuid)?.handle.sharedUrl ?? '', (async () => roomOf(await this.spaces.get(uuid)?.kindOf(room), room))(), carries.includes('relay'), own);
+    return joinMedia({ url: this.url, token: this.token }, uuid, this.spaces.get(uuid)?.handle.sharedUrl ?? '', (async () => roomOf(await this.spaces.get(uuid)?.callKind(room), room))(), carries.includes('relay'), own);
   }
   /** The speech model of this node, for what is said into this computer. */
   hears = (): ReturnType<Writer['hears']> => this.writer?.hears() ?? Promise.resolve({ why: 'This connection is for reading only.' });

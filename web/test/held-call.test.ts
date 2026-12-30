@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Ad4mSpace } from '../src/ad4m/space';
+import { roomOf } from '../src/ad4m/we';
 import { part, textOf, type Tree } from '../src/tree';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -31,5 +32,20 @@ test('a call pressed while the kinds are read again is begun when they are there
   await wait(300);
   assert.equal(ops.flat().filter((o) => o.class === 'we://CollectionBlock').length, 1, JSON.stringify(space.open('')![3].filter((c) => c[0] === 'LAST')));
   assert.ok(asked >= 2);
+  space.dispose();
+});
+
+test('the room of a call has the same name for who begins it and who comes to it, also when its record can not be read yet', async () => {
+  let there = false;
+  const writer = { shapes: () => true, may: () => ({ open: true }), knows: () => true, renames: () => false, members: async () => [], online: async () => [], broadcast: async () => true, hear: () => () => {}, carries: async () => ['signals'], finder: () => ({ overlays: async () => [], lacks: async () => '' }) };
+  const reader = { me: 'did:me', onGap: () => () => {}, profile: () => null, watch: () => () => {}, shapes: async () => [of('we://CollectionBlock', 'CollectionBlock'), of('we://TextBlock', 'TextBlock')],
+    flows: async () => [], kinds: async () => ({ all: 2, unchecked: 0 }), query: async () => ({ rows: [], total: 0 }), links: async () => [], spaceName: async () => undefined, spaceLook: async () => undefined, classesOf: async () => (there ? { 'x:call': ['we://CollectionBlock'] } : {}) };
+  const space = new Ad4mSpace(reader as never, { uuid: 'u', name: 'x', sharedUrl: 'neighbourhood://x' }, () => {}, writer as never);
+  space.open('');
+  await wait(300);
+  const early = roomOf(await space.callKind('x:call'), 'x:call');
+  there = true;
+  assert.equal(early, 'call:x:call');
+  assert.equal(roomOf(await space.callKind('x:call'), 'x:call'), early);
   space.dispose();
 });

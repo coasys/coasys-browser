@@ -348,7 +348,8 @@ export class Side {
       for (const l of some.list) all.set(l.id, l);
       (total = some.total), (waits ||= some.waits);
     }
-    const lines = [...all.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+    // In the order of the panel, turned round: also lines of the same moment stand as they are read there.
+    const lines = [...all.values()].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).reverse();
     const held = this.spoken()?.heldAt(source, id, [place, this.at, this.place(`${source}|`)]);
     // Who spoke is in it too: the list of a call may name only those who are in it now.
     const dids = [...new Set([...(held?.who ?? []), ...lines.map((l) => l.did)])].filter(Boolean);

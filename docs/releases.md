@@ -37,7 +37,7 @@ from anywhere, with these environment variables. A missing or wrong one stops th
 | variable | |
 |---|---|
 | `COASYS_UNIVERSE` | `development`, `staging` or `production`. Required. |
-| `AD4M_DIR` | An ad4m checkout (absolute path) whose JS packages are built (`pnpm build-libs`). Required. Coasys Connect is taken from `$AD4M_DIR/connect-lib/src` (not from the commit in `scripts/setup.sh`), and `@coasys/ad4m` from `$AD4M_DIR/core/lib` for every importer, by a plugin of `web/vite.config.ts`: the app and the executor come from one ad4m commit. No lockfile is rewritten. |
+| `AD4M_DIR` | An ad4m checkout (absolute path) whose JS packages are built (`pnpm build-libs`). Required. Coasys Connect is taken from `$AD4M_DIR/connect-lib/src` (not from npm), and `@coasys/ad4m` from `$AD4M_DIR/core/lib` for every importer, by a plugin of `web/vite.config.ts`: the app and the executor come from one ad4m commit. No lockfile is rewritten. |
 | `AD4M_EXECUTOR`, `AD4M_CUSTODY` | Absolute paths of the `ad4m-executor` and `ad4m-custody` to package. Required for the electron targets. They replace the downloads of `desktop/scripts/executor.mjs` and `keeper.mjs`, which stay the default for developers. |
 | `VERSION` | The release version, for example `0.13.1-staging.34`. Required for the electron targets: the app's version, and the version of its executor (`executorVersion`, which the data folder's "opened with" check compares). |
 | `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | electron-builder's own. electron-mac signs (hardened runtime) and notarises when all five are set; otherwise it is built unsigned. They are never printed. |
@@ -51,8 +51,16 @@ Outputs, under the repo root (`out/` is not tracked):
 Windows is not built yet. Marvin is building a Windows executor (ad4m branch `ci/windows-executor`). An `electron-windows` target can be added to `release.sh`
 (its `TARGETS`, `needs_binaries`, and a `build_electron_windows` function) without changing anything above.
 
-The steps of a clean machine (Rust, wasm-bindgen, Coasys Connect, the engine) are `scripts/prepare.sh`, which `scripts/netlify-build.sh` uses too.
+The steps of a clean machine (Rust, wasm-bindgen, the engine) are `scripts/prepare.sh`, which `scripts/netlify-build.sh` uses too.
 What comes from WE are npm packages (`@coasys/we-*`, at the versions in the two lockfiles), so a build needs the npm registry and no clone of WE: [we.md](we.md).
+
+**What needs a clone of coasys/ad4m, and what does not.**
+
+| build | clone of ad4m |
+|---|---|
+| the page (`./start.sh`, `scripts/netlify-build.sh`, the checks of GitHub) | none. `@coasys/connect` and `@coasys/ad4m` come from npm, at the version in `web/package.json` |
+| a release (`scripts/release.sh`) | `AD4M_DIR`, a built checkout: Coasys Connect and the client are taken from it |
+| the desktop program from source (`desktop/pack.sh`) | `AD4M_REPO`: the keeper (`ad4m-custody`) is built from it, because AD4M publishes no built one. The executor is downloaded |
 
 `_redirects` is `/assets/* /404.html 404` and `/* /index.html 200`: a missing asset is a 404, and every other path is the page.
 

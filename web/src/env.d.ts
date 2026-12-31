@@ -1,24 +1,3 @@
-/** As far as it is used here: the source is AD4M's own, `connect-lib` (see `scripts/setup.sh`). */
-declare module '@coasys/connect' {
-  export class Ad4mConnect extends EventTarget {
-    constructor(options: { appId: string; authDomain?: string; signer?: PopupSigner; capabilities: object[]; appInfo?: { name?: string; description?: string } });
-    ad4mClient?: import('./ad4m/connectClient').Ad4mClient;
-    token: string;
-    baseUrl: string;
-    connect(): Promise<unknown>;
-    renewNow(): Promise<void>;
-    disconnect(): Promise<void>;
-  }
-  export interface SignInRequest { app: object; origin: string; capabilities: object[]; state: string; codeChallenge: string; signal: AbortSignal }
-  export interface RenewRequest { state: string; executor: string; challenge: object; grantId: string }
-  export class PopupSigner {
-    constructor(authDomain: string, appId: string);
-    connect(request: SignInRequest): Promise<{ executor: string; code: string; did: string }>;
-    /** Signs a renewal. A blocked window rejects with `name === 'PopupBlocked'`. */
-    renew(request: RenewRequest): Promise<{ proof: object }>;
-    redirectUrl(request: Omit<SignInRequest, 'signal'>, returnUrl: string): string;
-  }
-}
 declare module '@we/tokens/css';
 declare module '@we/themes';
 declare module '@we/components/styles';

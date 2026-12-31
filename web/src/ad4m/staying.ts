@@ -1,16 +1,17 @@
 /**
  * Connect, with a session that can be put down and taken up again. The library holds it in memory only and has no way in for
- * one that is there already, so this reaches for five of its parts by name. They are those of the commit `scripts/setup.sh`
- * pins; `scripts/check-stay.mjs` says when they are others. When the library can do it itself, this file goes.
+ * one that is there already, so this reaches for five of its parts by name. They are those of the version `web/package.json`
+ * names; `scripts/check-stay.mjs` says when they are others. When the library can do it itself, that part of this file goes.
+ * Whatever client the library makes, the session here gets the page's own (`connectClient.ts`).
  */
 import { Ad4mConnect } from '@coasys/connect';
 
-import { Ad4mClient } from './connectClient';
+import { sessionClient } from './connectClient';
 import type { Session } from './kept';
 
 interface Parts {
   session?: Pick<Session, 'grantId' | 'expiresAt' | 'state'>;
-  adopt(client: Ad4mClient): void;
+  adopt(client?: { close(): void }): void;
   scheduleRenewal(): void;
   setAuth(state: 'authenticated'): void;
   endSession(announce: boolean): void;
@@ -20,6 +21,15 @@ export class Staying extends Ad4mConnect {
   private get parts(): Parts {
     return this as unknown as Parts;
   }
+  constructor(options: ConstructorParameters<typeof Ad4mConnect>[0]) {
+    super(options);
+    const adopt = this.parts.adopt.bind(this) as (client: object) => void;
+    // The library has set the address and the token by now. Its client has sent nothing yet.
+    this.parts.adopt = (theirs) => {
+      theirs?.close();
+      adopt(sessionClient(this.baseUrl, this.token));
+    };
+  }
   /** The session as it is now. */
   held(): Session | undefined {
     const { session } = this.parts;
@@ -28,7 +38,7 @@ export class Staying extends Ad4mConnect {
   take({ url, token, grantId, state, expiresAt }: Session): void {
     this.parts.session = { grantId, state, expiresAt };
     [this.baseUrl, this.token] = [url, token];
-    this.parts.adopt(new Ad4mClient(url, token));
+    this.parts.adopt();
     this.parts.scheduleRenewal();
     this.parts.setAuth('authenticated');
   }

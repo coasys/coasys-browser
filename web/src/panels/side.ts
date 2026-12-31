@@ -11,6 +11,7 @@
  */
 import { botMark, botName } from '../kinds/botof';
 import type { Held, Live } from '../calls/call';
+import { documentOf, fileOf } from '../calls/export';
 import { answerTo, engine, mountView, open, page, part, send, textOf, type Tree, watch } from '../engine/engine';
 import { coded } from '../workspace/levels';
 import { clip, plainly, titleOf, whoIs } from '../kinds/names';
@@ -18,6 +19,8 @@ import { beginsAt, type Line, nameOf, type Talk, talkAt } from '../kinds/talk';
 
 /** So many of the last lines are read at first, and so many more with each step back. */
 const LINES = 50;
+/** So many are asked for at once when a call is exported: no more are answered. Each step begins before the one before it ends, so a line that arrives meanwhile pushes none out. */
+const [PAGE, STEP] = [1000, 900];
 /** So many of its calls are looked at for each fifty lines. */
 const CALLS = 12;
 /** So many things with something new are named under the chat of their place. */
@@ -69,6 +72,8 @@ export class Side {
   private last?: Live;
   /** The record of a call is the level one is at: what is said in it is all there is to read. */
   private atCall?: Place;
+  /** The call somebody is taking out of the app, and what became of it. */
+  private out?: { id: string; said: string };
 
   constructor(private place: (id: string) => Place | undefined, tellWhy: boolean, private visit: (address: string) => void = () => {}, private spoken: () => Spoken | undefined = () => undefined, /** Somebody has seen the last line of a place. */ private saw: (source: string, address: string, at: string) => void = () => {}, /** To a call as a level, where what was found in it lies. */ private lead: (source: string, id: string) => void = () => {}) {
     this.el.className = 'side';
@@ -210,6 +215,9 @@ export class Side {
         'chat.tab': (tab: unknown) => this.turn(tab === 'transcript' ? 'transcript' : 'chat'),
         'chat.read': (id: string) => this.read({ source: this.at!.source, id }),
         'chat.decide': (id: string) => this.lead(this.at!.source, id),
+        'chat.export': () => { const id = this.shown!.id; this.out = this.out?.id === id ? undefined : { id, said: '' }; this.fill(); },
+        'chat.copy': () => this.copy(),
+        'chat.save': () => this.save(),
         'chat.back': () => ((this.opened = undefined), (this.tab = 'chat'), this.fill()),
       };
       this.view = { ...mountView(this.body, 'chat', source, '', '', calls), source };
@@ -291,9 +299,9 @@ export class Side {
   private total = 0;
 
   /** The lines of a kind here, with what was answered to them, the newest first. */
-  private said(source: string, me: string | undefined, line: Line, many: number): { list: Said[]; total: number; waits: boolean } {
+  private said(source: string, me: string | undefined, line: Line, many: number, from = 0): { list: Said[]; total: number; waits: boolean } {
     const how = line.action.params.find((p) => p.anchor.endsWith('.source'))?.name;
-    const groups = [line.action.into, line.action.also].filter(Boolean).map((a) => open(source, a, page(0, many)));
+    const groups = [line.action.into, line.action.also].filter(Boolean).map((a) => open(source, a, page(from, many)));
     const out = new Map<string, Said>();
     const add = (r: Tree, re: string, deep: number): void => {
       const id = String(r[1]);
@@ -325,6 +333,55 @@ export class Side {
     const { list, total, waits } = this.said(source, place?.me, line, many);
     return { list: list.map((l) => ({ who: whoIs(l.did, (d) => open(source, d), place?.me), did: l.did, at: plainly(l.at), text: l.text })).reverse(), total, waits };
   }
+  /** The whole call as a document, or nothing while not all of it is here: what is asked for is told, and then this is looked at again. */
+  private exported({ source, id }: Which): { name: string; text: string } | undefined {
+    const { live } = this.spoken() ?? {};
+    const now = live && live.source === source && live.id === id ? live : undefined;
+    const place = this.place(now?.place ?? `${source}|`);
+    const me = this.place(`${source}|`)?.me ?? place?.me;
+    const line = talkAt(open(source, id), engine.fits('chat')).lines[0];
+    if (!line) return undefined;
+    const all = new Map<string, Said>();
+    let waits = false;
+    for (let from = 0, total = 1; from < total; from += STEP) {
+      const some = this.said(source, me, line, PAGE, from);
+      for (const l of some.list) all.set(l.id, l);
+      (total = some.total), (waits ||= some.waits);
+    }
+    const lines = [...all.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+    const held = this.spoken()?.heldAt(source, id, [place, this.at, this.place(`${source}|`)]);
+    // Who spoke is in it too: the list of a call may name only those who are in it now.
+    const dids = [...new Set([...(held?.who ?? []), ...lines.map((l) => l.did)])].filter(Boolean);
+    // A name is read when it is first asked for.
+    for (const did of dids) { const who = did.startsWith('did:') ? open(source, did) : null; waits ||= Boolean(who && part(who, 'PENDING')); }
+    if (waits) return undefined;
+    const person = (did: string) => whoIs(did, (d) => open(source, d), me);
+    const since = held?.since || lines[0]?.at || '';
+    return {
+      name: fileOf(place?.name ?? '', since),
+      text: documentOf({ title: held?.title ?? '', place: place?.name ?? '', since, until: now ? '' : held?.until || lines.at(-1)?.at || '', who: dids.map(person), lines: lines.map((l) => ({ did: l.did, by: person(l.did), at: l.at, text: l.text, written: l.how === 'typed' })) }),
+    };
+  }
+  private tell(said: string): void { if (this.out) (this.out.said = said), this.fill(); }
+  /** At once in the press: a browser lets a page copy only then. */
+  private copy(): void {
+    const doc = this.shown && this.exported(this.shown);
+    if (!doc) return;
+    const no = () => this.tell('This browser does not let the page copy. Save it as a file instead.');
+    if (!navigator.clipboard) return no();
+    void navigator.clipboard.writeText(doc.text).then(() => this.tell('Copied'), no);
+  }
+  private save(): void {
+    const doc = this.shown && this.exported(this.shown);
+    if (!doc) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([doc.text], { type: 'text/markdown;charset=utf-8' }));
+    a.download = doc.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    this.tell('');
+  }
+
   /** All that was said in one call, the newest first. */
   private script({ source, id }: Which): Record<string, unknown> {
     const { live } = this.spoken() ?? {};
@@ -336,12 +393,14 @@ export class Side {
     const many = this.many.get(id) ?? LINES;
     const { list, total, waits } = line ? this.said(source, me, line, many) : { list: [], total: 0, waits: true };
     this.total = total;
+    const out = this.out?.id === id ? this.out : undefined;
     const held = this.spoken()?.heldAt(source, id, [this.place(live?.place ?? ''), this.at, this.place(`${source}|`)]);
     return {
       call: held ? this.entry(held, person) : 'Call', lines: list.map((l) => this.dress(source, me, person, l)), hears: now?.now ?? '',
       more: total > many ? `Show earlier ones: ${many} of ${total.toLocaleString('en-GB')} are here` : '',
       empty: waits ? 'loading' : now ? (now.on ? 'It is on. What is said stands here in a moment.' : 'Nothing is written down yet. “Transcript” in the call switches it on, for everybody in it.') : 'Nothing was written down in this call.',
       state: now ? (now.on ? 'On, for everybody in this call' : 'Off') : '', back: Boolean(this.opened) && this.has(this.at),
+      some: list.length > 0, exporting: Boolean(out), ready: Boolean(out && this.exported({ source, id })), told: out?.said ?? '',
     };
   }
 

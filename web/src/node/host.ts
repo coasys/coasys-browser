@@ -151,7 +151,7 @@ async function host(o: Own): Promise<Row> {
   const [tenants, users, invites, log, free, rates, spaces, wallet, tail, text, load] = await Promise.all([
     quiet<Tenant[]>(rpc.call('host.tenants'), []), quiet<User[]>(rpc.call('user.list'), []), quiet<{ expiresAt: number; usedBy?: string | null; revoked: boolean }[]>(rpc.call('host.listInvites'), []),
     quiet<{ cost: number; timestamp: string }[]>(rpc.call('runtime.computeLog', { limit: 1000 }), []), quiet<boolean | null>(rpc.call('runtime.freeHostingEnabled'), null), quiet<unknown[]>(rpc.call('runtime.hostRates'), []),
-    quiet<{ sharedUrl?: string | null; owners?: string[] | null }[]>(rpc.call('perspective.all'), []), quiet<{ joined?: boolean } | null>(rpc.call('runtime.unytStatus'), null), quiet<{ lines: string[] }>(rpc.call('runtime.logTail', { limit: 400 }), { lines: [] }),
+    quiet<{ sharedUrl?: string | null; owners?: string[] | null }[]>(rpc.call('perspective.all'), []), quiet<{ joined?: boolean } | null>(rpc.call('runtime.unytStatus'), null), quiet<{ lines: string[] }>(rpc.call('runtime.logTail', { lines: 400 }), { lines: [] }),
     quiet<string>(rpc.text('/metrics'), ''), quiet<Load>(o.load?.() ?? Promise.resolve({}), {}),
   ]);
   // Those of guests are in the list too, for the operator.

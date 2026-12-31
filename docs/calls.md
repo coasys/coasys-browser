@@ -139,6 +139,8 @@ newest in sight unless one reads further up, and faint below them what is heard 
 everybody in the call is told in one line that it goes into the chat of the place. What is typed meanwhile goes into that chat, also at the
 level of the call itself. After it the call is an entry there ("Call, 28 Dec 21:50, 34 min, Mira and Yuki, 212 lines"), and a press opens
 what was said. A call of We has no end in its record: it is as long as till the last word in it.
+"Export" over the lines, during the call and after it, copies all of them or saves them as a Markdown file, with place, date, times and who
+took part, everybody by name, oneself too (`calls/export.ts`, `scripts/check-export.mjs`).
 
 ## What is found in it
 

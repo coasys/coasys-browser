@@ -61,6 +61,53 @@ VIEW
               TEST ( EXPR "talk.script.state" )
               THEN
                 we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-state, VALUE true ), TEXT <talk/script/state> )
+            # What was said can be taken out of the app, all of it.
+            IF
+              TEST ( EXPR "talk.script.some" )
+              THEN
+                we:Row
+                  PROP ( NAME gap, VALUE "100" )
+                  PROP ( NAME wrap, VALUE true )
+                  PROP ( NAME ay, VALUE "center" )
+                  we:button
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME variant, VALUE "soft" )
+                    PROP ( NAME pressed, EXPR "talk.script.exporting" )
+                    PROP ( NAME data-export, VALUE true )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE chat, NAME export ) )
+                    we:icon ( PROP ( NAME name, VALUE "export" ) )
+                    we:text ( TEXT "Export" )
+            IF
+              TEST ( EXPR "talk.script.ready" )
+              THEN
+                we:Row
+                  PROP ( NAME gap, VALUE "100" )
+                  PROP ( NAME wrap, VALUE true )
+                  we:button
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME variant, VALUE "ghost" )
+                    PROP ( NAME data-copy, VALUE true )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE chat, NAME copy ) )
+                    we:icon ( PROP ( NAME name, VALUE "copy" ) )
+                    we:text ( TEXT "Copy" )
+                  we:button
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME variant, VALUE "ghost" )
+                    PROP ( NAME data-save, VALUE true )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE chat, NAME save ) )
+                    we:icon ( PROP ( NAME name, VALUE "download-simple" ) )
+                    we:text ( TEXT "Save as file" )
+            IF
+              TEST ( EXPR "talk.script.exporting && !talk.script.ready" )
+              THEN
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Reading all lines …" )
+            IF
+              TEST ( EXPR "talk.script.told" )
+              THEN
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-told, VALUE true ), TEXT <talk/script/told> )
           # The newest stands at the bottom, and stays in sight unless somebody reads further up.
           we:Column
             PROP ( NAME flex, VALUE "1" )

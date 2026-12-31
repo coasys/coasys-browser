@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
-# The clean-machine steps that `scripts/netlify-build.sh` and `scripts/release.sh` share: build tools, Coasys Connect's
-# source and the engine. It is sourced, not run: it leaves PATH set, and an
-# EXIT trap that removes its scratch folder. Pins are read from scripts/setup.sh and Cargo.lock.
-#
-#   AD4M_DIR   a checkout of coasys/ad4m with its JS packages built. Set, Connect is taken from there (and `vite.config.ts` takes
-#              `@coasys/ad4m` from there too), and nothing of Connect is downloaded.
+# The clean-machine steps that `scripts/netlify-build.sh` and `scripts/release.sh` share: build tools and the engine.
+# It is sourced, not run: it leaves PATH set, and an EXIT trap that removes its scratch folder. Pins are read from Cargo.lock.
 [ "${BASH_SOURCE[0]}" != "$0" ] || { echo "source this file, do not run it" >&2; exit 1; }
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 ROOT=$PWD
 export PATH="$HOME/.cargo/bin:$PATH"
 
-CONNECT=$(sed -n 's/^CONNECT=\([0-9a-f]*\)$/\1/p' scripts/setup.sh)
 WBG=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,"",$3); print $3; exit}' Cargo.lock)
-[ -n "$CONNECT" ] && [ -n "$WBG" ] || { echo "could not read the pins" >&2; return 1; }
+[ -n "$WBG" ] || { echo "could not read the pins" >&2; return 1; }
 
 # Use the page's exact package manager even outside web/: desktop/ names none.
 PNPM=$(node -p "require('./web/package.json').packageManager")
@@ -76,15 +71,5 @@ verify_sha256 "$TOOLS/wasm-bindgen.tar.gz" "$WBG_SUM"
 tar xzf "$TOOLS/wasm-bindgen.tar.gz" -C "$TOOLS" --strip-components=1
 install "$TOOLS/wasm-bindgen" "$TOOLS/bin/wasm-bindgen"
 
-# 2. Coasys Connect's source, from coasys/ad4m at the pinned commit, unless AD4M_DIR brings it.
-if [ -z "${AD4M_DIR:-}" ] && [ ! -e .ad4m/connect-lib ]; then
-  T=$(mktemp -d)
-  git -C "$T" init -q
-  git -C "$T" fetch -q --depth 1 https://github.com/coasys/ad4m "$CONNECT"
-  mkdir -p .ad4m
-  git -C "$T" archive "$CONNECT" connect-lib/src connect-lib/package.json connect-lib/LICENSE | tar x -C .ad4m
-  rm -rf "$T"
-fi
-
-# 3. The engine.
+# 2. The engine.
 scripts/engine.sh

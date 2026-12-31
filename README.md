@@ -19,12 +19,15 @@ All places and people in the pictures are made up (`scripts/pictures.mjs`).
 
 ## Try it
 
-You need Rust with the target `wasm32-unknown-unknown`, `wasm-bindgen` 0.2.127, Node, pnpm, and a local clone of [coasys/ad4m](https://github.com/coasys/ad4m).
-The parts from WE come from npm.
+You need Rust with the target `wasm32-unknown-unknown`, `wasm-bindgen` 0.2.127, Node and pnpm.
+The parts from AD4M and from WE come from npm.
 
-    AD4M_REPO=/path/to/ad4m ./start.sh      # http://127.0.0.1:4177
+    ./start.sh      # http://127.0.0.1:4177
 
 The first time this builds the page. After that `./start.sh` is enough, and `./start.sh --build` after a change.
+
+The page needs no clone of [coasys/ad4m](https://github.com/coasys/ad4m). Packing the desktop program from source does (`desktop/pack.sh`): it downloads the
+executor, and builds the keeper of the master key from a local clone that you name in `AD4M_REPO`.
 
 - **Without a node:** open "Examples" on the home. These places are in the page and need no AD4M.
 - **With your node:** press "Continue with Coasys ID" at home. You make an ID or sign in on the page of Coasys Connect. The browser gets a session, and never your key. → [docs/node.md](docs/node.md)

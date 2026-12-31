@@ -6,6 +6,5 @@ web/src/wasm
 /measure-out
 # A link that older checkouts still have. Nothing reads it.
 .we
-.ad4m
 .server.pid
 /out

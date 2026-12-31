@@ -42,7 +42,7 @@ export async function identityWorld() {
     if (m.type === 'renew') return { type: 'renewed', state: m.state, proof: site.signWebLogin(master, { ...body, executor: m.challenge.executor, challenge: m.challenge.challenge, grant: m.grantId }) };
     const { executor, challenge } = await client.agent.sessionChallenge();
     const proof = site.signWebLogin(master, { ...body, executor, challenge, codeChallenge: m.codeChallenge, app: { appId: m.app.appId, capabilities: m.capabilities } });
-    const { code } = await client.agent.loginWithKey(proof, { appName: m.app.name, appDesc: m.app.description, appDomain: '' });
+    const { code } = await client.agent.loginWithKeyForWeb(proof, { appName: m.app.name, appDesc: m.app.description, appDomain: '' });
     return { type: 'connected', state: m.state, executor: world.url, code, did };
   };
   return { world, did, answer, client, env, stop: async () => { client.close(); await run([script, 'stop'], env); store.kill(); holder.kill(); } };

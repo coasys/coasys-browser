@@ -38,7 +38,7 @@ const ownUniverse = {
 /**
  * A release builds against a checkout of AD4M (`AD4M_DIR`, its JS packages built): Coasys Connect from its source, and
  * `@coasys/ad4m` from its `core`, for every importer: this page, Connect and We's packages alike. One AD4M commit then makes
- * the app and the executor. Without it the pinned copy in `.ad4m` and the npm version are used.
+ * the app and the executor. Without it both are the npm packages of `package.json`.
  */
 const ad4mDir = process.env.AD4M_DIR ? path.resolve(process.env.AD4M_DIR) : undefined;
 const ad4mSource = {
@@ -64,15 +64,6 @@ const leaveOutArtboardRule = {
   transform(code: string, id: string) {
     if (!id.endsWith('.css') || !code.includes('data-we-artboard')) return;
     return { code: code.replace(/([^{}]*\[style\*=[^{}]*)(\{[^{}]*\})/g, (_, all: string, body: string) => { const left = all.split(',').filter((s) => !s.includes('[style*=')); return left.length ? left.join(',') + body : ''; }), map: null };
-  },
-};
-
-/** Connect is built from AD4M's source, with the client this page has. */
-const connectClient = {
-  name: 'connect-client',
-  enforce: 'pre' as const,
-  resolveId(id: string, from?: string) {
-    return id === '@coasys/ad4m' && from?.includes('/connect-lib/') ? path.resolve(import.meta.dirname, 'src/ad4m/connectClient.ts') : null;
   },
 };
 
@@ -115,15 +106,12 @@ const named = { name: 'named', transformIndexHtml: (html: string) => html.replac
 
 export default defineConfig({
   define: built,
-  // After `connectClient`, which gives Connect its own client: the rest of the importers get the AD4M of `AD4M_DIR`.
-  plugins: [named, icons, ownUniverse, connectClient, ad4mSource, leaveOutArtboardRule, speechFile, solid()],
+  plugins: [named, icons, ownUniverse, ad4mSource, leaveOutArtboardRule, speechFile, solid()],
   resolve: {
     // One of each in the page, also when the lockfile holds two versions: a second solid-js loses reactivity, and a second set of
     // the elements is refused by the page.
     dedupe: ['solid-js', '@we/primitives', '@we/components', '@we/design-utils'],
-    alias: {
-      '@coasys/connect': ad4mDir ? path.join(ad4mDir, 'connect-lib/src/index.ts') : path.resolve(import.meta.dirname, '../.ad4m/connect-lib/src/index.ts'),
-    },
+    alias: ad4mDir ? { '@coasys/connect': path.join(ad4mDir, 'connect-lib/src/index.ts') } : {},
   },
   server: { host: '127.0.0.1', port: Number(process.env.PORT ?? 4177), strictPort: true, fs: { allow: ['..'] } },
   preview: { host: '127.0.0.1', port: Number(process.env.PORT ?? 4177), strictPort: true, headers: { 'Content-Security-Policy': `${policy}; frame-ancestors 'none'` } },

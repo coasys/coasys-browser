@@ -32,6 +32,8 @@ export interface SheetHost {
   themes?: { list: { id: string; label: string }[]; chosen(): string; choose(id: string): void };
   /** Sign out of the session this page is on: set only where there is one to leave. */
   leave?(): void;
+  /** Log out of the program around this page, which carries the host. It asks by itself. */
+  leaveProgram?(): void;
   /** The door: where one signs in, and what is said about the sign-in there is. */
   door?(): void;
   /** The way in, for who is not signed in. */
@@ -204,7 +206,7 @@ export class Sheet {
     const off = this.host.offline?.();
     const nouns = this.nouns(this.page());
     const trees = nouns.map((n) => this.host.open(n.source, n.name));
-    const about = [this.host.mode?.chosen(), this.host.themes?.chosen(), off, this.host.at?.(), this.host.whose?.(), this.host.who?.(), !this.at && this.place === 'host' && LACKS.map((l) => this.host.can?.(l.noun, l.deed)), [...this.opened].filter((k) => k.startsWith('fold ')), [...this.plain], this.words, this.world.pending, this.at ? '' : this.pages().map((p) => p.key), Boolean(this.host.leave), this.at === 'machine' && this.machine()];
+    const about = [this.host.mode?.chosen(), this.host.themes?.chosen(), off, this.host.at?.(), this.host.whose?.(), this.host.who?.(), !this.at && this.place === 'host' && LACKS.map((l) => this.host.can?.(l.noun, l.deed)), [...this.opened].filter((k) => k.startsWith('fold ')), [...this.plain], this.words, this.world.pending, this.at ? '' : this.pages().map((p) => p.key), Boolean(this.host.leave), Boolean(this.host.leaveProgram), this.at === 'machine' && this.machine()];
     const now = JSON.stringify([about, trees]);
     // Only the lines are others: nothing else is drawn again.
     if (now !== this.drawn) {
@@ -388,6 +390,7 @@ export class Sheet {
       ] }),
       ...this.sound(),
       this.ways(),
+      ...(this.host.leaveProgram ? [this.card({ name: 'leave', children: [this.srow('Log out', { icon: 'sign-out', divided: false, sub: 'Sets your agent aside on this computer, and asks for a Coasys ID again.', end: [this.sbtn('Log out', () => this.host.leaveProgram!(), { tone: 'danger' })] })] })] : []),
       ...(this.host.leave ? [this.card({ name: 'leave', children: [this.srow('Log out', { icon: 'sign-out', divided: false, sub: 'Signs you out in this browser. Your perspectives stay on your host.', end: [this.sureBtn('Log out', () => this.host.leave!(), { tone: 'danger', confirm: 'Log out of this session? Your perspectives stay on your host. What this browser keeps of them is removed, and you leave a call you are in.' })] })] })] : []),
     ];
   }

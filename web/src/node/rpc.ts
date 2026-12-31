@@ -7,13 +7,14 @@
 const REFUSED = 1008;
 
 /** How the host takes the token of this line. */
-export type LineAuth = 'query' | 'first';
+export type LineAuth = 'query' | 'subprotocol';
 /**
- * The host takes the token in the address (`query`). `first` sends it as the first message on
- * `ad4m.auth`, and the address has none. That stays off until the host accepts it.
+ * The host takes the token in the address (`query`). `subprotocol` offers `ad4m.auth` and
+ * `ad4m.token.<token>`, and the address has none. That stays off until the executor answers
+ * `ad4m.auth`. An old executor does not, and the browser then closes the socket.
  */
 export const LINE_AUTH: LineAuth = 'query';
-/** What a host that takes the first message has to be offered on the upgrade. */
+/** The protocol the executor names back. The token protocol is never that name. */
 export const AUTH_PROTOCOL = 'ad4m.auth';
 
 /** `lost`: it was sent, and the line broke before an answer came. Nobody knows whether it was done. */
@@ -47,14 +48,13 @@ export class Rpc {
   }
   private open(): void {
     const token = this.token;
-    // The host needs the query form. `first` is the same line once it reads the first message.
-    const first = this.auth === 'first' && !!token;
-    const at = `${this.url.replace(/^http/, 'ws')}/api/v1/ws${first || !token ? '' : `?token=${encodeURIComponent(token)}`}`;
-    const ws = (this.ws = first ? new WebSocket(at, [AUTH_PROTOCOL]) : new WebSocket(at));
+    // The host needs the query form. `subprotocol` is the same line once the executor answers `ad4m.auth`.
+    const sub = this.auth === 'subprotocol' && !!token;
+    const at = `${this.url.replace(/^http/, 'ws')}/api/v1/ws${sub || !token ? '' : `?token=${encodeURIComponent(token)}`}`;
+    const ws = (this.ws = sub ? new WebSocket(at, [AUTH_PROTOCOL, `ad4m.token.${token}`]) : new WebSocket(at));
     let up = false;
     this.ready = new Promise((ok, no) => {
       ws.onopen = () => {
-        if (first) ws.send(JSON.stringify({ type: 'auth', token }));
         up = true;
         ok();
         if (this.tries) {

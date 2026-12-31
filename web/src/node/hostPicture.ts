@@ -6,6 +6,7 @@
  * `historyScope`: the loaded page only.
  */
 import { deriveWizardStep, type WizardStep } from './hostMode';
+import { hostingDraft } from './hostIndex';
 
 type Call = (type: string, params?: Record<string, unknown>) => Promise<unknown>;
 type Row = Record<string, unknown>;
@@ -242,8 +243,12 @@ export async function buildHostPicture(call: Call, now = Date.now(), opts?: { kn
   const currency = String((status?.ledger as Row | undefined)?.currency ?? 'HoloFuel');
   const origins = ((config && typeof config === 'object' ? (config.values as Row | undefined) : undefined)?.public_origins ?? []) as string[];
   const address = origins.find((x) => String(x).startsWith('https:')) ?? '';
-  const stage = (session?.stage === 'verify' || session?.stage === 'ready' || session?.stage === 'signed-out' ? session.stage : joined ? 'ready' : 'signed-out') as 'signed-out' | 'verify' | 'ready';
-  const modeConfirmed = typeof session?.modeConfirmed === 'boolean' ? session.modeConfirmed : freeKnown || joined;
+  // A session that names the step wins (the pictures do). Otherwise the choice made in this
+  // window does. Knowing the free flag is not itself a choice: the Free or Paid card stays up
+  // until the person picks one. A host that has already joined skips that card.
+  const draft = hostingDraft();
+  const stage = (session?.stage === 'verify' || session?.stage === 'ready' || session?.stage === 'signed-out' ? session.stage : draft.stage !== 'signed-out' ? draft.stage : joined ? 'ready' : 'signed-out') as 'signed-out' | 'verify' | 'ready';
+  const modeConfirmed = typeof session?.modeConfirmed === 'boolean' ? session.modeConfirmed : draft.modeConfirmed || joined;
   const rates = (ratesRaw ?? []).map((r) => ({
     key: String(r.description ?? r.key ?? ''),
     label: String(r.label ?? r.description ?? r.key ?? ''),
@@ -367,7 +372,8 @@ export async function buildHostPicture(call: Call, now = Date.now(), opts?: { kn
     payoutAnswered: 'true',
     probeFailed: 'false',
     receive: String(status?.agentKey ?? ''),
-    email: String(session?.email ?? ''),
+    email: String((typeof session?.email === 'string' && session.email) || draft.email || ''),
+    terms: draft.termsText,
     role: String(session?.role ?? ''),
     modeName: free ? 'Free for everyone' : 'Paid with HoloFuel',
     who: WHO[String((policy && typeof policy === 'object' ? policy.signup : '') ?? '')] ?? '',

@@ -94,3 +94,4 @@ VIEW
           THEN
             we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "This host is in free mode: the Free access switch sets each account’s own flag — nobody here is billed either way." )
         we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Online means seen in the last 10 minutes. Paid covers the loaded wallet history only." )
+        we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )

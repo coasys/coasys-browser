@@ -1,5 +1,6 @@
-# The Node page: the hosting switch and the setup steps. Changing free or paid is held.
-# Sign-up, email and Join HoloFuel are drawn. There is no RPC for them, so they are not sent.
+# The Node page: the hosting switch and the setup steps.
+# Free or paid is sent. Sign-up and the email check go to the development index.
+# Joining HoloFuel stays held, with sending and credits: shown, and not sent.
 VIEW
   FORMAT 1
   NAME "Node"
@@ -15,7 +16,7 @@ VIEW
       PROP ( NAME px, EXPR "thing.fields.narrow == 'true' ? 'item' : 'gutter'" )
       PROP ( NAME py, EXPR "thing.fields.narrow == 'true' ? 'surface' : '700'" )
       PROP ( NAME data-host-page, VALUE "node" )
-      LOCAL ( FIELD ( NAME address, TYPE string, INITIAL ( VALUE "" ) ) )
+      LOCAL ( FIELD ( NAME address, TYPE string, INITIAL ( VALUE "" ) ), FIELD ( NAME email, TYPE string, INITIAL ( VALUE "" ) ), FIELD ( NAME password, TYPE string, INITIAL ( VALUE "" ) ), FIELD ( NAME accepted, TYPE boolean, INITIAL ( VALUE false ) ), FIELD ( NAME code, TYPE string, INITIAL ( VALUE "" ) ) )
       we:Row
         PROP ( NAME gap, VALUE "peers" )
         PROP ( NAME ay, VALUE "center" )
@@ -74,9 +75,24 @@ VIEW
             we:Row
               PROP ( NAME gap, VALUE "related" )
               PROP ( NAME wrap, VALUE "true" )
-              we:button ( PROP ( NAME variant, VALUE "soft" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "mode" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Free for everyone" )
-              we:button ( PROP ( NAME variant, VALUE "soft" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "mode" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Paid with HoloFuel" )
-            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )
+              we:button
+                PROP ( NAME variant, VALUE "soft" )
+                PROP ( NAME alignSelf, VALUE "start" )
+                ON ( EVENT click )
+                  DO
+                    SEND
+                      OP act
+                      ARGS ( ARG "HostScreen/-", ARG "freeMode", ARG ( OBJECT ( ENTRY ( NAME enabled, VALUE "true" ) ) ) )
+                TEXT "Free for everyone"
+              we:button
+                PROP ( NAME variant, VALUE "soft" )
+                PROP ( NAME alignSelf, VALUE "start" )
+                ON ( EVENT click )
+                  DO
+                    SEND
+                      OP act
+                      ARGS ( ARG "HostScreen/-", ARG "freeMode", ARG ( OBJECT ( ENTRY ( NAME enabled, VALUE "false" ) ) ) )
+                TEXT "Paid with HoloFuel"
       IF
         TEST ( EXPR "thing.fields.step == 'account'" )
         THEN
@@ -88,8 +104,48 @@ VIEW
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 1 of 5" )
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "The hosting index checks your email and invites this computer to HoloFuel. Your password and session stay in memory only." )
             we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Email" )
-            we:input ( PROP ( NAME aria-label, VALUE "Email" ) )
-            we:button ( PROP ( NAME variant, VALUE "solid" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "continue" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Continue" )
+            we:input ( PROP ( NAME aria-label, VALUE "Email" ), PROP ( NAME value, VALUE <local/email> ), ON ( EVENT input, DO ( SET_LOCAL ( NAME email, VALUE <event/detail> ) ) ) )
+            we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Password" )
+            we:input ( PROP ( NAME aria-label, VALUE "Password" ), PROP ( NAME type, VALUE "password" ), PROP ( NAME value, VALUE <local/password> ), ON ( EVENT input, DO ( SET_LOCAL ( NAME password, VALUE <event/detail> ) ) ) )
+            we:Row
+              PROP ( NAME gap, VALUE "related" )
+              PROP ( NAME ay, VALUE "center" )
+              we:switch ( PROP ( NAME label, VALUE "I accept the beta terms" ), PROP ( NAME checked, VALUE <local/accepted> ), ON ( EVENT change, DO ( TOGGLE_LOCAL ( NAME accepted ) ) ) )
+              we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "I accept the beta terms" )
+            we:button
+              PROP ( NAME variant, VALUE "soft" )
+              PROP ( NAME alignSelf, VALUE "start" )
+              ON ( EVENT click )
+                DO
+                  SEND
+                    OP act
+                    ARGS ( ARG "HostScreen/-", ARG "terms" )
+              TEXT "Read the beta terms"
+            IF
+              TEST ( EXPR "thing.fields.terms" )
+              THEN
+                we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT <thing.fields.terms> )
+            we:Row
+              PROP ( NAME gap, VALUE "related" )
+              PROP ( NAME wrap, VALUE "true" )
+              we:button
+                PROP ( NAME variant, VALUE "solid" )
+                PROP ( NAME alignSelf, VALUE "start" )
+                ON ( EVENT click )
+                  DO
+                    SEND
+                      OP act
+                      ARGS ( ARG "HostScreen/-", ARG "signup", ARG ( OBJECT ( ENTRY ( NAME email, VALUE <local/email> ), ENTRY ( NAME password, VALUE <local/password> ), ENTRY ( NAME accepted, VALUE <local/accepted> ) ) ) )
+                TEXT "Sign up"
+              we:button
+                PROP ( NAME variant, VALUE "soft" )
+                PROP ( NAME alignSelf, VALUE "start" )
+                ON ( EVENT click )
+                  DO
+                    SEND
+                      OP act
+                      ARGS ( ARG "HostScreen/-", ARG "login", ARG ( OBJECT ( ENTRY ( NAME email, VALUE <local/email> ), ENTRY ( NAME password, VALUE <local/password> ) ) ) )
+                TEXT "Log in"
       IF
         TEST ( EXPR "thing.fields.step == 'verify'" )
         THEN
@@ -100,7 +156,28 @@ VIEW
             we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Verify your email" )
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 2 of 5" )
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Open the message and enter the code here. The code stays in this window." )
-            we:button ( PROP ( NAME variant, VALUE "solid" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "continue" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Continue" )
+            we:input ( PROP ( NAME aria-label, VALUE "Email code" ), PROP ( NAME value, VALUE <local/code> ), ON ( EVENT input, DO ( SET_LOCAL ( NAME code, VALUE <event/detail> ) ) ) )
+            we:Row
+              PROP ( NAME gap, VALUE "related" )
+              PROP ( NAME wrap, VALUE "true" )
+              we:button
+                PROP ( NAME variant, VALUE "solid" )
+                PROP ( NAME alignSelf, VALUE "start" )
+                ON ( EVENT click )
+                  DO
+                    SEND
+                      OP act
+                      ARGS ( ARG "HostScreen/-", ARG "verify", ARG ( OBJECT ( ENTRY ( NAME code, VALUE <local/code> ) ) ) )
+                TEXT "Verify"
+              we:button
+                PROP ( NAME variant, VALUE "soft" )
+                PROP ( NAME alignSelf, VALUE "start" )
+                ON ( EVENT click )
+                  DO
+                    SEND
+                      OP act
+                      ARGS ( ARG "HostScreen/-", ARG "resend" )
+                TEXT "Send a new code"
       IF
         TEST ( EXPR "thing.fields.step == 'join'" )
         THEN
@@ -111,7 +188,8 @@ VIEW
             we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Join HoloFuel" )
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 3 of 5" )
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This app asks the index for an invitation and installs the HoloFuel network here. Keep this window open while it joins." )
-            we:button ( PROP ( NAME variant, VALUE "solid" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "continue" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Continue" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )
+            we:button ( PROP ( NAME variant, VALUE "solid" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "join" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Continue" )
       IF
         TEST ( EXPR "thing.fields.step == 'prices'" )
         THEN

@@ -1,18 +1,34 @@
 /**
- * What a host-mode tree sends. Money stays held: the call is not made.
+ * What a host-mode tree sends.
+ * Free or paid is one executor call. Sign-up and the email check talk only to the development index.
+ * Sending, saving a price, credits and Join HoloFuel stay held: the call is not made.
  * The address and the check of it go through the host deeds, which keep this computer's own addresses.
  * A deed answers twice, as the node source does: a receipt now, and `LAST` on `changes` when it settles.
+ * A password, a bearer and an email code are never written into that receipt.
  */
 import { buildHostPicture } from './hostPicture';
 import { HELD } from './hostMode';
 import { HOST_DEEDS } from './host';
+import {
+  confirmHostingMode,
+  hostingSignedIn,
+  hostingTermsLoaded,
+  loadHostingTerms,
+  loginHost,
+  loginRefusal,
+  registerHost,
+  resendHostEmail,
+  scrubHosting,
+  signupRefusal,
+  verifyHostEmail,
+} from './hostIndex';
 import type { Rpc } from './rpc';
 
 type Tree = [string, string | number | boolean | null, boolean, Tree[]];
 type Call = (type: string, params?: Record<string, unknown>) => Promise<unknown>;
 type Row = Record<string, unknown>;
 
-const HELD_ACTIONS = new Set(['send', 'prices', 'freeMode', 'credits']);
+const HELD_ACTIONS = new Set(['send', 'prices', 'credits', 'join']);
 const LIVE = ['tenant-joined', 'tenant-left', 'host-policy-changed', 'config-changed'];
 
 const node = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
@@ -44,8 +60,10 @@ function ownOf(call: Call, url = 'http://127.0.0.1:12000') {
 }
 
 function messageOf(error: unknown): string {
-  if (error && typeof error === 'object' && 'message' in error && typeof (error as { message: unknown }).message === 'string') return (error as { message: string }).message;
-  return error instanceof Error ? error.message : 'The node did not do it';
+  const raw = error && typeof error === 'object' && 'message' in error && typeof (error as { message: unknown }).message === 'string'
+    ? (error as { message: string }).message
+    : error instanceof Error ? error.message : 'The host did not do it';
+  return scrubHosting(raw);
 }
 
 export interface HostLink {
@@ -91,10 +109,26 @@ export function openHostPort(call: Call, link: HostLink = {}) {
       void refresh('Name an address first');
       return refusal('invalid', 'Name an address first');
     }
-    const known = name === 'stop' || name === 'freeAccess' || name === 'setAddress' || name === 'checkAddress';
+    const text = (key: string) => String(values[key] ?? '');
+    const accepted = values.accepted === true || values.accepted === 'true';
+    if (name === 'signup') {
+      const why = signupRefusal(text('email'), text('password'), hostingTermsLoaded() && accepted);
+      if (why) return refusal('invalid', why);
+    } else if (name === 'login') {
+      const why = loginRefusal(text('email'), text('password'));
+      if (why) return refusal('invalid', why);
+    } else if (name === 'verify' && !hostingSignedIn()) {
+      return refusal('invalid', 'Sign up or log in first.');
+    } else if (name === 'verify' && !text('code').trim()) {
+      return refusal('invalid', 'Enter the code from the email.');
+    } else if (name === 'resend' && !hostingSignedIn()) {
+      return refusal('invalid', 'Sign up or log in first.');
+    }
+    const known = name === 'stop' || name === 'freeAccess' || name === 'setAddress' || name === 'checkAddress' || name === 'freeMode' || name === 'terms' || name === 'signup' || name === 'login' || name === 'verify' || name === 'resend';
     if (!known) return refusal('not-found', `${name || 'that'}: not an action of this host`);
     const mine = ++ticket;
     const own = ownOf(call, link.url);
+    const settled = () => { told(name, mine, node('OK')); void refresh(); };
     if (name === 'stop') {
       void call('user.setMultiUserEnabled', { enabled: false }).then(
         () => { told(name, mine, node('OK')); link.onStop?.(); },
@@ -111,6 +145,30 @@ export function openHostPort(call: Call, link: HostLink = {}) {
         (result) => { told(name, mine, node('OK'), result); void refresh(); },
         (error) => fail(name, mine, error),
       );
+    } else if (name === 'freeMode') {
+      const enabled = values.enabled === true || values.enabled === 'true';
+      void call('runtime.setFreeHostingEnabled', { enabled }).then(
+        (result) => {
+          // The call answers with the mode now in force. `false` means paid, which is a success when paid was asked.
+          if (typeof result === 'boolean' && result !== enabled) {
+            fail(name, mine, new Error('The host did not take that mode'));
+            return;
+          }
+          confirmHostingMode();
+          settled();
+        },
+        (error) => fail(name, mine, error),
+      );
+    } else if (name === 'terms') {
+      void loadHostingTerms().then(settled, (error) => fail(name, mine, error));
+    } else if (name === 'signup') {
+      void registerHost(text('email'), text('password')).then(settled, (error) => fail(name, mine, error));
+    } else if (name === 'login') {
+      void loginHost(text('email'), text('password')).then(settled, (error) => fail(name, mine, error));
+    } else if (name === 'verify') {
+      void verifyHostEmail(text('code')).then(settled, (error) => fail(name, mine, error));
+    } else if (name === 'resend') {
+      void resendHostEmail().then(settled, (error) => fail(name, mine, error));
     } else {
       void HOST_DEEDS.checkAddress(own).then(
         (result) => { told(name, mine, node('OK'), result); void refresh(); },

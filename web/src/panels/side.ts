@@ -353,9 +353,8 @@ export class Side {
     const held = this.spoken()?.heldAt(source, id, [place, this.at, this.place(`${source}|`)]);
     // Who spoke is in it too: the list of a call may name only those who are in it now.
     const dids = [...new Set([...(held?.who ?? []), ...lines.map((l) => l.did)])].filter(Boolean);
-    // A name is read when it is first asked for.
-    for (const did of dids) { const who = did.startsWith('did:') ? open(source, did) : null; waits ||= Boolean(who && part(who, 'PENDING')); }
     if (waits) return undefined;
+    // A name is asked for when it is first read: already here, when the two ways are opened.
     const person = (did: string) => whoIs(did, (d) => open(source, d), me);
     const since = held?.since || lines[0]?.at || '';
     return {

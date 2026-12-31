@@ -165,6 +165,19 @@ as We makes them (`scripts/coasys-shapes.mjs`): that one is offered first, and "
 
 How it is packed and checked: [checks.md](checks.md#the-program).
 
+### Log out of the program
+
+"Log out" stands at the end of Me and in This app. One question comes first, in a window of the system, and names the folder. On "Log out" the node, the keeper and all they started are ended and waited for. Only then a wish is written into the folder (`log-out.json`), and the program starts again. The new start renames the folder to `<folder>-set-aside-YYYY-MM-DD-HHMM` before it opens anything in it, and then begins as a first start does (`setAside` in `folder.js`). Nothing is deleted, nothing is written over, and only a folder with our mark is moved. The page passes no path. A program that dies in between does it at its next start. When the rename fails, the program says so and stays logged in.
+
+What a log out does not do: it takes this computer off nobody's list of devices (remove it from another device of yours), and it frees no room on the disk.
+
+**To go back to an earlier one**, there is no button. Quit the program. Rename the present folder to something else, then rename the set-aside one to the plain name, for example:
+
+    mv ~/.coasys-browser-dev ~/.coasys-browser-dev-other
+    mv ~/.coasys-browser-dev-set-aside-2026-12-31-1246 ~/.coasys-browser-dev
+
+Its passphrase is sealed with the same keyring entry, so it opens on the same computer and user.
+
 ## A new ID, from the program
 
 After the recovery phrase the keeper of the master key (`ad4m-custody`, AD4M #2339) wants an email address checked, where the universe has

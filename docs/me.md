@@ -40,6 +40,8 @@ Then the call is left, the session is ended at the host, every tab of this brows
 After either, one is on the first page of who is not signed in. "Use another Coasys ID" then opens the box over it, with "Continue with Coasys ID" at the same host. It sends
 `chooseId: true` to the sign-in page, which asks which ID once it can do that (identity-services#31); an older page does not read it. The page of coasys.id signs in with the ID the browser already holds: to take another one, remove the old one from the browser at `/me` of that site first.
 
+The desktop program carries its host, so logging out there is another thing: it sets everything of the agent aside on the computer and starts again. See [As a program](node.md#log-out-of-the-program).
+
 ## What it can know
 
 The host is asked from `web/src/node/meRead.ts`, and the words are decided in `web/src/me/words.ts`.

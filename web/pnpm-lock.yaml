@@ -9,8 +9,11 @@ importers:
   .:
     dependencies:
       '@coasys/ad4m':
-        specifier: 0.13.1-staging.33
-        version: 0.13.1-staging.33
+        specifier: 0.13.1-staging.34
+        version: 0.13.1-staging.34
+      '@coasys/connect':
+        specifier: 0.13.1-staging.34
+        version: 0.13.1-staging.34
       '@we/block-solid':
         specifier: npm:@coasys/we-block-solid@^0.1.0
         version: '@coasys/we-block-solid@0.1.0(solid-js@1.9.21)'
@@ -144,9 +147,12 @@ packages:
     resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
     engines: {node: '>=6.9.0'}
 
-  '@coasys/ad4m@0.13.1-staging.33':
-    resolution: {integrity: sha512-6Bjs8vBcycD6vKb//zKKv5xPffocWEq8ncXhEuOIK/Xt4MbUCG1egei6bYXMWi5k/xxj8fto1a5IY/nSC4A1cg==}
+  '@coasys/ad4m@0.13.1-staging.34':
+    resolution: {integrity: sha512-CJTsOCgeE5l0TypPHRKfI6Q3ZEl94tMlJ/X9Gployqrj//OQp1ZtN/HXQFtRGTK1rJOVi/AmIVR2VZuPhi/GNg==}
     engines: {node: '>=22'}
+
+  '@coasys/connect@0.13.1-staging.34':
+    resolution: {integrity: sha512-ZBVKFEmhqkNlJ9y5s0XmGEPBwDVZU6AMPcd30uUWCHEfxrLQMxiwZXBcxSpEhwqw+cGRl/xHoOAcfGLbnxWM2A==}
 
   '@coasys/we-backend-shared@0.1.0':
     resolution: {integrity: sha512-6KjhT7BgkVwcN1tMx7kwHNMXRwgObSdsAoAl8bAiHZld1KmImtPZoid9s8lhdspsZxfHeP5KKazpf2akP8Gh3g==}
@@ -1064,7 +1070,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.20
       '@babel/helper-validator-identifier': 7.29.20
 
-  '@coasys/ad4m@0.13.1-staging.33':
+  '@coasys/ad4m@0.13.1-staging.34':
     dependencies:
       '@holochain/client': 0.16.0
       base64-js: 1.5.1
@@ -1073,6 +1079,8 @@ snapshots:
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
+
+  '@coasys/connect@0.13.1-staging.34': {}
 
   '@coasys/we-backend-shared@0.1.0':
     dependencies:

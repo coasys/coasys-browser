@@ -10,15 +10,15 @@ import { looksLikeInvite, readInvite } from '../node/host';
 /**
  * The step of the identity window that adds a hosted device, from what the person pasted: an invite link gives the host
  * and its secret, and custody skips its own invite screen. Anything else is the host's address, as custody reads it
- * (`cloud::host_url`); a host that wants an invite then asks for one in the window.
+ * (`hosted::host_url`); a host that wants an invite then asks for one in the window.
  */
-export function hostedStep(text: string): { kind: 'add-cloud-device'; host: { kind: 'address'; url: string }; invite?: string } {
+export function hostedStep(text: string): { kind: 'add-hosted-device'; host: { kind: 'address'; url: string }; invite?: string } {
   const typed = text.trim();
   if (!typed) throw new Error("Paste the invite link, or the host's address.");
   const invite = readInvite(typed);
-  if (invite) return { kind: 'add-cloud-device', host: { kind: 'address', url: invite.host }, invite: invite.secret };
+  if (invite) return { kind: 'add-hosted-device', host: { kind: 'address', url: invite.host }, invite: invite.secret };
   if (looksLikeInvite(typed)) throw new Error("That invite link isn't complete. Ask the host for a new one.");
-  return { kind: 'add-cloud-device', host: { kind: 'address', url: typed } };
+  return { kind: 'add-hosted-device', host: { kind: 'address', url: typed } };
 }
 
 export interface HostState {
@@ -133,7 +133,7 @@ export class Host implements Machine {
   }
   /** A pasted invite link is read here, to open the window on its host: the window still shows and asks the rest. */
   private hosted = (): Deed => ({
-    name: 'add-cloud-device', label: 'Add a hosted device', kind: 'start', whatFor: 'Keep a copy of your ID on a host. Paste the invite link from its operator.',
+    name: 'add-hosted-device', label: 'Add a hosted device', kind: 'start', whatFor: "Keep a copy of your ID on a host you trust, such as a friend's computer. Paste the invite link from the host.",
     params: [{ name: 'link', label: 'Invite link or address', type: 'string', secret: true, whatFor: 'The link from the host, or its address' }],
     run: async (v) => this.go(hostedStep(String(v.link ?? ''))),
   });

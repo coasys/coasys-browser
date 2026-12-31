@@ -157,7 +157,7 @@ AppImage. The executor is the one AD4M's CI built for the commit in `desktop/exe
   let near the keyring: We's development app has its keys there under the same names. The page hears how a step ended, and what is public.
 - **A hosted device** is added under "Your ID" with "Add a hosted device", where the master key is on this computer. The person pastes an
   invite link or the host's address (`hostedStep` in `web/src/machine/host.ts`). A link opens the window on
-  `{ kind: 'add-cloud-device', host: { kind: 'address', url: <host> }, invite: <secret> }`, and the keeper skips its own invite screen;
+  `{ kind: 'add-hosted-device', host: { kind: 'address', url: <host> }, invite: <secret> }`, and the keeper skips its own invite screen;
   a link that cannot be read ("That invite link isn't complete. Ask the host for a new one.") opens nothing. An address opens the step
   without `invite`, and a host that wants one asks for it in the window. `identityWindow.js` lets `invite` through only as text. The
   keeper reads `invite` from AD4M #2346 on: an older one ignores it and asks for the invite in the window, and it cannot read a link of

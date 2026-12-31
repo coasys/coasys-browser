@@ -34,7 +34,7 @@ export const KIND_WORDS: Record<DeviceKind, string> = {
   browser: 'Browser',
   server: 'Server',
   'community-host': 'Community host',
-  'coasys-cloud': 'Cloud',
+  'coasys-cloud': 'Host',
   bot: 'Bot',
 };
 

@@ -862,7 +862,7 @@ function body(screen: Screen): Child[] {
           button('Cancel', cancel),
         ),
       ];
-    case 'cloud-invite': {
+    case 'host-invite': {
       const invite = textField('Invite', '', 'https://…#…');
       const go = () => step({ kind: 'invite', code: invite.input.value.trim() }, [invite.input]);
       return [
@@ -871,11 +871,11 @@ function body(screen: Screen): Child[] {
         el('div', { className: 'row' }, button('Continue', go, 'primary'), button('Cancel', cancel)),
       ];
     }
-    case 'cloud-joining':
+    case 'host-joining':
       // The host claims the offer when asked: ask now.
       waitFor({ kind: 'wait-claim' });
       return [el('progress'), el('div', { className: 'row' }, button('Cancel', cancel))];
-    case 'cloud-match': {
+    case 'host-match': {
       const name = textField('Name', screen.host, screen.host);
       const confirm = () => step({ kind: 'confirm', name: typed(name.input) });
       return [
@@ -884,7 +884,7 @@ function body(screen: Screen): Child[] {
         el('div', { className: 'row' }, button('Add', confirm, 'primary'), button('Cancel', cancel)),
       ];
     }
-    case 'cloud-added':
+    case 'hosted-added':
       return [];
     case 'identity-ready':
       // No identifier and no log entry: the person is told the identity exists, and whether its email is checked.

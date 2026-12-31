@@ -8,8 +8,8 @@ import { MachineSource } from '../src/machine/index';
 import { inviteLink } from '../src/node/host';
 
 test('a pasted invite link opens the window on its host, with its secret; anything else is an address', () => {
-  assert.deepEqual(hostedStep(` ${inviteLink('https://host.example:12001', 'abc-DEF_1')} `), { kind: 'add-cloud-device', host: { kind: 'address', url: 'https://host.example:12001' }, invite: 'abc-DEF_1' });
-  assert.deepEqual(hostedStep(' host.example '), { kind: 'add-cloud-device', host: { kind: 'address', url: 'host.example' } });
+  assert.deepEqual(hostedStep(` ${inviteLink('https://host.example:12001', 'abc-DEF_1')} `), { kind: 'add-hosted-device', host: { kind: 'address', url: 'https://host.example:12001' }, invite: 'abc-DEF_1' });
+  assert.deepEqual(hostedStep(' host.example '), { kind: 'add-hosted-device', host: { kind: 'address', url: 'host.example' } });
   assert.throws(() => hostedStep('https://coasys.id/invite#host=https%3A%2F%2Fh.example'), /That invite link isn't complete\. Ask the host for a new one\./);
   assert.throws(() => hostedStep('https://coasys.id/invite?host=https%3A%2F%2Fh.example#secret=abc'), /isn't complete/, 'the old form, with the host where a server logs it');
   assert.throws(() => hostedStep('  '), /Paste the invite link, or the host's address\./);
@@ -22,7 +22,7 @@ async function holder(how: 'done' | 'cancelled' | 'failed' = 'done') {
   const bridge = { state: async () => state, onState() {}, step: async (s: object) => (asked.push(s), { ok: how }) };
   (globalThis as { window?: unknown }).window = { coasysHost: bridge };
   const host = (await Host.find())!;
-  const deed = host.things().find((t) => t.name === 'Identity')!.all![0].deeds.find((d) => d.name === 'add-cloud-device')!;
+  const deed = host.things().find((t) => t.name === 'Identity')!.all![0].deeds.find((d) => d.name === 'add-hosted-device')!;
   return { deed, asked };
 }
 
@@ -31,7 +31,7 @@ test('Add a hosted device takes the invite link, and the window shows the rest',
   assert.equal(deed.label, 'Add a hosted device');
   assert.deepEqual(deed.params?.map((p) => [p.name, p.label, p.secret]), [['link', 'Invite link or address', true]]);
   assert.equal(await deed.run({ link: inviteLink('https://host.example', 's1') }), undefined);
-  assert.deepEqual(asked, [{ kind: 'add-cloud-device', host: { kind: 'address', url: 'https://host.example' }, invite: 's1' }]);
+  assert.deepEqual(asked, [{ kind: 'add-hosted-device', host: { kind: 'address', url: 'https://host.example' }, invite: 's1' }]);
   await assert.rejects(deed.run({ link: 'https://coasys.id/invite#secret=s1' }), /isn't complete/);
   assert.equal(asked.length, 1, 'a link that is not complete opens no window');
   assert.match(String(await (await holder('cancelled')).deed.run({ link: 'host.example' })), /nothing was changed/);
@@ -43,7 +43,7 @@ test('without the master key there is no hosted device to add', async () => {
   (globalThis as { window?: unknown }).window = { coasysHost: { state: async () => state, onState() {} } };
   const host = (await Host.find())!;
   const names = host.things().find((t) => t.name === 'Identity')!.all![0].deeds.map((d) => d.name);
-  assert.equal(names.includes('add-cloud-device'), false, names.join());
+  assert.equal(names.includes('add-hosted-device'), false, names.join());
 });
 
 test('what a deed of this machine throws is said as it is, with no kind before it', async () => {
@@ -52,7 +52,7 @@ test('what a deed of this machine throws is said as it is, with no kind before i
   const source = new MachineSource(undefined, () => {}, () => host.things());
   const address = `Identity/${host.things().find((t) => t.name === 'Identity')!.all![0].id}`;
   const link = 'https://coasys.id/invite#secret=s1';
-  source.act(n('EMIT', null, n('OP', 'act', n('ARG', address), n('ARG', 'add-cloud-device'), n('ARG', null, n('OBJECT', null, n('ENTRY', null, n('NAME', 'link'), n('VALUE', link)))))));
+  source.act(n('EMIT', null, n('OP', 'act', n('ARG', address), n('ARG', 'add-hosted-device'), n('ARG', null, n('OBJECT', null, n('ENTRY', null, n('NAME', 'link'), n('VALUE', link)))))));
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(went(source.open(address)!), { label: 'Add a hosted device', state: 'refused', text: "That invite link isn't complete. Ask the host for a new one." });
 });

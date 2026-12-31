@@ -55,14 +55,14 @@ export function isIdentityStep(step) {
   if (PLAIN_STEPS.has(step?.kind)) return true;
   if (step?.kind === 'answer-request') return typeof step.id === 'string';
   // `invite`: the secret of an invite link the person pasted, so custody does not ask for it again.
-  if (step?.kind === 'add-cloud-device') return isCloudHost(step.host) && (step.invite === undefined || typeof step.invite === 'string');
+  if (step?.kind === 'add-hosted-device') return isHostChoice(step.host) && (step.invite === undefined || typeof step.invite === 'string');
   return (
     (step?.kind === 'unlink' || step?.kind === 'revoke' || step?.kind === 'rename') && typeof step.keyId === 'string'
   );
 }
 
-/** The host an `add-cloud-device` step names: Coasys cloud, or an address the person typed. */
-function isCloudHost(host) {
+/** The host an `add-hosted-device` step names: the host Coasys runs, or any other by the address the person typed. */
+function isHostChoice(host) {
   return host?.kind === 'coasys' || (host?.kind === 'address' && typeof host.url === 'string');
 }
 

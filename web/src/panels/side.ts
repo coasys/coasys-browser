@@ -338,13 +338,12 @@ export class Side {
     const { live } = this.spoken() ?? {};
     const now = live && live.source === source && live.id === id ? live : undefined;
     const place = this.place(now?.place ?? `${source}|`);
-    const me = this.place(`${source}|`)?.me ?? place?.me;
     const line = talkAt(open(source, id), engine.fits('chat')).lines[0];
     if (!line) return undefined;
     const all = new Map<string, Said>();
     let waits = false;
     for (let from = 0, total = 1; from < total; from += STEP) {
-      const some = this.said(source, me, line, PAGE, from);
+      const some = this.said(source, undefined, line, PAGE, from);
       for (const l of some.list) all.set(l.id, l);
       (total = some.total), (waits ||= some.waits);
     }
@@ -355,7 +354,8 @@ export class Side {
     const dids = [...new Set([...(held?.who ?? []), ...lines.map((l) => l.did)])].filter(Boolean);
     if (waits) return undefined;
     // A name is asked for when it is first read: already here, when the two ways are opened.
-    const person = (did: string) => whoIs(did, (d) => open(source, d), me);
+    // By name, oneself too: the file goes to others, and to them “You” is somebody else.
+    const person = (did: string) => whoIs(did, (d) => open(source, d));
     const since = held?.since || lines[0]?.at || '';
     return {
       name: fileOf(place?.name ?? '', since),

@@ -1,6 +1,6 @@
 /** What was said in a call as a document of its own, in Markdown. Names and words are written by others: they are data. */
 
-/** A line of a call. `by` is the name as the panel shows it, `at` the time as it is kept. */
+/** A line of a call. `by` is the name of who it was, never “You”, `at` the time as it is kept. */
 export interface Spoke { did: string; by: string; at: string; text: string; /** Typed, and not heard. */ written?: boolean }
 export interface Exported { title: string; place: string; since: string; /** Empty while it goes on. */ until: string; who: string[]; lines: Spoke[] }
 

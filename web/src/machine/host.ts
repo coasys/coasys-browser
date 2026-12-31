@@ -54,6 +54,7 @@ interface Bridge {
   useModel?(id: string, others: string[]): Promise<Said<void>>;
   stopModel?(): Promise<void>;
   holding(what: string): Promise<void>;
+  logOut?(): Promise<void>;
 }
 const sure = <T>({ ok, no }: Said<T>): T => { if (no !== undefined) throw new Error(no); return ok as T; };
 
@@ -101,6 +102,11 @@ export class Host implements Machine {
     if (this.now.phase === 'failed') throw new Error(this.now.words);
   }
   openFolder = () => void this.bridge.openFolder();
+  /** Log out of the program: it asks in a window of the system, and starts again. */
+  get logOut() {
+    const b = this.bridge;
+    return b.logOut && (() => void b.logOut!());
+  }
   /** The person chooses a file in the window of the system. */
   file = (how: 'open' | 'save', name: string) => this.bridge.file(how, name);
   private held = '';

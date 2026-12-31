@@ -30,11 +30,11 @@ const there = (p, what, ms = 60000) => p.page.locator(`${PANEL} ${what}`).waitFo
 async function taken(p, kind) {
   await press(p, '[data-copy]');
   const told = await there(p, '[data-told]', 5000) ? await p.page.locator(`${PANEL} [data-told]`).innerText() : '';
+  if (kind === 'phone') await p.shot('5-copied');
   const copied = await p.page.evaluate(() => navigator.clipboard.readText());
   const [download] = await Promise.all([p.page.waitForEvent('download', { timeout: 10000 }), press(p, '[data-save]')]);
   const saved = readFileSync(await download.path(), 'utf8');
   const name = download.suggestedFilename();
-  if (kind === 'phone') await p.shot('5-copied');
   ok(`${kind}: copied, and it says so`, told === 'Copied' && copied === saved, [told, copied.slice(0, 200), saved.slice(0, 200)]);
   ok(`${kind}: saved as a file with a safe name`, /^call-blossom-street-\d{4}-\d\d-\d\d-\d{4}\.md$/.test(name), name);
   const numbers = new Set([...saved.matchAll(/Line number (\d+) of/g)].map((m) => Number(m[1])));

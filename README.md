@@ -32,6 +32,8 @@ executor, and builds the keeper of the master key from a local clone that you na
 - **Without a node:** open "Examples" on the home. These places are in the page and need no AD4M.
 - **With your node:** press "Continue with Coasys ID" at home. You make an ID or sign in on the page of Coasys Connect. The browser gets a session, and never your key. → [docs/node.md](docs/node.md)
 
+The node needs the query form. The token of its socket is in `?token=` on `/api/v1/ws`. That stays on until the executor answers `ad4m.auth`. The other form, still off, offers the protocols `ad4m.auth` and `ad4m.token.<token>` and puts nothing in the address (`LINE_AUTH` in `web/src/node/rpc.ts`, and the same in `desktop/electron/line.js`). How a new client meets an old executor: a line turns the form on only after `GET /health` lists `subprotocol` in `wsAuth` (coasys/ad4m#2518). An old executor answers `{"status":"ok"}` with no `wsAuth`, so the line keeps the query and never offers `ad4m.auth`: an old executor would ignore that name and the browser would close the socket. A browser cannot set `Authorization` on that socket. Where the query connection fails, the browser's own console line prints the address, token included. The page itself does not write the token.
+
 ## Architecture
 
 **The idea.** A view is a tree. Data is a tree. An engine puts the two together, and the result is a tree of finished elements. The engine and the page do not know AD4M. They

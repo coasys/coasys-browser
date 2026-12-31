@@ -6,6 +6,17 @@
 /** The close by which the node says that the token is over, or was never good. */
 const REFUSED = 1008;
 
+/** How the host takes the token of this line. */
+export type LineAuth = 'query' | 'subprotocol';
+/**
+ * The host takes the token in the address (`query`). `subprotocol` offers `ad4m.auth` and
+ * `ad4m.token.<token>`, and the address has none. That stays off until the executor answers
+ * `ad4m.auth`. An old executor does not, and the browser then closes the socket.
+ */
+export const LINE_AUTH: LineAuth = 'query';
+/** The protocol the executor names back. The token protocol is never that name. */
+export const AUTH_PROTOCOL = 'ad4m.auth';
+
 /** `lost`: it was sent, and the line broke before an answer came. Nobody knows whether it was done. */
 export interface RpcError { code: number; message: string; lost?: boolean }
 
@@ -32,13 +43,15 @@ export class Rpc {
   private refusals = new Set<(why: string) => void>();
   private tries = 0;
 
-  constructor(readonly url: string, private token: string | undefined) {
+  constructor(readonly url: string, private token: string | undefined, private auth: LineAuth = LINE_AUTH) {
     this.open();
   }
   private open(): void {
     const token = this.token;
-    const at = `${this.url.replace(/^http/, 'ws')}/api/v1/ws${token ? `?token=${encodeURIComponent(token)}` : ''}`;
-    const ws = (this.ws = new WebSocket(at));
+    // The host needs the query form. `subprotocol` is the same line once the executor answers `ad4m.auth`.
+    const sub = this.auth === 'subprotocol' && !!token;
+    const at = `${this.url.replace(/^http/, 'ws')}/api/v1/ws${sub || !token ? '' : `?token=${encodeURIComponent(token)}`}`;
+    const ws = (this.ws = sub ? new WebSocket(at, [AUTH_PROTOCOL, `ad4m.token.${token}`]) : new WebSocket(at));
     let up = false;
     this.ready = new Promise((ok, no) => {
       ws.onopen = () => {

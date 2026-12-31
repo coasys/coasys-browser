@@ -51,10 +51,11 @@ export function identityFile(url, dir) {
 }
 
 /** The steps the main window may ask for, as `ad4m_custody::IdentityStep` reads them. */
-function isIdentityStep(step) {
+export function isIdentityStep(step) {
   if (PLAIN_STEPS.has(step?.kind)) return true;
   if (step?.kind === 'answer-request') return typeof step.id === 'string';
-  if (step?.kind === 'add-cloud-device') return isCloudHost(step.host);
+  // `invite`: the secret of an invite link the person pasted, so custody does not ask for it again.
+  if (step?.kind === 'add-cloud-device') return isCloudHost(step.host) && (step.invite === undefined || typeof step.invite === 'string');
   return (
     (step?.kind === 'unlink' || step?.kind === 'revoke' || step?.kind === 'rename') && typeof step.keyId === 'string'
   );

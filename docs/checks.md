@@ -166,6 +166,7 @@ the key and a computer that was linked (`signin-world.mjs`), and a node that is 
     node scripts/check-identity-walls.mjs                 # the identity window imports nothing of the page, a tree or a view, and builds no HTML from a string
     node scripts/identity-tests.mjs                       # We's tests of the identity window: screens, the window, the theme, devices
     TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check.mjs                 # needs a display; APP=….AppImage for the packed one
+    TEST_HOME=… node desktop/scripts/check-logout.mjs [pictures]                  # log out, the start after it, and a program that died in between
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-newid.mjs [pictures]       # a new identity
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-connect.mjs [pictures]     the whole way, with a second person
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-ways.mjs [pictures]        with an ID that was made on the site

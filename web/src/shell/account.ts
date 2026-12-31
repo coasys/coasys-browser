@@ -65,6 +65,8 @@ export class Account {
     offline(): boolean;
     /** The program around this page runs its host itself. */
     program(): boolean;
+    /** Logging out of that program, where it can. */
+    programOut?: () => void;
     /** A host is connected. */
     signedIn(): SignedIn | undefined;
     /** The real world is showing. */
@@ -84,7 +86,7 @@ export class Account {
     })) as Record<'host' | 'app', Layer>;
     this.page = mePage(() => (this.need.offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => this.need.toPlace(p.key) })), {
       save: (change) => this.save(change),
-      out: () => (this.need.program() || !this.need.signedIn() ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]),
+      out: () => (this.need.programOut ? [{ text: 'Log out', run: this.need.programOut }] : this.need.program() || !this.need.signedIn() ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]),
       again: (what) => { sessionStorage.setItem(AGAIN, what); this.page.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); },
       turn: (page, body) => (page ? this.inSheet('me', page, body) : this.noSheet()),
       key: (act, index) => this.onKey(act, index),

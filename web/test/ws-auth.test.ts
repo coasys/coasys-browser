@@ -55,11 +55,11 @@ test('the line in use puts the token in the address', async () => {
   }
 });
 
-test('once the host takes the first message, no address has the token and that message is first', async () => {
+test('once the host takes the token as a subprotocol, no address has the token', async () => {
   const was = globalThis.WebSocket;
   Line.all = [];
   globalThis.WebSocket = Line as never;
-  const rpc = new Rpc('http://127.0.0.1:1', TOKEN, 'first');
+  const rpc = new Rpc('http://127.0.0.1:1', TOKEN, 'subprotocol');
   const pending = rpc.call('agent.status', {}).catch(() => {});
   try {
     await wait();
@@ -68,11 +68,10 @@ test('once the host takes the first message, no address has the token and that m
       Line.all.every((s) => !s.url.includes('token=') && !s.url.includes(TOKEN)),
       Line.all.map((s) => s.url).join(' '),
     );
-    assert.deepEqual(Line.all[0].protocols, ['ad4m.auth']);
+    assert.deepEqual(Line.all[0].protocols, ['ad4m.auth', `ad4m.token.${TOKEN}`]);
     const frames = Line.all[0].sent.map((s) => JSON.parse(s) as { type?: string; token?: string });
-    assert.equal(frames[0]?.type, 'auth');
-    assert.equal(frames[0]?.token, TOKEN);
-    assert.equal(frames[1]?.type, 'agent.status');
+    assert.notEqual(frames[0]?.type, 'auth');
+    assert.equal(frames[0]?.type, 'agent.status');
   } finally {
     rpc.close();
     await pending;

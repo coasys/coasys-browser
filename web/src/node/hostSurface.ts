@@ -114,7 +114,7 @@ export async function mountHosting(parent: HTMLElement, rpc: HostRpc & { url?: s
   let page = 'dashboard';
   const narrow = narrowNow(opts.narrow);
   const nodeAddress = here ?? '';
-  const thing = () => thingFrom(row, { page, narrow: narrow ? 'true' : 'false', node: nodeAddress });
+  const thing = () => thingFrom(row, { page, narrow: narrow ? 'true' : 'false', node: nodeAddress, carried: opts.carried === true ? 'true' : 'false' });
   const saved: Saved[] = [];
   const layer = document.createElement('div');
   layer.setAttribute('data-host-layer', 'true');

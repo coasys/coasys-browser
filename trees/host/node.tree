@@ -1,5 +1,5 @@
 # The Node page: the hosting switch and the setup steps. Changing free or paid is held.
-# Sign-up, email and Join HoloFuel are drawn. There is no RPC for them, so they are not sent.
+# Join HoloFuel is sent: `join` with the email of the Coasys ID, and the executor's refusal is shown as it said it.
 VIEW
   FORMAT 1
   NAME "Node"
@@ -15,7 +15,7 @@ VIEW
       PROP ( NAME px, EXPR "thing.fields.narrow == 'true' ? 'item' : 'gutter'" )
       PROP ( NAME py, EXPR "thing.fields.narrow == 'true' ? 'surface' : '700'" )
       PROP ( NAME data-host-page, VALUE "node" )
-      LOCAL ( FIELD ( NAME address, TYPE string, INITIAL ( VALUE "" ) ) )
+      LOCAL ( FIELD ( NAME address, TYPE string, INITIAL ( VALUE "" ) ), FIELD ( NAME email, TYPE string, INITIAL ( VALUE "" ) ) )
       we:Row
         PROP ( NAME gap, VALUE "peers" )
         PROP ( NAME ay, VALUE "center" )
@@ -78,40 +78,44 @@ VIEW
               we:button ( PROP ( NAME variant, VALUE "soft" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "mode" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Paid with HoloFuel" )
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )
       IF
-        TEST ( EXPR "thing.fields.step == 'account'" )
-        THEN
-          we:Card
-            PROP ( NAME bg, VALUE "surface" )
-            PROP ( NAME p, VALUE "400" )
-            PROP ( NAME gap, VALUE "200" )
-            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Hosting-index account" )
-            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 1 of 5" )
-            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "The hosting index checks your email and invites this computer to HoloFuel. Your password and session stay in memory only." )
-            we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Email" )
-            we:input ( PROP ( NAME aria-label, VALUE "Email" ) )
-            we:button ( PROP ( NAME variant, VALUE "solid" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "continue" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Continue" )
-      IF
-        TEST ( EXPR "thing.fields.step == 'verify'" )
-        THEN
-          we:Card
-            PROP ( NAME bg, VALUE "surface" )
-            PROP ( NAME p, VALUE "400" )
-            PROP ( NAME gap, VALUE "200" )
-            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Verify your email" )
-            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 2 of 5" )
-            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Open the message and enter the code here. The code stays in this window." )
-            we:button ( PROP ( NAME variant, VALUE "solid" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "continue" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Continue" )
-      IF
         TEST ( EXPR "thing.fields.step == 'join'" )
         THEN
           we:Card
             PROP ( NAME bg, VALUE "surface" )
             PROP ( NAME p, VALUE "400" )
             PROP ( NAME gap, VALUE "200" )
+            PROP ( NAME data-host-join, VALUE "true" )
             we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Join HoloFuel" )
-            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 3 of 5" )
-            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This app asks the index for an invitation and installs the HoloFuel network here. Keep this window open while it joins." )
-            we:button ( PROP ( NAME variant, VALUE "solid" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "continue" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Continue" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 1 of 3" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Enter the email address you used for your Coasys ID." )
+            we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Email" )
+            we:input ( PROP ( NAME aria-label, VALUE "Email" ), PROP ( NAME placeholder, VALUE "name@example.com" ), PROP ( NAME value, VALUE <local/email> ), ON ( EVENT input, DO ( SET_LOCAL ( NAME email, VALUE <event/detail> ) ) ) )
+            IF
+              TEST ( EXPR "thing.fields.joinError" )
+              THEN
+                we:alert
+                  PROP ( NAME tone, VALUE "danger" )
+                  PROP ( NAME data-join-error, VALUE "true" )
+                  we:text ( TEXT ( EXPR "thing.fields.joinError" ) )
+                  IF
+                    TEST ( EXPR "thing.fields.joinNeedsId == 'true' && thing.fields.carried == 'true'" )
+                    THEN
+                      we:text ( PROP ( NAME data-join-needs-id, VALUE "true" ), TEXT "Make or restore your ID in Settings, under “Your ID”. Then join again." )
+            IF
+              TEST ( EXPR "thing.fields.joining == 'true'" )
+              THEN
+                we:text ( PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-joining, VALUE "true" ), TEXT "Joining HoloFuel… Keep this window open." )
+            we:button
+              PROP ( NAME variant, VALUE "solid" )
+              PROP ( NAME alignSelf, VALUE "start" )
+              PROP ( NAME data-join, VALUE "true" )
+              PROP ( NAME disabled, EXPR "thing.fields.joining == 'true'" )
+              ON ( EVENT click )
+                DO
+                  SEND
+                    OP act
+                    ARGS ( ARG "HostScreen/-", ARG "join", ARG ( OBJECT ( ENTRY ( NAME email, VALUE <local/email> ) ) ) )
+              TEXT "Join HoloFuel"
       IF
         TEST ( EXPR "thing.fields.step == 'prices'" )
         THEN
@@ -120,7 +124,7 @@ VIEW
             PROP ( NAME p, VALUE "400" )
             PROP ( NAME gap, VALUE "200" )
             we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Set your prices" )
-            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 4 of 5" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 2 of 3" )
             we:button
               PROP ( NAME variant, VALUE "solid" )
               PROP ( NAME alignSelf, VALUE "start" )
@@ -169,7 +173,7 @@ VIEW
             PROP ( NAME p, VALUE "400" )
             PROP ( NAME gap, VALUE "200" )
             we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Hosting dashboard" )
-            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 5 of 5" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 3 of 3" )
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "HoloFuel setup saved. Review payments, hosted users and your wallet here." )
             we:button
               PROP ( NAME variant, VALUE "solid" )
@@ -182,8 +186,6 @@ VIEW
         PROP ( NAME p, VALUE "400" )
         PROP ( NAME gap, VALUE "100" )
         we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Paid with HoloFuel · edit" )
-        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Account · edit" )
-        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Email · edit" )
         we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "HoloFuel · details" )
         we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Prices · edit" )
         we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Public URL · edit" )

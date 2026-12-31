@@ -1884,7 +1884,7 @@
     },
     "universe": {
      "type": "json",
-     "whatFor": "The public universe this executor runs on, with the URLs in use: name, seedHash, holochainBootstrap, holochainRelay, hostingIndex, identityStore, linkServer, bootstrapStoreGateway, unytTrustedSigners and, when the seed s"
+     "whatFor": "The public universe this executor runs on, with the URLs in use: name, seedHash, holochainBootstrap, holochainRelay, identityStore, linkServer, bootstrapStoreGateway, unytTrustedSigners and, when the seed sets them, iden"
     }
    }
   },
@@ -1957,7 +1957,7 @@
     },
     "universe": {
      "type": "json",
-     "whatFor": "The public universe this executor runs on, with the URLs in use: name, seedHash, holochainBootstrap, holochainRelay, hostingIndex, identityStore, linkServer, bootstrapStoreGateway, unytTrustedSigners and, when the seed s"
+     "whatFor": "The public universe this executor runs on, with the URLs in use: name, seedHash, holochainBootstrap, holochainRelay, identityStore, linkServer, bootstrapStoreGateway, unytTrustedSigners and, when the seed sets them, iden"
     }
    }
   },
@@ -2845,7 +2845,7 @@
      "method": "runtime.unytJoin",
      "label": "Join the network",
      "kind": "start",
-     "confirm": "Join the payment network with this proof?",
+     "confirm": "Join the payment network with this email?",
      "held": "This browser shows it and does not send it",
      "guard": "pay"
     },
@@ -2908,7 +2908,7 @@
     },
     "joined": {
      "type": "boolean",
-     "whatFor": "A provision from the hosting index is stored."
+     "whatFor": "A provision from identity services is stored."
     },
     "bootstrapUrl": {
      "type": "string"

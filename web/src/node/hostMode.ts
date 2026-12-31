@@ -20,7 +20,7 @@ const PAID_ONLY = new Set(['prices', 'wallet']);
 /** What a money button says, instead of sending. The same words as the node's `held` line. */
 export const HELD = 'This browser shows it and does not send it';
 
-export type WizardStep = 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard';
+export type WizardStep = 'off' | 'mode' | 'join' | 'prices' | 'reachability' | 'dashboard';
 
 export interface SurfaceInput {
   hosting: boolean;
@@ -144,14 +144,14 @@ export function hostSurface(input: SurfaceInput): Surface {
 }
 
 /**
- * Which wizard step is open. The same derivation as WE's `deriveWizardStep`: one step, and a
- * finished setup stays on the dashboard unless a step was opened again to edit it.
+ * Which wizard step is open. WE's `deriveWizardStep` without the hosting-index account: paid hosting
+ * joins HoloFuel first (`runtime.unytJoin` with the email of the Coasys ID), then prices.
+ * One step, and a finished setup stays on the dashboard unless a step was opened again to edit it.
  */
 export function deriveWizardStep(s: {
   enabled: boolean | null;
   joined: boolean;
   free: boolean;
-  stage: 'signed-out' | 'verify' | 'ready';
   modeConfirmed: boolean;
   pricesConfirmed: boolean;
   ratesUnsaved: boolean;
@@ -165,8 +165,7 @@ export function deriveWizardStep(s: {
   if (complete) return 'dashboard';
   if (!s.modeConfirmed && !s.joined) return 'mode';
   if (s.free) return s.reachabilityVerified ? 'dashboard' : 'reachability';
-  if (s.stage === 'verify') return 'verify';
-  if (!s.joined) return s.stage === 'signed-out' ? 'account' : 'join';
+  if (!s.joined) return 'join';
   if (!s.pricesConfirmed && s.ratesUnsaved) return 'prices';
   return s.reachabilityVerified ? 'dashboard' : 'reachability';
 }

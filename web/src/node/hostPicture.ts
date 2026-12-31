@@ -242,7 +242,6 @@ export async function buildHostPicture(call: Call, now = Date.now(), opts?: { kn
   const currency = String((status?.ledger as Row | undefined)?.currency ?? 'HoloFuel');
   const origins = ((config && typeof config === 'object' ? (config.values as Row | undefined) : undefined)?.public_origins ?? []) as string[];
   const address = origins.find((x) => String(x).startsWith('https:')) ?? '';
-  const stage = (session?.stage === 'verify' || session?.stage === 'ready' || session?.stage === 'signed-out' ? session.stage : joined ? 'ready' : 'signed-out') as 'signed-out' | 'verify' | 'ready';
   const modeConfirmed = typeof session?.modeConfirmed === 'boolean' ? session.modeConfirmed : freeKnown || joined;
   const rates = (ratesRaw ?? []).map((r) => ({
     key: String(r.description ?? r.key ?? ''),
@@ -260,7 +259,6 @@ export async function buildHostPicture(call: Call, now = Date.now(), opts?: { kn
     enabled: enabled === true,
     joined,
     free,
-    stage,
     modeConfirmed: modeConfirmed === true,
     pricesConfirmed,
     ratesUnsaved,

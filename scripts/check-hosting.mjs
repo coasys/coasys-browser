@@ -114,8 +114,18 @@ ok('setHostingFromSettings writes the node and opens the Node page', wrote.lengt
 
 ok('?hosting=1 is only the checks build', hostingRequested('?hosting=1') === false && hostingRequested('?hosting=1', true) === true && hostingRequested('') === false && hostingRequested('?hosting=0', true) === false);
 
-const step = deriveWizardStep({ enabled: true, joined: false, free: false, stage: 'signed-out', modeConfirmed: true, pricesConfirmed: false, ratesUnsaved: false, editing: null, reachabilityVerified: false });
-ok('the paid wizard opens on the hosting-index account before the node has joined', step === 'account', step);
+const step = deriveWizardStep({ enabled: true, joined: false, free: false, modeConfirmed: true, pricesConfirmed: false, ratesUnsaved: false, editing: null, reachabilityVerified: false });
+ok('the paid wizard opens on Join HoloFuel before the node has joined', step === 'join', step);
+const joinedStep = deriveWizardStep({ enabled: true, joined: true, free: false, modeConfirmed: true, pricesConfirmed: false, ratesUnsaved: true, editing: null, reachabilityVerified: false });
+ok('a joined node goes on to the prices', joinedStep === 'prices', joinedStep);
+
+const { joinNeedsId, joinRefusal } = await import('../web/src/node/hostAct.ts');
+const { joinRefused } = (await import('../web/src/node/hostCopy.ts')).COPY;
+ok('a known refusal of identity services gets our sentence', joinRefusal({ code: 403, message: 'x', data: { code: 'email-not-vouched' } }) === joinRefused['email-not-vouched'] && joinRefusal({ code: 429, message: 'x', data: { code: 'RATE_LIMITED' } }) === joinRefused.RATE_LIMITED);
+ok('any other refusal keeps the executor’s sentence', joinRefusal({ code: 403, message: 'must join a Coasys ID first' }) === 'must join a Coasys ID first' && joinRefusal({ code: 502, message: 'y', data: { code: 'something-new' } }) === 'y');
+ok('a 403 with no code is a node with no Coasys ID', joinNeedsId({ code: 403, message: 'x' }) === true);
+ok('a refused membrane is a node with no Coasys ID', joinNeedsId({ code: 401, message: 'x', data: { code: 'membrane-invalid' } }) === true && joinNeedsId({ code: 401, message: 'x', data: { code: 'membrane-required' } }) === true);
+ok('another refusal is not about the ID', joinNeedsId({ code: 403, message: 'x', data: { code: 'email-not-vouched' } }) === false && joinNeedsId({ code: 429, message: 'x', data: { code: 'RATE_LIMITED' } }) === false && joinNeedsId(new Error('x')) === false && joinNeedsId(null) === false);
 
 ok('a held money action keeps its sentence', HELD === 'This browser shows it and does not send it');
 
@@ -164,6 +174,12 @@ function fake(state) {
       if (type === 'runtime.unytWalletHistory') return state.history ?? [];
       if (type === 'runtime.config') return state.config ?? { values: {} };
       if (type === 'host.policy') return state.policy ?? { signup: 'no_one' };
+      if (type === 'runtime.unytJoin') {
+        (state.joins ??= []).push(params);
+        if (state.joinRefusal) throw state.joinRefusal;
+        state.status = { joined: true, agentKey: 'uhCAk-host', ledger: { currency: 'HoloFuel', unit: 'HF' } };
+        return { agentKey: 'uhCAk-host', networkSeed: 'seed', dnaHash: 'uhC0k-dna', reinstalling: false };
+      }
       if (type === 'runtime.unytSendHot' || type === 'runtime.setHostRates' || type === 'runtime.setFreeHostingEnabled') throw new Error(`money was sent: ${type}`);
       return null;
     },
@@ -256,7 +272,7 @@ const asked = fresh('before');
 const askedFake = fake({ enabled: false, role: 'operator', free: null, status: { joined: false }, config: { values: {} } });
 const askedMount = await mountHosting(document.body, askedFake.rpc, { ...mountOpts, search: '?hosting=1', checks: true });
 const askedLayer = document.body.querySelector('[data-host-layer]');
-ok('?hosting=1 turns it on and opens the Node page in the checks build', askedFake.state.enabled === true && askedMount.page() === 'node' && askedLayer?.textContent.includes(COPY.how) && askedLayer?.textContent.includes(COPY.account) === false, { page: askedMount.page(), text: askedLayer?.textContent?.slice(0, 400) });
+ok('?hosting=1 turns it on and opens the Node page in the checks build', askedFake.state.enabled === true && askedMount.page() === 'node' && askedLayer?.textContent.includes(COPY.how) && !askedLayer?.textContent.includes('Hosting-index account'), { page: askedMount.page(), text: askedLayer?.textContent?.slice(0, 400) });
 ok('the Node page says how hosting is chosen', askedLayer.textContent.includes(COPY.switchLabel) && askedLayer.textContent.includes(COPY.freeEveryone) && askedLayer.textContent.includes(HELD));
 askedMount.close();
 
@@ -283,7 +299,7 @@ for (const name of ['dashboard.tree', 'users.tree', 'prices.tree', 'wallet.tree'
 ok('dashboard stats share one row', treeFiles['dashboard.tree'].includes('VALUE "1"') && treeFiles['dashboard.tree'].includes('160px') && treeFiles['dashboard.tree'].includes('pill'));
 ok('users is one card of rows, without a visible Free access label', treeFiles['users.tree'].includes('we:Card') && treeFiles['users.tree'].includes('we:switch') && !treeFiles['users.tree'].includes('TEXT "Free access"'));
 ok('prices keeps its rates in one card', treeFiles['prices.tree'].includes('we:Card') && treeFiles['prices.tree'].includes('TEXT "Rates"'));
-for (const sentence of [COPY.title, COPY.lede, COPY.dashboardLede, COPY.usersLede, COPY.pricesLede, COPY.walletLede, COPY.noBalance, COPY.stopAsk, COPY.noAddress, COPY.markerPaid, COPY.markerFree, HELD]) {
+for (const sentence of [COPY.join, COPY.joinBody, COPY.joinEmail, COPY.joinWait, COPY.joinNoId, COPY.step1, COPY.step2, COPY.step3, COPY.title, COPY.lede, COPY.dashboardLede, COPY.usersLede, COPY.pricesLede, COPY.walletLede, COPY.noBalance, COPY.stopAsk, COPY.noAddress, COPY.markerPaid, COPY.markerFree, HELD]) {
   ok(`the trees quote “${sentence.slice(0, 42)}”`, treeText.includes(sentence));
 }
 
@@ -302,7 +318,77 @@ ok('set credits does not look live', treeFiles['users.tree'].includes('VALUE "cr
 ok('prices Edit does not look live', beforeLabel(treeFiles['prices.tree'], 'Edit').includes('data-held'));
 ok('the mode choices do not look live', beforeLabel(treeFiles['node.tree'], 'Free for everyone').includes('data-held') && beforeLabel(treeFiles['node.tree'], 'Paid with HoloFuel').includes('data-held'));
 const continueTails = treeFiles['node.tree'].split('TEXT "Continue"').slice(0, -1).map((chunk) => chunk.slice(-400));
-ok('a Continue with no handler does not look live', continueTails.filter((tail) => tail.includes('data-held')).length === 3, continueTails.map((tail) => tail.includes('data-held')));
+ok('no Continue is left without a handler', continueTails.every((tail) => !tail.includes('data-held')), continueTails.map((tail) => tail.includes('data-held')));
+ok('the trees name no hosting index', !/hosting.index|the index/i.test(treeText) && !treeText.includes('Account · edit') && !treeText.includes('Email · edit'));
+ok('Join HoloFuel is not held', !beforeLabel(treeFiles['node.tree'], 'Join HoloFuel').includes('data-held') && /ARG "join", ARG \( OBJECT \( ENTRY \( NAME email, VALUE <local\/email> \) \) \)/.test(treeFiles['node.tree']));
+
+// Join HoloFuel: only the email goes, and the executor's sentence is shown as it said it.
+const joinRefusals = {
+  noId: { code: 403, message: 'this executor must join a Coasys ID first (`ad4m-executor claim` or `ad4m-executor link-code`): its main agent has no identity whose membrane identity services accept' },
+  notVouched: { code: 403, message: 'that email is not the one this Coasys ID was vouched with: join with the email address you vouched with', data: { code: 'email-not-vouched', correlationId: 'c-1' } },
+};
+async function joinPage(state, opts = {}) {
+  closeHostingNow();
+  fresh('join');
+  const f = fake({ enabled: true, role: 'operator', free: false, status: { joined: false }, config: { values: {} }, ...state });
+  const mount = await mountHosting(document.body, f.rpc, { ...mountOpts, ...opts });
+  const el = document.body.querySelector('[data-host-layer]');
+  el.querySelector('[data-go="node"]').click();
+  return { f, mount, el };
+}
+const { closeHosting: closeHostingNow } = await import('../web/src/node/hostSurface.ts');
+const typeEmail = (el, text) => el.querySelector('[data-host-join] [aria-label="Email"]').dispatchEvent({ type: 'input', detail: text });
+const settleJoin = () => new Promise((done) => setTimeout(done, 60));
+
+const j1 = await joinPage({});
+ok('the Node page opens on Join HoloFuel with an email field', j1.el.querySelector('[data-host-join]') != null && j1.el.textContent.includes(COPY.joinBody) && j1.el.textContent.includes(COPY.step1), j1.el.textContent.slice(0, 600));
+j1.el.querySelector('[data-join]').click();
+await settleJoin();
+ok('an empty email is not sent and says what to do', !j1.f.sent.includes('runtime.unytJoin') && j1.el.querySelector('[data-join-error]')?.textContent.includes(COPY.joinNoEmail), j1.el.querySelector('[data-host-join]')?.textContent);
+typeEmail(j1.el, '  ada@example.com ');
+j1.el.querySelector('[data-join]').click();
+await settleJoin();
+ok('join sends only the email', JSON.stringify(j1.f.state.joins) === JSON.stringify([{ email: 'ada@example.com' }]), j1.f.state.joins);
+ok('a joined node leaves the join step', !j1.el.querySelector('[data-host-join]') && !j1.el.querySelector('[data-join-error]') && j1.el.textContent.includes(COPY.reach), j1.el.textContent.slice(0, 600));
+j1.mount.close();
+
+const j2 = await joinPage({ joinRefusal: joinRefusals.notVouched }, { url: 'http://127.0.0.1:12000', carried: true });
+typeEmail(j2.el, 'bob@example.com');
+j2.el.querySelector('[data-join]').click();
+await settleJoin();
+ok('a refused join shows what the refusal means', j2.el.querySelector('[data-join-error]')?.textContent.includes(COPY.joinRefused['email-not-vouched']) && j2.el.querySelector('[data-host-join]') != null, j2.el.querySelector('[data-host-join]')?.textContent);
+ok('a refusal that is not about the ID gives no ID guidance', !j2.el.querySelector('[data-join-needs-id]') && !j2.el.textContent.includes(COPY.joinNoId));
+ok('the join stays offered after a refusal', j2.el.querySelector('[data-join]')?.getAttribute('disabled') == null);
+j2.mount.close();
+
+const j3 = await joinPage({ joinRefusal: joinRefusals.noId }, { url: 'http://127.0.0.1:12000', carried: true });
+typeEmail(j3.el, 'ada@example.com');
+j3.el.querySelector('[data-join]').click();
+await settleJoin();
+ok('no Coasys ID, in the desktop program: the sentence and where to make the ID', j3.el.querySelector('[data-join-error]')?.textContent.includes(joinRefusals.noId.message) && j3.el.querySelector('[data-join-needs-id]')?.textContent.includes(COPY.joinNoId), j3.el.querySelector('[data-host-join]')?.textContent);
+j3.mount.close();
+
+const j4 = await joinPage({ joinRefusal: joinRefusals.noId });
+typeEmail(j4.el, 'ada@example.com');
+j4.el.querySelector('[data-join]').click();
+await settleJoin();
+ok('no Coasys ID, in a browser that does not carry the node: the sentence only', j4.el.querySelector('[data-join-error]')?.textContent.includes(joinRefusals.noId.message) && !j4.el.querySelector('[data-join-needs-id]'), j4.el.querySelector('[data-host-join]')?.textContent);
+j4.mount.close();
+
+let letGo;
+const j5 = await joinPage({});
+const slowCall = j5.f.rpc.call;
+j5.f.rpc.call = (type, params) => (type === 'runtime.unytJoin' ? new Promise((done) => (letGo = () => done(slowCall(type, params)))) : slowCall(type, params));
+typeEmail(j5.el, 'ada@example.com');
+j5.el.querySelector('[data-join]').click();
+await settleJoin();
+ok('while it joins: the wait line, and the button is off', j5.el.textContent.includes(COPY.joinWait) && j5.el.querySelector('[data-join]')?.getAttribute('disabled') != null, j5.el.querySelector('[data-host-join]')?.textContent);
+j5.el.querySelector('[data-join]').click();
+await settleJoin();
+letGo?.();
+await settleJoin();
+ok('a second press while it joins is not sent twice', (j5.f.state.joins ?? []).length === 1, j5.f.state.joins);
+j5.mount.close();
 
 const told = fresh('policy');
 const toldFake = fake({ ...paidState, enabled: true });

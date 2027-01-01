@@ -78,12 +78,16 @@ open during a call only.
   who is on its list and has never said so here: a client of another kind says nothing by signals. The host is asked with `sfu.servesAgents`, anew when this
   set changes. When somebody comes whom it does not serve, all go from person to person, once, and stay so when they have left. The switch can
   then be pressed again. It is grey only as long as they are counted: in a space of We the list is of who came, so one who was never heard by signals keeps that call direct.
-  A new call begins through the host again. Before the way is chosen the first answer is waited for, three seconds at the most; then it is from person to person.
+  A new call begins through the host again. Before the way is chosen the first answer is waited for, ten seconds at the most, for a busy host takes 3 to 8. It is not waited for when somebody in the call goes directly: that
+  settles it. Without an answer it is from person to person, and through the host after all when the answer comes while one is still alone in the call. No answer and a mistake of the host are not a no: it is asked again.
 - **An older host** does not know `sfu.servesAgents`. There the call goes through it only when all members of the space are at it, as before.
   So does a space without signals on any host: who is in a call is not heard of there.
   A host may say that it passes calls on and nobody gets to it: that is known when it listens on its own computer alone (`sfu.status`,
-  `web/src/node/passes.ts`), and otherwise after eight seconds without a packet. Then all go from person to person.
+  `web/src/node/passes.ts`), and otherwise after eight seconds without a packet. Then all go from person to person. Who is still on the way to the host says so (`comes`) and is not missed there: at a slow
+  host that takes longer than the eight seconds.
 - **The call bar** says “Through the host”, and “Turn off relay” once it is on. When that line is grey because not everybody in the call is at the same host, it says “Only when everybody in the call is at the same host”. The same choice sits behind the devices, and it is one for the whole call (`web/src/calls/ways.ts`).
+  There it also says why a call is direct, in one sentence: “Directly between you: no sound came through the host.” Each says what their own page knows: who only follows reads that somebody goes directly.
+  The console has one line for each choice, with the facts and nobody's address: `Call: directly (late). 1 in it, …`.
 - **No way:** who can not be reached after 25 seconds is named in a sentence. The servers in between (STUN, TURN) are those of the host's setting
   `sfu_ice_servers`; without it there is public STUN and no relay, as in We.
 - **Servers of one's own** (`ice.ts`): “STUN and TURN servers”, before a call, in the call, and under This app as “Calls: STUN and TURN servers”. It takes addresses (stun:, turn:, turns:)

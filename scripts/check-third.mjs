@@ -2,14 +2,14 @@
  * Somebody joins a place while two are in a call there, and goes into the call: a guest of the same host as one of the two, or a
  * person with a node of their own. The language of the place is new to their node. Over `third-world.mjs`; each case makes a place.
  *
- *   AD4M_WORLD=… PORT=4401 [WHO=jonas,juri] [WHEN=0,5,60,reload,asks,look,lobby,deaf,both,host] [HOST=old] [LATE=1] node scripts/check-third.mjs [folder for pictures]
+ *   AD4M_WORLD=… PORT=4401 [WHO=jonas,juri] [WHEN=0,5,60,reload,asks,look,lobby,deaf,both,host,slow] [HOST=old] [LATE=1] node scripts/check-third.mjs [folder for pictures]
  *
  * WHEN: so many seconds after the place is there the button of the call is pressed, or after the page was loaded again. `asks`: the
  * browser asks for microphone and camera, and nobody answers it till one is in the call. `look`: a sign-in that may only look. Of who is in the
  * place already: `lobby`: the call begins while they look at themselves before one. `deaf`: no signal goes from or to them, and the call has
  * run for a while. `both`: the same, and two begin at once. `host` (with WHO=jonas,
  * and not among those run by itself): two guests of one host are in a call while a third member of the place is at another one, who then goes into it and
- * leaves again. HOST=old: the executor has no `sfu.servesAgents`, so all go directly from the beginning. LATE=1: the third one says for
+ * leaves again. `slow` (the same): the host takes 3.5 seconds for each answer about calls, and then does not answer whom it serves. HOST=old: the executor has no `sfu.servesAgents`, so all go directly from the beginning. LATE=1: the third one says for
  * a minute nothing of being here, and is in the call by its list alone. The cases run at the same time. WATCH=1 also prints what was seen and when.
  */
 import { randomBytes } from 'node:crypto';
@@ -30,7 +30,7 @@ const nameOf = (did) => Object.keys(dids).find((n) => dids[n] === did) ?? did;
 const browser = await launch();
 const TRIO = 60_000;
 
-async function page(who, name, { asks = false, lobby = asks, deaf = false, late = 0, token = world[who].token } = {}) {
+async function page(who, name, { slow, asks = false, lobby = asks, deaf = false, late = 0, token = world[who].token } = {}) {
   const context = await browser.newContext({ viewport: { width: 1200, height: 760 }, permissions: ['camera', 'microphone'] });
   await context.addInitScript(() => { const pcs = (window.pcs = []); const Real = window.RTCPeerConnection; window.RTCPeerConnection = class extends Real { constructor(...a) { super(...a); pcs.push(this); const t = Date.now(); this.was = []; for (const e of ['signalingstatechange', 'iceconnectionstatechange']) this.addEventListener(e, () => this.was.push(`${((Date.now() - t) / 1000).toFixed(1)} s ${this.signalingState}/${this.iceConnectionState}`)); } }; });
   // The node takes what they say of being here, and nobody gets it; and they get nothing of the others.
@@ -39,6 +39,13 @@ async function page(who, name, { asks = false, lobby = asks, deaf = false, late 
     const online = new Set();
     ws.onMessage((m) => { const { id, type } = JSON.parse(m); if (/neighbourhood\.(sendBroadcast|sendSignal|setOnlineStatus)/.test(type)) return ws.send(JSON.stringify({ id, result: true })); if (type === 'neighbourhood.onlineAgents') online.add(id); real.send(m); });
     real.onMessage((m) => { const a = JSON.parse(m); if (a.id !== undefined && online.delete(a.id)) return ws.send(JSON.stringify({ id: a.id, result: [] })); if (a.id === undefined && /"(topic|type|event)":"signal"/.test(m)) return; ws.send(m); });
+  });
+  // What the host says of calls comes late, or what it serves not at all.
+  if (slow) await context.routeWebSocket(/api\/v1\/ws/, (ws) => {
+    const real = ws.connectToServer();
+    const asked = new Map();
+    ws.onMessage((m) => { const { id, type } = JSON.parse(m); asked.set(id, type); real.send(m); });
+    real.onMessage((m) => { const type = asked.get(JSON.parse(m).id) ?? ''; if (slow.mute && type === 'sfu.servesAgents') return; if (slow.ms && type.startsWith('sfu.')) setTimeout(() => ws.send(m), slow.ms); else ws.send(m); });
   });
   // Where they say they are leaves only after a while. What a line is made with does not wait.
   if (late) await context.routeWebSocket(/api\/v1\/ws/, (ws) => {
@@ -182,6 +189,45 @@ async function byCall(name, url, nadias) {
   await Promise.all([n, j, d].map((p) => p.page.context().close()));
 }
 
+/** A host that has a lot to do: two guests of it still go through it, and when it does not answer at all it is said why they do not. */
+async function slowly(name, url, nadias) {
+  const { uuid } = await outside.jonas.neighbourhood.joinFromUrl(url);
+  await poll(async () => (await (await outside.jonas.perspective.byUUID(uuid)).shapes()).length >= shapes.length, 60_000);
+  // New pages for each: a page remembers for a while whom the host serves.
+  for (const mute of [false, true]) {
+    const slow = { ms: 0, mute: false };
+    const both = await Promise.all([page('nadia', name, { slow }), page('jonas', name, { slow })]);
+    const [n, j] = both;
+    const lines = [[], []];
+    both.forEach((p, i) => p.page.on('console', (m) => m.text().startsWith('Call: ') && lines[i].push(m.text())));
+    await Promise.all([n.go(`${sourceOf(world.nadia, nadias)}|`), j.go(`${sourceOf(world.jonas, uuid)}|`)]);
+    const button = (p, what) => p.until((w) => document.querySelector('.bar [data-call]')?.textContent.trim().startsWith(w), what, 40_000);
+    const press = (p) => p.page.locator('.bar [data-call]').click();
+    const ways = () => Promise.all(both.map((p) => p.page.evaluate(() => [window.browser.calls.where?.how, document.querySelector('.call [data-bar]')?.dataset.told])));
+    await Promise.all(both.map((p) => button(p, 'Call')));
+    await n.page.waitForTimeout(3000);
+    Object.assign(slow, mute ? { mute } : { ms: 3500 });
+    await press(n);
+    await button(j, 'Join');
+    await press(j);
+    ok(`${name}: ${mute ? 'a host that does not say whom it serves' : 'two at a slow host'}: they see each other`, await poll(async () => (await Promise.all(both.map(tiles))).every((t) => t.length === 1), 60_000), await Promise.all(both.map(looks)));
+    // Longer than one may be missed at the host.
+    if (!mute) await n.page.waitForTimeout(12_000);
+    const now = await ways();
+    if (!mute) ok(`${name}: through the host, at once and for good`, now.every((w) => w[0] === 'relay') && lines.every((l) => l.length === 1 && /^Call: through the host\./.test(l[0])), [now, lines]);
+    else {
+      ok(`${name}: directly, and it is said why`, now.every((w) => w[0] === 'mesh') && /^Directly between you: the host did not answer in time\./.test(now[0][1]) && /^Directly between you: somebody in the call goes directly\./.test(now[1][1]), now);
+      ok(`${name}: the console has the facts, and names nobody`, lines[0].some((l) => /directly \(late\)/.test(l)) && !lines.flat().some((l) => /did:|neighbourhood:/.test(l)), lines);
+      await n.page.locator('.call [data-do=more]').click();
+      await n.page.locator('.call [data-do=devices]').click();
+      await n.page.waitForTimeout(500);
+      await n.shot('late');
+    }
+    ok(`${name}: no errors in the pages`, both.every((p) => !p.errors.length), both.map((p) => p.errors));
+    await Promise.all(both.map((p) => p.page.context().close()));
+  }
+}
+
 async function run({ who, when }, seen) {
   const name = `${who}-${when}`;
   const { nadia, dora } = outside;
@@ -192,6 +238,7 @@ async function run({ who, when }, seen) {
   const url = await nadia.neighbourhood.publishFromPerspective(place.uuid, lang.address, new Perspective([]));
   if (when === 'look') return onlyLooks(who, name, url);
   if (when === 'host') return byCall(name, url, place.uuid);
+  if (when === 'slow') return slowly(name, url, place.uuid);
   if (['lobby', 'deaf', 'both'].includes(when)) return beside(who, when, name, url, place.uuid);
   const hers = await dora.neighbourhood.joinFromUrl(url);
   await poll(async () => (await (await dora.perspective.byUUID(hers.uuid)).shapes()).length >= shapes.length, 60_000);

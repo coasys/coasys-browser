@@ -121,7 +121,7 @@ ok('a joined node goes on to the prices', joinedStep === 'prices', joinedStep);
 
 const { joinNeedsId, joinRefusal } = await import('../web/src/node/hostAct.ts');
 const { joinRefused } = (await import('../web/src/node/hostCopy.ts')).COPY;
-ok('a known refusal of identity services gets our sentence', joinRefusal({ code: 403, message: 'x', data: { code: 'email-not-vouched' } }) === joinRefused['email-not-vouched'] && joinRefusal({ code: 429, message: 'x', data: { code: 'RATE_LIMITED' } }) === joinRefused.RATE_LIMITED);
+ok('a known refusal of identity services gets our sentence', joinRefusal({ code: 403, message: 'x', data: { code: 'email-not-vouched' } }) === joinRefused['email-not-vouched'] && joinRefusal({ code: 429, message: 'x', data: { code: 'RATE_LIMITED' } }) === joinRefused.RATE_LIMITED && joinRefusal({ code: 403, message: 'x', data: { code: 'agent-signature-invalid' } }) === joinRefused['agent-signature-invalid']);
 ok('any other refusal keeps the executor’s sentence', joinRefusal({ code: 403, message: 'must join a Coasys ID first' }) === 'must join a Coasys ID first' && joinRefusal({ code: 502, message: 'y', data: { code: 'something-new' } }) === 'y');
 ok('a 403 with no code is a node with no Coasys ID', joinNeedsId({ code: 403, message: 'x' }) === true);
 ok('a refused membrane is a node with no Coasys ID', joinNeedsId({ code: 401, message: 'x', data: { code: 'membrane-invalid' } }) === true && joinNeedsId({ code: 401, message: 'x', data: { code: 'membrane-required' } }) === true);

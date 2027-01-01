@@ -73,6 +73,7 @@ export const COPY = {
     RATE_LIMITED: 'Too many tries. Try again in an hour.',
     'joining-failed': 'HoloFuel didn’t accept this computer. Try again later.',
     'joining-unconfigured': 'Joining HoloFuel isn’t available yet.',
+    'agent-signature-invalid': 'Check that this computer’s date and time are right, then try again.',
   } as Record<string, string>,
   setPrices: 'Set your prices',
   step2: 'Step 2 of 3',

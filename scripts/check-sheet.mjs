@@ -27,7 +27,7 @@ const tools = (p) => {
 const old = JSON.parse(readFileSync(new URL('old-settings.json', import.meta.url), 'utf8'));
 /** What the old page had only to lead from one of its parts to another, or said in other words than now. */
 const LED = /^(Change picture|Account|Appearance|AI & connections|Devices|Advanced|Overview|View profile|Edit|Edit profile|Change|Open|Coasys Glow|Profile|Security|Hosting|Host other people on this computer|Space themes|Network|Your other devices|Settings|Access|Files|Copies|Your ID|Dashboard|Backup|Runtime)$/;
-const NOW = { 'Connect to your node': 'Nobody is signed in', Connect: 'Continue with Coasys ID', 'Let spaces theme the whole window': 'Let perspectives theme the whole window', 'Camera & microphone': 'Camera and microphone', 'Unlocked on this computer': 'Unlocked on this host', 'New trusted agents': 'Trust somebody', 'New relay for calls': 'Add a relay', 'Relay for calls': 'A relay, for when a call finds no way' };
+const NOW = { 'Connect to your node': 'Nobody is signed in', Connect: 'Continue with Coasys ID', 'Let spaces theme the whole window': 'Let perspectives theme the whole window', 'Camera & microphone': 'Camera and microphone', 'Unlocked on this computer': 'Unlocked on this host', 'New trusted agents': 'Trust somebody', 'New relay for calls': 'Add a relay', 'Relay for calls': 'A relay, for when a call finds no way', Invitations: 'Invites', 'New invitation': 'Create invite' };
 /** The words as they are read now: “host” for what was a node, or an executor. */
 const read = (t) => (NOW[t] ?? t).replace(/\b(ad4m )?executor\b/gi, 'host').replace(/\bnode\b/g, 'host').toLowerCase();
 /** Everything that stands on every page of the three places, all of it opened. */
@@ -296,7 +296,7 @@ if (process.env.AD4M_WORLD && process.env.PART !== '1') {
   await o.shot('01-start');
   await nothingLost('operator', o, n);
   await n.go('hosting');
-  ok('hosting is one page: how it stands, and the rest of it opens in place', (await n.main.locator('details.folded > summary .sname').allInnerTexts()).join() === 'Dashboard,Who may join,Invitations,Guests,Accounts,Address' && (await o.until(() => document.querySelectorAll('.layer[open] .sheet main [data-number]').length === 9, null, 9000)), await n.text());
+  ok('hosting is one page: how it stands, and the rest of it opens in place', (await n.main.locator('details.folded > summary .sname').allInnerTexts()).join() === 'Dashboard,Who may join,Invites,Guests,Accounts,Address' && (await o.until(() => document.querySelectorAll('.layer[open] .sheet main [data-number]').length === 9, null, 9000)), await n.text());
   for (const open of [false, true]) if ((await n.main.locator('details.folded[data-card=Policy]').evaluate((d) => d.open)) !== open) await n.main.locator('details.folded[data-card=Policy] > summary').click(), await o.page.waitForTimeout(300);
   ok('a press opens one', await o.until(() => document.querySelector('.layer[open] details[data-card=Policy]')?.open && /who may join/.test(document.querySelector('.layer[open] details[data-card=Policy]').innerText)), await n.text());
   await o.shot('01-host');

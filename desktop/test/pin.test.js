@@ -9,6 +9,8 @@ import { Node } from '../electron/node.js';
 const OLD = 'bafkreid6rdjprnizdnoidw6sdcymdupftsf5ktub2qttvuxwiauyvhypyu';
 const NEW = 'bafkreibzy3nqcmbo3s6gzkzs73bqu2wgh34qkkaumh7lyr6d4hlqq6yt4a';
 const STALE = 'a537e3db4d9fdb160cc33a68c10970f22346ba79';
+/** The merge of ad4m #2346: its development seed names the same old agent language. */
+const PINNED = '991b68d981a794583e5b7753a63cd5c4667f106a';
 const seedOf = (language) => `{"universe":"development","agentLanguage":"${language}"}`;
 
 /** A folder and an executor that notes the seed it is started on, and ends. */
@@ -73,4 +75,11 @@ test('a seed written anew since is not overwritten with the one set aside', asyn
 test('another pin and another universe are left alone', async () => {
   assert.equal((await start({ seed: seedOf('other'), commit: STALE })).ran, seedOf('other'));
   assert.equal((await start({ seed: seedOf(OLD), commit: STALE, universe: 'local' })).ran, seedOf(OLD));
+});
+
+test('the pinned executor, whose seed still names the old agent language, starts on the newer one', async () => {
+  const { commit } = JSON.parse(readFileSync(new URL('../executor.json', import.meta.url), 'utf8'));
+  assert.equal(commit, PINNED);
+  assert.equal((await start({ seed: seedOf(OLD), commit: PINNED })).ran, seedOf(NEW));
+  assert.equal((await start({ init: seedOf(OLD), commit: PINNED })).ran, seedOf(NEW));
 });

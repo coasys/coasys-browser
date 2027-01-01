@@ -54,13 +54,13 @@ export type Screen =
     }
   | { screen: 'linked'; seq: number; masterSent: boolean; note: string | null; bot: boolean }
   /** Adding a host as a device: it asks for an invite, and why the last one did not work. */
-  | { screen: 'cloud-invite'; host: string; address: string; error: string | null }
+  | { screen: 'host-invite'; host: string; address: string; error: string | null }
   /** Nothing to ask: the window sends `wait-claim`, and the host is asked to claim the offer. */
-  | { screen: 'cloud-joining'; host: string; address: string }
+  | { screen: 'host-joining'; host: string; address: string }
   /** The host claimed the offer; the code shows on both sides, and the person confirms. */
-  | { screen: 'cloud-match'; code: string; host: string; address: string }
+  | { screen: 'host-match'; code: string; host: string; address: string }
   /** The key log lists the host. `active`: it serves the person now. */
-  | { screen: 'cloud-added'; host: string; active: boolean }
+  | { screen: 'hosted-added'; host: string; active: boolean }
   | { screen: 'enter-code'; error: string | null }
   /** A device of no identity yet joins one by the offer a device of the identity shows (the phone). */
   | {
@@ -211,7 +211,7 @@ export type StepInput =
   | { kind: 'words'; answers: [string, string] }
   | { kind: 'passphrase'; passphrase: string; confirm?: string }
   | { kind: 'wait-claim' }
-  /** On `cloud-invite`: the invite link, or its code alone. */
+  /** On `host-invite`: the invite link, or its code alone. */
   | { kind: 'invite'; code: string }
   | { kind: 'email'; email: string }
   | { kind: 'email-code'; code: string }
@@ -369,22 +369,22 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
             title: 'Identity not created',
             lead: `${screen.reason} Nothing was published. Try again. Your recovery phrase stays the same.`,
           };
-    case 'cloud-invite':
+    case 'host-invite':
       return {
         title: `${screen.host} asks for an invite`,
         lead: `Paste the invite link, or its code, that the host gave you. You opened ${screen.address}.`,
       };
-    case 'cloud-joining':
+    case 'host-joining':
       return {
         title: `Join ${screen.host}`,
         lead: `The host at ${screen.address} sets up your space on its computer. This takes a moment.`,
       };
-    case 'cloud-match':
+    case 'host-match':
       return {
         title: `Add ${screen.host}?`,
         lead: `Check that the code matches the one the host at ${screen.address} shows. Your master key stays on your own devices.`,
       };
-    case 'cloud-added':
+    case 'hosted-added':
       return {
         title: `${screen.host} added`,
         lead: screen.active
@@ -689,7 +689,7 @@ function revokeRequest(screen: Extract<Screen, { screen: 'request' }>): { title:
 export function isLast(screen: Screen): boolean {
   return [
     'identity-ready',
-    'cloud-added',
+    'hosted-added',
     'email-checked',
     'linked',
     'unlinked',

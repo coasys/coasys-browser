@@ -13,7 +13,7 @@ import { type Change, node as n, type PageSource, part, textOf, type Tree } from
 /** What else a machine can say about itself, in the words it has for it. */
 export interface Fact { name: string; label: string; whatFor: string; value: string }
 export interface Param { name: string; label: string; type: string; whatFor?: string; secret?: boolean; optional?: boolean; file?: string; options?: { value: string; label: string }[]; now?: string }
-/** `run` answers what there is to say when it is done. */
+/** `run` answers what there is to say when it is done. What it throws is said as it is: a sentence for people, with no kind before it. */
 export interface Deed { name: string; label: string; whatFor?: string; kind?: string; confirm?: string; params?: Param[]; run(values: Record<string, unknown>): Promise<string | void> }
 export interface One { id: string; title: string; values: Record<string, string | boolean | undefined>; deeds: Deed[] }
 export interface Thing { name: string; label: string; oneLabel?: string; whatFor: string; section?: string; one?: boolean; urgent?: string; fields: { name: string; label: string; type?: string; whatFor?: string }[]; /** Undefined while it is not known. */ all: One[] | undefined; /** Why there is nothing. */ why?: string }
@@ -120,7 +120,7 @@ export class MachineSource implements PageSource {
     const end = (...how: Tree[]) => ((this.busy = ''), this.tell(address, n('LAST', null, n('ACTION', deed.label), n('TICKET', ticket), ...how)));
     // What was said before is over.
     this.last.delete(address);
-    void deed.run(values).then((said) => end(n('OK'), ...(said ? [n('RESULT', said)] : [])), (e: Error) => end(n('REFUSAL', null, n('KIND', 'unavailable'), n('WHAT', e.message))));
+    void deed.run(values).then((said) => end(n('OK'), ...(said ? [n('RESULT', said)] : [])), (e: Error) => end(n('REFUSAL', null, n('KIND', 'said'), n('WHAT', e.message))));
     this.tell();
     return n('RECEIPT', address, n('TICKET', ticket));
   }

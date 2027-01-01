@@ -1,6 +1,6 @@
 {
-  "commit": "a537e3db4d9fdb160cc33a68c10970f22346ba79",
-  "sha256": "cf9959a257a7785eebc5ccf30e3242f258b957e41d49b27750e96dc4fecabc8f",
-  "why": "The commit the browser's description of a node is read from (web/src/node/map.json and description.json), and the one its checks run against. It is ad4m dev, newer than 4ccc8e86, and it already has the keeper of the master key (5a56ee489 is an ancestor), so there is no keeper pin",
+  "commit": "991b68d981a794583e5b7753a63cd5c4667f106a",
+  "sha256": "cc6f0261090b464f98f816fe76e485caf2d2a44a1c16260219efa900bf4b6043",
+  "why": "The commit the browser's description of a node is read from (web/src/node/map.json and description.json), and the one its checks run against. It is ad4m dev at the merge of #2346, which has the host invite calls (host.createInvite, host.listInvites, host.revokeInvite) and the host steps of the keeper (add-hosted-device, the host-* screens). It has the keeper of the master key, so there is no keeper pin",
   "version": "0.13.1-staging.31"
 }

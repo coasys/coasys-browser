@@ -1,7 +1,7 @@
 {
  "name": "This node",
  "whatFor": "The program that carries your spaces and speaks for you",
- "commit": "a537e3db4d9fdb160cc33a68c10970f22346ba79",
+ "commit": "991b68d981a794583e5b7753a63cd5c4667f106a",
  "keptBy": "me",
  "keptWhat": "Whoever runs this machine decides",
  "inside": {
@@ -2333,7 +2333,7 @@
      "label": "who may join",
      "words": {
       "anyone": "everybody who has the address",
-      "by_invite": "who has an invitation",
+      "by_invite": "who has an invite",
       "no_one": "nobody"
      },
      "hand": [
@@ -2396,35 +2396,36 @@
    "page": "Your host"
   },
   "Invite": {
-   "label": "Invitations",
-   "one_label": "invitation",
-   "whatFor": "Links with which somebody can join this node",
+   "label": "Invites",
+   "one_label": "invite",
+   "whatFor": "Links that each let one person join this host",
    "section": "Who",
    "read": "host.listInvites",
+   "by": "invites",
    "id": "id",
-   "title": "note",
+   "title": "said",
    "lazy": true,
    "make": {
     "add": {
      "method": "host.createInvite",
      "by": "invite",
-     "label": "New invitation",
+     "label": "Create invite",
      "kind": "start",
      "guard": "rights",
      "params": [
       {
        "name": "note",
        "type": "string",
-       "label": "For whom",
+       "label": "Who it's for",
        "optional": true,
-       "whatFor": "Only you read it"
+       "whatFor": "Only you see this"
       },
       {
        "name": "expiresInDays",
        "type": "number",
-       "label": "Good for so many days",
+       "label": "Lasts (days)",
        "optional": true,
-       "whatFor": "From 1 to 30. Without a number: 7"
+       "whatFor": "From 1 to 30 days. Empty is 7"
       }
      ]
     }
@@ -2432,31 +2433,65 @@
    "item": {
     "revoke": {
      "method": "host.revokeInvite",
-     "label": "Take it back",
+     "label": "Cancel invite",
      "kind": "delete",
-     "confirm": "Take this invitation back? Its link is worth nothing then.",
+     "idParam": "inviteId",
+     "needs": {
+      "field": "_open",
+      "why": "only an open invite can be cancelled"
+     },
+     "confirm": "Cancel this invite? Its link stops working.",
      "guard": "rights"
     }
    },
    "fields": {
     "id": {
-     "type": "string"
-    },
-    "createdAt": {
-     "type": "number"
-    },
-    "expiresAt": {
-     "type": "number"
-    },
-    "usedBy": {
      "type": "string",
-     "whatFor": "The tenant record the invite admitted."
+     "hide": true,
+     "hand": [
+      "hide",
+      "type"
+     ]
     },
-    "revoked": {
-     "type": "boolean"
+    "said": {
+     "type": "string",
+     "hide": true,
+     "hand": [
+      "hide",
+      "type"
+     ]
     },
     "note": {
-     "type": "string"
+     "type": "string",
+     "label": "for",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "state": {
+     "type": "string",
+     "label": "state",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "until": {
+     "type": "string",
+     "label": "expires",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "made": {
+     "type": "string",
+     "label": "created",
+     "hand": [
+      "label",
+      "type"
+     ]
     }
    },
    "page": "Your host"

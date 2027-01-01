@@ -5,6 +5,22 @@
 import { APP } from '../app/brand';
 import type { Deed, Fact, Machine, One, Param, Step, Thing } from './index';
 import { identityGuide, NO_IDENTITY_STORE, noIdentityStore } from './store';
+import { looksLikeInvite, readInvite } from '../node/host';
+
+/**
+ * The step of the identity window that adds a hosted device, from what the person pasted: an invite link gives the host
+ * and its secret, and custody skips its own invite screen. Anything else is the host's address, as custody reads it
+ * (`hosted::host_url`); a host that wants an invite then asks for one in the window. Text with a `#` or a `secret=` in it
+ * that is no invite is refused: it may hold a secret, and an address is shown in the window.
+ */
+export function hostedStep(text: string): { kind: 'add-hosted-device'; host: { kind: 'address'; url: string }; invite?: string } {
+  const typed = text.trim();
+  if (!typed) throw new Error("Paste the invite link, or the host's address.");
+  const invite = readInvite(typed);
+  if (invite) return { kind: 'add-hosted-device', host: { kind: 'address', url: invite.host }, invite: invite.secret };
+  if (looksLikeInvite(typed) || typed.includes('#') || /secret=/i.test(typed)) throw new Error("That invite link isn't complete. Ask the host for a new one.");
+  return { kind: 'add-hosted-device', host: { kind: 'address', url: typed } };
+}
 
 export interface HostState {
   phase: 'off' | 'starting' | 'running' | 'stopping' | 'failed';
@@ -116,11 +132,18 @@ export class Host implements Machine {
   }
 
   /** One step of the identity window. What is typed there is not known here: only how it ended. */
-  private step = (name: string, label: string, whatFor = '', more: object = {}, kind = 'start'): Deed => ({ name, label, whatFor, kind, run: async () => {
-    const how = sure(await this.bridge.step({ kind: name, ...more }));
+  private step = (name: string, label: string, whatFor = '', more: object = {}, kind = 'start'): Deed => ({ name, label, whatFor, kind, run: () => this.go({ kind: name, ...more }) });
+  private async go(step: object): Promise<string | undefined> {
+    const how = sure(await this.bridge.step(step));
     if (how === 'failed') throw new Error('It did not work. The window said why, and you can try again');
     return how === 'cancelled' ? 'Stopped: nothing was changed' : undefined;
-  } });
+  }
+  /** A pasted invite link is read here, to open the window on its host: the window still shows and asks the rest. */
+  private hosted = (): Deed => ({
+    name: 'add-hosted-device', label: 'Add a hosted device', kind: 'start', whatFor: "Keep a copy of your ID on a host you trust, such as a friend's computer. Paste the invite link from the host.",
+    params: [{ name: 'link', label: 'Invite link or address', type: 'string', secret: true, whatFor: 'The link from the host, or its address' }],
+    run: async (v) => this.go(hostedStep(String(v.link ?? ''))),
+  });
   private identity(): Thing {
     const { person: p, phase } = this.now;
     const master = p?.holdsMaster;
@@ -131,7 +154,7 @@ export class Host implements Machine {
     ] : [
       ...(p.masterWaiting ? [this.step('take-master', 'Take the master key that was sent here')] : []),
       ...(p.unsent ? [this.step('retry-send', 'Send the master key again')] : []),
-      ...(master ? [this.step('scan-device', 'Link another device'), this.step('add-device', 'Link a host, with an address'), this.step('add-bot', 'Link a bot'), this.step('rotate-master', 'Replace master key'), this.step('remove-master', 'Remove the master key from here', '', {}, 'delete')] : [this.step('ask-master', 'Ask another device for the master key')]),
+      ...(master ? [this.step('scan-device', 'Link another device'), this.step('add-device', 'Link a host, with an address'), this.hosted(), this.step('add-bot', 'Link a bot'), this.step('rotate-master', 'Replace master key'), this.step('remove-master', 'Remove the master key from here', '', {}, 'delete')] : [this.step('ask-master', 'Ask another device for the master key')]),
     ];
     return {
       name: 'Identity', label: 'Your ID', oneLabel: 'ID', section: 'You', one: true, whatFor: 'Who you are on all your devices. Its recovery phrase and keys are shown and typed in a window of its own, and never on this page',

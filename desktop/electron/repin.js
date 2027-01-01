@@ -1,18 +1,18 @@
 /**
- * One stale pin of one executor's built-in seed. The development seed of ad4m a537e3db4d names an agent language that
- * is older than the executor: it drops `reveal` from a device claim, and the phone then says "Not linked". The newer
- * one is published (the pin of ad4m #2326), and the seed in the folder is what the executor reads at every start.
+ * One stale pin of the executors' built-in seed. The development seed of ad4m a537e3db4d, and still of 991b68d981 (the
+ * merge of #2346), names an agent language that is older than the executor: it drops `reveal` from a device claim, and
+ * the phone then says "Not linked". The newer one is published (the pin of ad4m #2326), and the seed in the folder is what the executor reads at every start.
  *
  * The folder's own seed is set aside and put back before the next start. The executor replaces the seed of an older
  * build only while it is byte for byte what that build wrote, so a seed left changed would never be refreshed again.
- * Once `executor.json` names a newer executor this only puts back; the whole file can go when no folder that ran with
- * the old one is left to think of.
+ * Once `executor.json` names an executor that is not in `commits` this only puts back; the whole file can go when no
+ * folder that ran with the old one is left to think of.
  */
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const STALE = {
-  commit: 'a537e3db4d9fdb160cc33a68c10970f22346ba79',
+  commits: ['a537e3db4d9fdb160cc33a68c10970f22346ba79', '991b68d981a794583e5b7753a63cd5c4667f106a'],
   universe: 'development',
   from: 'bafkreid6rdjprnizdnoidw6sdcymdupftsf5ktub2qttvuxwiauyvhypyu',
   to: 'bafkreibzy3nqcmbo3s6gzkzs73bqu2wgh34qkkaumh7lyr6d4hlqq6yt4a',
@@ -36,7 +36,7 @@ export function repin(data, commit, universe) {
     if (readFileSync(seed, 'utf8') === newer(readFileSync(aside, 'utf8'))) renameSync(aside, seed);
     else rmSync(aside);
   }
-  if (commit !== STALE.commit || universe !== STALE.universe) return;
+  if (!STALE.commits.includes(commit) || universe !== STALE.universe) return;
   const text = readFileSync(seed, 'utf8');
   if (!text.includes(STALE.from)) return;
   put(aside, text);

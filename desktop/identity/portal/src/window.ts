@@ -550,9 +550,10 @@ function body(screen: Screen): Child[] {
       ];
     }
     case 'enter-offer': {
-      const link = textField('Link', screen.link ?? '', 'coasys:offer:1:…');
+      const link = textField('Link', screen.link ?? '', 'coasys:offer:2:…');
       const go = () => step({ kind: 'offer', link: link.input.value.trim() }, [link.input]);
-      const scan = scanInto('coasys:offer:1:', link.input, go);
+      // Every version of the offer string: the executor refuses one of another version with a message that says so.
+      const scan = scanInto('coasys:offer:', link.input, go);
       return [
         link.label,
         ...errorLine(screen.error),

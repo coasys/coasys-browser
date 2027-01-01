@@ -119,10 +119,11 @@ ok('the paid wizard opens on Join HoloFuel before the node has joined', step ===
 const joinedStep = deriveWizardStep({ enabled: true, joined: true, free: false, modeConfirmed: true, pricesConfirmed: false, ratesUnsaved: true, editing: null, reachabilityVerified: false });
 ok('a joined node goes on to the prices', joinedStep === 'prices', joinedStep);
 
-const { joinNeedsId, joinRefusal } = await import('../web/src/node/hostAct.ts');
+const { joinNeedsId, joinNeedsReplace, joinRefusal } = await import('../web/src/node/hostAct.ts');
 const { joinRefused } = (await import('../web/src/node/hostCopy.ts')).COPY;
 ok('a known refusal of identity services gets our sentence', joinRefusal({ code: 403, message: 'x', data: { code: 'email-not-vouched' } }) === joinRefused['email-not-vouched'] && joinRefusal({ code: 429, message: 'x', data: { code: 'RATE_LIMITED' } }) === joinRefused.RATE_LIMITED && joinRefusal({ code: 403, message: 'x', data: { code: 'agent-signature-invalid' } }) === joinRefused['agent-signature-invalid']);
 ok('any other refusal keeps the executor’s sentence', joinRefusal({ code: 403, message: 'must join a Coasys ID first' }) === 'must join a Coasys ID first' && joinRefusal({ code: 502, message: 'y', data: { code: 'something-new' } }) === 'y');
+ok('a code that names a property of every object keeps the executor’s sentence', ['toString', '__proto__', 'constructor', 'hasOwnProperty'].every((code) => joinRefusal({ code: 403, message: 'said by the executor', data: { code } }) === 'said by the executor'), ['toString', '__proto__'].map((code) => typeof joinRefusal({ code: 403, message: 'said by the executor', data: { code } })));
 ok('a 403 with no code is a node with no Coasys ID', joinNeedsId({ code: 403, message: 'x' }) === true);
 ok('a refused membrane is a node with no Coasys ID', joinNeedsId({ code: 401, message: 'x', data: { code: 'membrane-invalid' } }) === true && joinNeedsId({ code: 401, message: 'x', data: { code: 'membrane-required' } }) === true);
 ok('another refusal is not about the ID', joinNeedsId({ code: 403, message: 'x', data: { code: 'email-not-vouched' } }) === false && joinNeedsId({ code: 429, message: 'x', data: { code: 'RATE_LIMITED' } }) === false && joinNeedsId(new Error('x')) === false && joinNeedsId(null) === false);
@@ -170,13 +171,15 @@ function fake(state) {
       if (type === 'user.list') return state.users ?? [];
       if (type === 'runtime.hostRates') return state.rates ?? [];
       if (type === 'runtime.unytStatus') return state.status ?? { joined: false };
-      if (type === 'runtime.unytWalletBalance') return state.balance ?? null;
-      if (type === 'runtime.unytWalletHistory') return state.history ?? [];
+      // `walletHeld`: each wallet read waits until the check lets its resolver go.
+      if (type === 'runtime.unytWalletBalance') return state.walletHeld ? new Promise((done) => state.walletHeld.push(() => done(state.balance ?? null))) : state.balance ?? null;
+      if (type === 'runtime.unytWalletHistory') return state.walletHeld ? new Promise((done) => state.walletHeld.push(() => done(state.history ?? []))) : state.history ?? [];
       if (type === 'runtime.config') return state.config ?? { values: {} };
       if (type === 'host.policy') return state.policy ?? { signup: 'no_one' };
       if (type === 'runtime.unytJoin') {
         (state.joins ??= []).push(params);
-        if (state.joinRefusal) throw state.joinRefusal;
+        const refused = typeof state.joinRefusal === 'function' ? state.joinRefusal(params) : state.joinRefusal;
+        if (refused) throw refused;
         state.status = { joined: true, agentKey: 'uhCAk-host', ledger: { currency: 'HoloFuel', unit: 'HF' } };
         return { agentKey: 'uhCAk-host', networkSeed: 'seed', dnaHash: 'uhC0k-dna', reinstalling: false };
       }
@@ -299,7 +302,7 @@ for (const name of ['dashboard.tree', 'users.tree', 'prices.tree', 'wallet.tree'
 ok('dashboard stats share one row', treeFiles['dashboard.tree'].includes('VALUE "1"') && treeFiles['dashboard.tree'].includes('160px') && treeFiles['dashboard.tree'].includes('pill'));
 ok('users is one card of rows, without a visible Free access label', treeFiles['users.tree'].includes('we:Card') && treeFiles['users.tree'].includes('we:switch') && !treeFiles['users.tree'].includes('TEXT "Free access"'));
 ok('prices keeps its rates in one card', treeFiles['prices.tree'].includes('we:Card') && treeFiles['prices.tree'].includes('TEXT "Rates"'));
-for (const sentence of [COPY.join, COPY.joinBody, COPY.joinEmail, COPY.joinWait, COPY.joinNoId, COPY.step1, COPY.step2, COPY.step3, COPY.title, COPY.lede, COPY.dashboardLede, COPY.usersLede, COPY.pricesLede, COPY.walletLede, COPY.noBalance, COPY.stopAsk, COPY.noAddress, COPY.markerPaid, COPY.markerFree, HELD]) {
+for (const sentence of [COPY.join, COPY.joinBody, COPY.joinEmail, COPY.joinWait, COPY.joinNoId, COPY.joinReplaceYes, COPY.step1, COPY.step2, COPY.step3, COPY.title, COPY.lede, COPY.dashboardLede, COPY.usersLede, COPY.pricesLede, COPY.walletLede, COPY.noBalance, COPY.stopAsk, COPY.noAddress, COPY.markerPaid, COPY.markerFree, HELD]) {
   ok(`the trees quote “${sentence.slice(0, 42)}”`, treeText.includes(sentence));
 }
 
@@ -389,6 +392,52 @@ letGo?.();
 await settleJoin();
 ok('a second press while it joins is not sent twice', (j5.f.state.joins ?? []).length === 1, j5.f.state.joins);
 j5.mount.close();
+
+// The wallet answers after the first picture: its late picture and the port's pictures wait on it.
+let letGoLate;
+const lateWallet = [];
+const j6 = await joinPage({ walletHeld: lateWallet, joinRefusal: joinRefusals.notVouched });
+const lateCall = j6.f.rpc.call;
+j6.f.rpc.call = (type, params) => (type === 'runtime.unytJoin' ? new Promise((done, fail) => (letGoLate = () => lateCall(type, params).then(done, fail))) : lateCall(type, params));
+typeEmail(j6.el, 'bob@example.com');
+j6.el.querySelector('[data-join]').click();
+await settleJoin();
+ok('the wallet not read yet: the wait line and the button off, at once', j6.el.textContent.includes(COPY.joinWait) && j6.el.querySelector('[data-join]')?.getAttribute('disabled') != null, j6.el.querySelector('[data-host-join]')?.textContent);
+letGoLate?.();
+await settleJoin();
+ok('the wallet not read yet: a refusal shows at once', j6.el.querySelector('[data-join-error]')?.textContent.includes(COPY.joinRefused['email-not-vouched']) && !j6.el.textContent.includes(COPY.joinWait), j6.el.querySelector('[data-host-join]')?.textContent);
+// The port's pictures first, then the late wallet picture of the first one.
+for (const go of lateWallet.splice(2)) go();
+await settleJoin();
+for (const go of lateWallet.splice(0)) go();
+await settleJoin();
+for (const go of lateWallet.splice(0)) go();
+await settleJoin();
+ok('a refusal stays after the late wallet picture', j6.el.querySelector('[data-join-error]')?.textContent.includes(COPY.joinRefused['email-not-vouched']) && j6.el.querySelector('[data-join]')?.getAttribute('disabled') == null, j6.el.querySelector('[data-host-join]')?.textContent);
+j6.mount.close();
+
+// A join that would remove the wallet of another network: the page asks, and Yes sends `replace: true`.
+const replaceNeeded = { code: 409, message: 'an alliance cell for DNA uhC0k-old is installed and this provision is for uhC0k-new: joining removes it and its local source chain. Pass replace: true to do that', data: { code: 'replace-needed' } };
+ok('the executor’s ReplaceNeeded asks for the replace', joinNeedsReplace?.(replaceNeeded) === true, typeof joinNeedsReplace);
+ok('another 409 does not', joinNeedsReplace?.({ code: 409, message: 'Holochain is not running' }) === false && joinNeedsReplace?.({ code: 409, message: 'x replace: true', data: { code: 'agent-limit' } }) === false && joinNeedsReplace?.({ code: 409, message: 'Pass replace: true' }) === false && joinNeedsReplace?.(null) === false);
+const j7 = await joinPage({ joinRefusal: (params) => (params.replace === true ? null : replaceNeeded) });
+ok('no replace is offered before a join', !j7.el.querySelector('[data-join-replace]'));
+typeEmail(j7.el, 'ada@example.com');
+j7.el.querySelector('[data-join]').click();
+await settleJoin();
+ok('a join that would remove the old wallet says so and asks', j7.el.querySelector('[data-join-error]')?.textContent.includes(COPY.joinRefused['replace-needed']) && j7.el.querySelector('[data-join-replace]')?.textContent.includes(COPY.joinReplaceYes) && !j7.el.textContent.includes('uhC0k'), j7.el.querySelector('[data-host-join]')?.textContent);
+j7.el.querySelector('[data-join-replace]')?.click();
+await settleJoin();
+ok('Yes sends the email with replace', JSON.stringify(j7.f.state.joins) === JSON.stringify([{ email: 'ada@example.com' }, { email: 'ada@example.com', replace: true }]), j7.f.state.joins);
+ok('the replaced join leaves the join step', !j7.el.querySelector('[data-host-join]'), j7.el.textContent.slice(0, 400));
+j7.mount.close();
+
+const j8 = await joinPage({ joinRefusal: { code: 409, message: 'x', data: { code: 'agent-limit' } } });
+typeEmail(j8.el, 'ada@example.com');
+j8.el.querySelector('[data-join]').click();
+await settleJoin();
+ok('another refusal offers no replace', j8.el.querySelector('[data-join-error]') != null && !j8.el.querySelector('[data-join-replace]'), j8.el.querySelector('[data-host-join]')?.textContent);
+j8.mount.close();
 
 const told = fresh('policy');
 const toldFake = fake({ ...paidState, enabled: true });

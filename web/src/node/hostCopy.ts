@@ -65,7 +65,8 @@ export const COPY = {
   joinWait: 'Joining HoloFuel… Keep this window open.',
   joinNoEmail: 'Enter an email address.',
   joinNoId: 'Make or restore your ID in Settings, under “Your ID”. Then join again.',
-  /** What a refusal of identity services means, by its `data.code`; any other refusal shows the executor's own sentence. */
+  joinReplaceYes: 'Replace wallet',
+  /** What a refused join means, by its `data.code`; any other refusal shows the executor's own sentence. */
   joinRefused: {
     'email-not-vouched': 'That isn’t the email you used for your Coasys ID. Check it and try again.',
     'agent-limit': 'Your Coasys ID has joined HoloFuel on as many computers as it can.',
@@ -74,6 +75,8 @@ export const COPY = {
     'joining-failed': 'HoloFuel didn’t accept this computer. Try again later.',
     'joining-unconfigured': 'Joining HoloFuel isn’t available yet.',
     'agent-signature-invalid': 'Check that this computer’s date and time are right, then try again.',
+    // The executor's own: the join would remove the wallet of another HoloFuel network, so the page asks first.
+    'replace-needed': 'This computer has a HoloFuel wallet from another network. Replacing it removes its HoloFuel and history from this computer. This can’t be undone.',
   } as Record<string, string>,
   setPrices: 'Set your prices',
   step2: 'Step 2 of 3',

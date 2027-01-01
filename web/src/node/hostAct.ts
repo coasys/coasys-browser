@@ -51,11 +51,17 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : 'The node did not do it';
 }
 
-/** The sentence for a refused join: ours for a refusal of identity services we know, else the executor's own. */
+/** The sentence for a refused join: ours for a refusal we know, else the executor's own. */
 export function joinRefusal(error: unknown): string {
   const data = error && typeof error === 'object' ? (error as { data?: { code?: unknown } | null }).data : undefined;
   const said = data && typeof data === 'object' ? data.code : undefined;
-  return (typeof said === 'string' && COPY.joinRefused[said]) || messageOf(error);
+  return (typeof said === 'string' && Object.hasOwn(COPY.joinRefused, said) && COPY.joinRefused[said]) || messageOf(error);
+}
+
+/** The executor refused because the join would remove the wallet of another network: `data.code` `replace-needed`. */
+export function joinNeedsReplace(error: unknown): boolean {
+  const data = error && typeof error === 'object' ? (error as { data?: { code?: unknown } | null }).data : undefined;
+  return !!data && typeof data === 'object' && data.code === 'replace-needed';
 }
 
 /**
@@ -75,6 +81,8 @@ export interface HostLink {
   url?: string;
   /** The picture after a deed, with `error` set when the node refused. */
   onRow?(row: Row): void;
+  /** The join's fields (`joining`, `joinError`, `joinNeedsId`, `joinReplace`) each time they change. Rows carry none of them. */
+  onJoin?(fields: Record<string, string>): void;
   onStop?(): void;
   /** `LAST` was written. The browser pokes the port so a waiting view sees it. */
   onTell?(): void;
@@ -92,21 +100,22 @@ export function openHostPort(call: Call, link: HostLink = {}) {
     link.onTell?.();
   };
   /** The join while it runs, and how the last one ended: the executor's sentence, and whether it lacks a Coasys ID. */
-  const joining = { running: false, error: '', needsId: false };
-  const joinFields = (): Row => ({
+  const joining = { running: false, error: '', needsId: false, replace: false };
+  /** Told at once, not with a picture: a picture waits on the wallet. */
+  const tellJoin = () => link.onJoin?.({
     joining: joining.running ? 'true' : 'false',
     joinError: joining.error,
     joinNeedsId: joining.needsId ? 'true' : 'false',
+    joinReplace: joining.replace ? 'true' : 'false',
   });
   const refresh = async (error?: string) => {
     if (!link.onRow) return;
     const row = await buildHostPicture((type, params) => call(type, params ?? {})).catch(() => null);
     if (!row) {
-      if (error || joining.running || joining.error) link.onRow({ ...(error ? { error } : {}), ...joinFields() });
+      if (error) link.onRow({ error });
       return;
     }
     if (error) row.error = error;
-    Object.assign(row, joinFields());
     link.onRow(row);
   };
   const fail = (name: string, n: number, error: unknown) => {
@@ -128,27 +137,32 @@ export function openHostPort(call: Call, link: HostLink = {}) {
       const email = String(values.email ?? '').trim();
       if (joining.running) return refusal('unavailable', COPY.joinWait);
       if (!email) {
-        Object.assign(joining, { error: COPY.joinNoEmail, needsId: false });
-        void refresh();
+        Object.assign(joining, { error: COPY.joinNoEmail, needsId: false, replace: false });
+        tellJoin();
         return refusal('invalid', COPY.joinNoEmail);
       }
     }
     const mine = ++ticket;
     const own = ownOf(call, link.url);
     if (name === 'join') {
-      Object.assign(joining, { running: true, error: '', needsId: false });
-      void refresh();
-      void call('runtime.unytJoin', { email: String(values.email).trim() }).then(
+      Object.assign(joining, { running: true, error: '', needsId: false, replace: false });
+      tellJoin();
+      // `replace` only after the page asked: the executor then removes the wallet of the other network.
+      const replace = values.replace === true || values.replace === 'true';
+      void call('runtime.unytJoin', { email: String(values.email).trim(), ...(replace ? { replace: true } : {}) }).then(
         () => {
-          joining.running = false;
           told(name, mine, node('OK'));
-          void refresh();
+          // The wait line stays until the picture of the joined node is there.
+          void refresh().finally(() => {
+            joining.running = false;
+            tellJoin();
+          });
         },
         (error) => {
           const what = joinRefusal(error);
-          Object.assign(joining, { running: false, error: what, needsId: joinNeedsId(error) });
+          Object.assign(joining, { running: false, error: what, needsId: joinNeedsId(error), replace: joinNeedsReplace(error) });
           told(name, mine, refusal('unavailable', what));
-          void refresh();
+          tellJoin();
         },
       );
     } else if (name === 'stop') {

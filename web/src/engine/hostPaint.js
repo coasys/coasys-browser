@@ -144,7 +144,7 @@ export async function paintHost(opts) {
   let thing = opts.thing;
   let pageId = String(thing.fields?.page ?? 'dashboard');
   let closed = false;
-  const port = openHostPort(call, { url: opts.rpc.url, onRow: (row) => opts.onRow?.(row), onStop: () => opts.onStop?.(), on: opts.rpc.on?.bind(opts.rpc) });
+  const port = openHostPort(call, { url: opts.rpc.url, onRow: (row) => opts.onRow?.(row), onJoin: (fields) => opts.onJoin?.(fields), onStop: () => opts.onStop?.(), on: opts.rpc.on?.bind(opts.rpc) });
   port.listen();
   const ask = (action) => JSON.stringify(port.act(JSON.parse(action)));
   eng.addPort('host', {

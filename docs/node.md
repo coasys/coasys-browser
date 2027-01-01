@@ -100,8 +100,11 @@ after `config-changed`. Somebody in a call or writing keeps the screen and gets 
 Paid hosting begins with "Join HoloFuel" on the page "Node" (`trees/host/node.tree`). It asks for one thing, the email address the
 Coasys ID of this computer was vouched with, and sends `runtime.unytJoin` with only that (`web/src/node/hostAct.ts`). The executor asks
 identity services for the joining proof itself; no hosting index, account or password is in between. While it joins, the button is off
-and a second press is not sent. A refusal of identity services that the browser knows by its `data.code` (`email-not-vouched`, `agent-limit`, `agent-already-joined`,
-`RATE_LIMITED`, `joining-failed`, `joining-unconfigured`) gets the sentence of `COPY.joinRefused`; any other refusal is shown as the executor said it. Where it says this computer has joined no Coasys ID (403,
+and a second press is not sent. The port tells the join's state at once (`onJoin`), and the layer shows every picture with it, the late
+one of the wallet included: a wallet that answers late neither holds back the wait line nor takes away a refusal. A join that would
+remove the wallet of another HoloFuel network (the executor's 409 with `data.code` `replace-needed`) says so, and "Replace wallet"
+sends `runtime.unytJoin` again with `replace: true`. A refusal of identity services that the browser knows by its `data.code` (`email-not-vouched`, `agent-limit`, `agent-already-joined`,
+`RATE_LIMITED`, `joining-failed`, `joining-unconfigured`, `agent-signature-invalid`, the executor's `replace-needed`) gets the sentence of `COPY.joinRefused`; any other refusal is shown as the executor said it. Where it says this computer has joined no Coasys ID (403,
 `membrane-required`, `membrane-invalid`), the desktop program adds where to make or restore one: Settings, "Your ID". Money stays held.
 
 `web/src/machine` is what no executor can answer when it is off: is it running, start, stop, the last lines of its log file, its data

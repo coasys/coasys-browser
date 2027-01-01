@@ -49,3 +49,23 @@ test('the room of a call has the same name for who begins it and who comes to it
   assert.equal(roomOf(await space.callKind('x:call'), 'x:call'), early);
   space.dispose();
 });
+
+test('a host that gave no answer about who it serves is asked again, and what it said holds meanwhile', async () => {
+  const answers: (boolean | undefined)[] = [undefined, true];
+  let asked = 0;
+  const writer = { shapes: () => true, may: () => ({ open: true }), knows: () => true, renames: () => false, members: async () => [], online: async () => [], broadcast: async () => true, hear: () => () => {}, carries: async () => ['signals', 'relay'], finder: () => ({ overlays: async () => [], lacks: async () => '' }),
+    serves: async () => { const a = answers[asked++]; await wait(20); if (a === undefined) throw { code: 503, message: 'busy' }; return a; } };
+  const reader = { me: 'did:me', onGap: () => () => {}, profile: () => null, watch: () => () => {}, shapes: async () => [of('we://CollectionBlock', 'CollectionBlock')], flows: async () => [], kinds: async () => ({ all: 1, unchecked: 0 }), query: async () => ({ rows: [], total: 0 }), links: async () => [], spaceName: async () => undefined, spaceLook: async () => undefined, classesOf: async () => ({}) };
+  const space = new Ad4mSpace(reader as never, { uuid: 'u', name: 'x', sharedUrl: 'neighbourhood://x' }, () => {}, writer as never);
+  const said = () => part(space.open('serves:["did:me"]')!, 'SERVED')?.[1];
+  said();
+  await wait(60);
+  assert.equal(said(), undefined, 'no answer is not a no');
+  assert.equal(asked, 1, 'and it is not asked all the time');
+  await wait(2100);
+  said();
+  await wait(60);
+  assert.equal(said(), true);
+  assert.equal(asked, 2);
+  space.dispose();
+});

@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('coasysHost', {
   choices: () => ipcRenderer.invoke('choices'),
   useModel: (id, others) => ipcRenderer.invoke('use-model', id, others),
   stopModel: () => ipcRenderer.invoke('stop-model'),
+  /** Asks, and on yes sets everything of this agent aside and starts the program again (`main.js`). */
+  logOut: () => ipcRenderer.invoke('log-out'),
   /** What is going on in the page that quitting would cut off. */
   holding: (what) => ipcRenderer.invoke('holding', what),
 });

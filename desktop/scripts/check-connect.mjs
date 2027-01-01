@@ -223,7 +223,7 @@ await d.keyboard.press('Enter');
 await d.waitForTimeout(800);
 ok('an address without https is refused, and why', /https/.test(await main()), await main());
 await go('Invite');
-await act('New invitation', 'Mira', '3');
+await act('Create invite', 'Mira', '3');
 const link = await until(() => d.locator('[data-copy]').getAttribute('data-copy'));
 ok('an invitation is a link to the page of Coasys ID, with the secret where no server sees it', link?.startsWith(`${SITE}/invite#host=`) && link.includes(encodeURIComponent(node)), [link, await main()]);
 await shot('14-invitation');

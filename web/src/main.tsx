@@ -861,6 +861,7 @@ sheets.who = () => accountEarly?.who();
 sheets.redraw = () => { plane.swap(); tell(); };
 sheets.anew = () => { layerOpen()?.close(); void doorway.anew(); };
 sheets.at = () => { const d = device(); return d && { name: d.name, says: SAYS[d.state] }; };
+sheets.leaveProgram = host?.logOut;
 sheets.kept = { list: () => remembered(localStorage), forget: () => { localStorage.clear(); sessionStorage.clear(); doorway.logOut(false, true); } };
 world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
 world.unread = (id) => { const { source, address, field, make, word } = split(id); return !field && !make && word === undefined && (address ? unread.is(source, address) : plane.current === world.root && unread.places(source).size > 0); };
@@ -1171,6 +1172,7 @@ const account = new Account({
   named,
   offline,
   program: () => Boolean(host),
+  programOut: host?.logOut,
   signedIn: () => carrier,
   live: () => shown === world,
   world,

@@ -12,7 +12,7 @@ import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, powerM
 
 import { freeAt, LITTLE, size } from './care.js';
 import { bring, logs as saveLogs, save } from './copy.js';
-import { ownFolder } from './folder.js';
+import { asideName, ownFolder, setAside, wishAside } from './folder.js';
 import { ask } from './line.js';
 import { keyringOnBus, passphrase } from './key.js';
 import { devices, MAC, macMenu } from './mac.js';
@@ -40,6 +40,8 @@ const extra = UNIVERSE === 'local' && process.env.COASYS_BROWSER_STORE ? { AD4M_
 const ORIGIN = 'coasys-browser://app';
 const ours = (url) => url === ORIGIN || url.startsWith(`${ORIGIN}/`);
 
+// Somebody logged out: their folder is set aside before anything in it is opened.
+const { failed: notAside } = setAside(UNIVERSE);
 let folder;
 try {
   folder = ownFolder(UNIVERSE);
@@ -244,6 +246,31 @@ answer('choices', async () => models.choices((await ask(node.access, 'ai.localSt
 answer('use-model', told((id, others) => models.use(String(id ?? ''), (others ?? []).map(String))));
 answer('stop-model', () => models.stop());
 answer('holding', (what) => void (held = String(what ?? '')));
+/** When the person said yes to logging out. */
+let loggedOut;
+let asking = false;
+/** Takes nothing from the page. */
+answer('log-out', async () => {
+  if (asking || leaving) return;
+  asking = true;
+  try {
+    const when = new Date();
+    const hosting = node.state.phase === 'running' && (await ask(node.access, 'user.multiUserEnabled', {}, 1500).catch(() => false)) === true;
+    const what = [
+      'Coasys Browser starts again and asks for a Coasys ID.',
+      `\nEverything of the present one (spaces, keys, settings, downloaded models) is set aside on this computer, not deleted, in this folder:\n${asideName(folder.root, when)}`,
+      ...(held || hosting || identity.window() ? [''] : []),
+      ...(held ? ['You leave the call.'] : []),
+      ...(hosting ? ['Hosting ends: the people who have their agent here can not reach it any more.'] : []),
+      ...(identity.window() ? ['The step in the window of your ID is given up.'] : []),
+    ];
+    if (!(await sure('Log out?', what, 'Log out'))) return;
+    loggedOut = when;
+    again();
+  } finally {
+    asking = false;
+  }
+});
 const again = () => { app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE, args: process.argv.slice(1) } : {}); leaving = true; app.quit(); };
 /** The four calls of the identity window, for that window only. */
 for (const [channel, f] of [['start', () => identity.start()], ['step', async (input) => { const s = await identity.step(input); await remember(s); if (input?.kind === 'wait-email-check') identity.window()?.focus(); return s; }], ['cancel', () => identity.cancel()], ['finish', () => identity.finish()]]) handleFromWindow(ipcMain, () => identity.window(), isIdentityPage, `identity-flow-${channel}`, (_e, ...args) => f(...args));
@@ -262,6 +289,7 @@ app.whenReady().then(() => {
   prepare();
   open();
   ready = true;
+  if (notAside) void dialog.showMessageBox(win, { type: 'warning', message: 'You are not logged out', detail: `${notAside}\n\nNothing was changed.` });
   watchRoom();
   setInterval(watchRoom, 30_000);
   node.start().catch((e) => console.error(e.message));
@@ -303,6 +331,10 @@ app.on('before-quit', (e) => {
   win?.hide();
   identity.window()?.destroy();
   models.stop();
-  void node.end().catch(() => {}).then(() => app.exit(0));
+  // The wish to set the folder aside is written only once nothing uses the folder any more.
+  void node.end()
+    .then(() => loggedOut && wishAside(folder, loggedOut))
+    .catch((e) => loggedOut && dialog.showErrorBox('You are not logged out', `${e.message}\n\nNothing was changed.`))
+    .then(() => app.exit(0));
 });
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { leaving = true; app.quit(); });

@@ -113,6 +113,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-talk.mjs                      # the chat of every shared place
     AD4M_WORLD=… MODEL_PORT=… node scripts/check-ask.mjs          # the line at the bottom: two people, and the agent with a scripted model; after a new world-talk.mjs
     AD4M_WORLD=… VOICES=… node scripts/check-said.mjs             # the transcript at the side, in and after a call, needs the same
+    AD4M_WORLD=… node scripts/check-export.mjs                    # the transcript taken out of the app, all of 1,100 lines, wide and on a phone; after a new world-talk.mjs
     AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
     AD4M_WORLD=… MODEL_PORT=… node scripts/check-keep.mjs         # Keep on a slow node, one that refuses, and one that does not answer; after world-suggest.mjs
     AD4M_WORLD=… LINE_PORT=… node scripts/measure-bridge.mjs --slow          # to work over a line that takes its time (`line.mjs`): open, come back, write; alone
@@ -165,6 +166,7 @@ the key and a computer that was linked (`signin-world.mjs`), and a node that is 
     node scripts/check-identity-walls.mjs                 # the identity window imports nothing of the page, a tree or a view, and builds no HTML from a string
     node scripts/identity-tests.mjs                       # We's tests of the identity window: screens, the window, the theme, devices
     TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check.mjs                 # needs a display; APP=….AppImage for the packed one
+    TEST_HOME=… node desktop/scripts/check-logout.mjs [pictures]                  # log out, the start after it, and a program that died in between
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-newid.mjs [pictures]       # a new identity
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-connect.mjs [pictures]     the whole way, with a second person
     TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-ways.mjs [pictures]        with an ID that was made on the site

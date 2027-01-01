@@ -128,14 +128,22 @@ pending and the errors. No endpoint key is in it, and it is not another row in t
 
 What is about other people on this node stands on a page of its own, one row in the list ("Your host"): a group of the description
 that has a `PAGE`. `web/src/node/host.ts` puts several calls together: how it stands (`trees/node/host.tree` draws it), the address
-and its check, the link of an invitation. Money is read there and never sent. Memory, processor and disk are measured by the
+and its check, the link of an invite and the list of them. Money is read there and never sent. Memory, processor and disk are measured by the
 program (`desktop/electron/load.js`); a page in a web browser says that it can not.
 
 - **The address for others** is written to `public_origins` together with the addresses of this computer. As soon as one is named
   no other counts, so without them the owner would be shut out of the page on the own computer.
 - **The check** goes there as a guest does, over https and the socket, with no key. It is made from this computer: it does not
   prove that people elsewhere get through.
-- **An invitation** is a link to `/invite` of the sign-in page (`VITE_CONNECT`), host and secret behind the `#`.
+- **An invite** is a link to `/invite` of the sign-in page (`VITE_CONNECT`), host and secret behind the `#`:
+  `https://<site>/invite#host=<origin>&secret=<secret>`, the form `ad4m host invite create` (AD4M #2346) writes too. "Create invite" asks for who
+  it is for and for how many days (1 to 30, 7 when empty), calls `host.createInvite`, and shows the link once with "Copy the link". Without an
+  address for others the host in the link is this computer's own, and the words say that it works only here. `readInvite` reads a link back:
+  one with the host in its query (the older form, which a server logs), without a host or a secret, with a host or a secret twice, or with a
+  host that is not https or this computer, is no invite. "Invites" (`invites`) lists `host.listInvites` newest first with one word for each:
+  Cancelled, Used, Expired or Open, in that order; one whose expiry is missing or no number is Expired. A list shows only the title of a
+  row, so its title (`said`) is who it is for and that word, "Sam · Open until Jan 7, 2027"; opened, it has its expiry and the day it was made. Only an open one has "Cancel invite" (`host.revokeInvite`, with the row's id as
+  `inviteId`). Who used one is not shown.
 - **Spaces of guests** are in the executor's list for its operator, with their names. The browser leaves them out.
 
 ## From a web browser to the node of the program
@@ -156,6 +164,14 @@ AppImage. The executor is the one AD4M's CI built for the commit in `desktop/exe
 - **The ID** is made, restored or linked in a window of its own (`desktop/identity`, the screens in `desktop/identity/portal`), with its own session, scheme and preload.
   The keeper of the master key is AD4M's `ad4m-custody`, a process beside the node (`scripts/keeper.mjs` builds it from the same commit). It has a folder of its own here and is not
   let near the keyring: We's development app has its keys there under the same names. The page hears how a step ended, and what is public.
+- **A hosted device** is added under "Your ID" with "Add a hosted device", where the master key is on this computer. The person pastes an
+  invite link or the host's address (`hostedStep` in `web/src/machine/host.ts`). A link opens the window on
+  `{ kind: 'add-hosted-device', host: { kind: 'address', url: <host> }, invite: <secret> }`, and the keeper skips its own invite screen;
+  a link that cannot be read ("That invite link isn't complete. Ask the host for a new one.") opens nothing, and so does any other text with a `#`
+  or a `secret=` in it: it may hold a secret, and the window shows an address. An address opens the step
+  without `invite`, and a host that wants one asks for it in the window. `identityWindow.js` lets `invite` through only as text. The
+  keeper reads `invite` from AD4M #2346 on (the pinned one is its merge): an older one ignores it and asks for the invite in the window, and it cannot read a link of
+  the `#host=…&secret=…` form there.
 - **Copies** (`copy.js`): everything in one file, sealed with a password. **Care** (`care.js`): too little room, and data of a newer version, are said before the
   node is started on it.
 - **The database** a new node begins with comes along empty, made by the packed executor (`scripts/empty.mjs`): that was most of a first start.
@@ -172,6 +188,19 @@ A new space can begin with the shapes and flows of a tree (`BEGINNINGS` in `scen
 as We makes them (`scripts/coasys-shapes.mjs`): that one is offered first, and "State of affairs" can be taken beside it with one press.
 
 How it is packed and checked: [checks.md](checks.md#the-program).
+
+### Log out of the program
+
+"Log out" stands at the end of Me and in This app. One question comes first, in a window of the system, and names the folder. On "Log out" the node, the keeper and all they started are ended and waited for. Only then a note of that wish is written into the folder, and the program starts again. The new start renames the folder to `<folder>-set-aside-YYYY-MM-DD-HHMM` before it opens anything in it, and then begins as a first start does (`setAside` in `folder.js`). Nothing is deleted, nothing is written over, and only a folder with our mark is moved. The page passes no path. A program that dies in between does it at its next start. When the rename fails, the program says so and stays logged in.
+
+What a log out does not do: it takes this computer off nobody's list of devices (remove it from another device of yours), and it frees no room on the disk.
+
+**To go back to an earlier one**, there is no button. Quit the program. Rename the present folder to something else, then rename the set-aside one to the plain name, for example:
+
+    mv ~/.coasys-browser-dev ~/.coasys-browser-dev-other
+    mv ~/.coasys-browser-dev-set-aside-2026-12-31-1246 ~/.coasys-browser-dev
+
+Its passphrase is sealed with the same keyring entry, so it opens on the same computer and user.
 
 ## A new ID, from the program
 

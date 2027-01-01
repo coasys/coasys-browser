@@ -109,12 +109,52 @@ async function checkAddress(o: Own): Promise<unknown> {
 
 /** What follows the `#` goes to no server, so nobody learns who was invited to which node. */
 export const inviteLink = (host: string, secret?: string): string => `${doorAt}/invite#${new URLSearchParams({ host, ...(secret ? { secret } : {}) })}`;
+/** What a host makes a secret of: base64url, as `ad4m-custody` reads it, with room for a longer one. */
+const SECRET = /^[A-Za-z0-9_-]{1,512}$/;
+const webUrl = (text: string): URL | undefined => { try { const u = new URL(text); return /^https?:$/.test(u.protocol) && !u.username && !u.password ? u : undefined; } catch { return undefined; } };
+/** Text meant as an invite link, read or not: a web address whose path is `/invite`. */
+export const looksLikeInvite = (text: string): boolean => webUrl(text.trim())?.pathname.replace(/\/+$/, '') === '/invite';
+/**
+ * The host and the secret of an invite link, the inverse of `inviteLink` and of `ad4m host invite create`. Undefined for
+ * anything else: the older form with the host in the query (a server would log it), no host or no secret, a host or a
+ * secret twice, a host with a password in it, a host that is neither https nor this computer's own.
+ */
+export function readInvite(text: string): { host: string; secret: string } | undefined {
+  const url = webUrl(text.trim());
+  if (!url || !looksLikeInvite(url.href) || url.searchParams.has('host') || url.searchParams.has('secret')) return undefined;
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  // Two of one is no link the host made: which of them it meant can not be told.
+  if (fragment.getAll('host').length > 1 || fragment.getAll('secret').length > 1) return undefined;
+  const host = webUrl(fragment.get('host') ?? '');
+  const secret = fragment.get('secret') ?? '';
+  if (!host || !SECRET.test(secret) || (host.protocol !== 'https:' && !LOCAL.test(host.hostname))) return undefined;
+  return { host: host.origin, secret };
+}
 async function invite(o: Own, v: Row): Promise<unknown> {
   const days = v.expiresInDays === undefined || v.expiresInDays === '' ? 7 : Number(v.expiresInDays);
-  if (!(Number.isInteger(days) && days >= 1 && days <= 30)) throw no('From 1 to 30 days');
+  if (!(Number.isInteger(days) && days >= 1 && days <= 30)) throw no('Choose a whole number of days, from 1 to 30.');
   const address = others(await configOf(o));
   const { secret } = (await o.rpc.call('host.createInvite', { note: v.note || null, expiresInDays: days })) as { secret: string };
-  return `${inviteLink(address ?? o.rpc.url, secret)} This link is shown once, and is good for one person and ${days} ${days === 1 ? 'day' : 'days'}. ${address ? 'Give it to nobody else.' : 'It works only on this computer, because this host has no address for others yet.'}`;
+  return `${inviteLink(address ?? o.rpc.url, secret)} Copy it now. It isn't shown again. It lets one person join, for ${days} ${days === 1 ? 'day' : 'days'}.${address ? '' : ' It works only on this computer until you give this host an address.'}`;
+}
+/** An invite as `host.listInvites` answers it: `expiresAt` in seconds. */
+interface InviteView { id: string; createdAt: number; expiresAt: number; usedBy?: string | null; revoked: boolean; note?: string | null }
+/** One word for where an invite stands, the same as `ad4m host invite list` and WE say it. One with no expiry that can be read is not open. */
+export function inviteState(i: InviteView, now = Date.now()): 'Cancelled' | 'Used' | 'Expired' | 'Open' {
+  return i.revoked ? 'Cancelled' : i.usedBy ? 'Used' : !Number.isFinite(i.expiresAt) || i.expiresAt * 1000 <= now ? 'Expired' : 'Open';
+}
+/** A day in words; nothing for a time that can not be read. */
+const dateOf = (seconds: number): string => (Number.isFinite(seconds) ? new Date(seconds * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+/** The invites, newest first, in words. A list shows only the title of each (`said`): who it is for and where it stands. Only an open one can be cancelled (`_open`). */
+async function invites(o: Own): Promise<Row[]> {
+  const all = (await o.rpc.call('host.listInvites')) as InviteView[];
+  const now = Date.now();
+  return [...all].sort((a, b) => b.createdAt - a.createdAt).map((i) => {
+    const state = inviteState(i, now);
+    const note = i.note || 'No note';
+    const until = dateOf(i.expiresAt);
+    return { id: i.id, said: `${note} · ${state === 'Open' ? `Open until ${until}` : state}`, note, state, until, made: dateOf(i.createdAt), _open: state === 'Open' };
+  });
 }
 
 /** The page in a web browser gets the address and no key: its owner signs in there as anywhere, with an ID this node belongs to. */
@@ -143,7 +183,7 @@ interface Policy { signup: 'anyone' | 'by_invite' | 'no_one'; maxTenants?: numbe
 export interface Load { memory?: number; processor?: number; free?: number; data?: number; since?: number }
 /** What the executor calls a host nobody gave a name. */
 const NAMELESS = 'This executor';
-const WHO = { anyone: 'Everybody who has the address may join', by_invite: 'Who has an invitation may join', no_one: 'Nobody new may join' };
+const WHO = { anyone: 'Everybody who has the address may join', by_invite: 'Who has an invite may join', no_one: 'Nobody new may join' };
 
 async function host(o: Own): Promise<Row> {
   const { rpc, kept } = o;
@@ -197,7 +237,7 @@ async function host(o: Own): Promise<Row> {
   const minute = (n: unknown) => (n === undefined ? 'measuring' : `${String(n)} a minute`);
   const numbers = [
     { key: 'people', what: 'People', value: String(active.length), note: [`${online.length} here now`, waiting.length ? `${waiting.length} waiting` : '', policy.maxTenants ? `at most ${policy.maxTenants}` : 'no limit'].filter(Boolean).join(', '), go: 'Tenant' },
-    { key: 'invites', what: 'Invitations', value: String(open.length), note: open.length ? 'still good, and used by nobody' : 'none is open', go: 'Invite' },
+    { key: 'invites', what: 'Invites', value: String(open.length), note: open.length ? 'open, not used yet' : 'none open', go: 'Invite' },
     { key: 'spaces', what: 'Spaces', value: String(c.ad4m_perspectives_open ?? spaces.length), note: users.length ? `${users.reduce((s, u) => s + u.perspectiveCount, 0)} of guests, ${mine.length} yours` : `${mine.filter((s) => s.sharedUrl).length} of them shared`, go: 'Perspective' },
     { key: 'load', what: 'Processor', value: load.processor === undefined ? '–' : `${load.processor} %`, note: load.processor !== undefined ? 'of one core' : load.memory === undefined ? 'only the app itself can measure it' : 'measuring', go: '' },
     { key: 'memory', what: 'Memory', value: load.memory === undefined ? '–' : bytes(load.memory), note: load.memory === undefined ? 'only the app itself can measure it' : 'taken by the host', go: '' },
@@ -229,5 +269,5 @@ function hostScreen(o: Own): Promise<Row> {
   return buildHostPicture((type, params) => o.rpc.call(type, params ?? {}));
 }
 
-export const HOST_READS = { host, reach, hostScreen };
+export const HOST_READS = { host, reach, hostScreen, invites };
 export const HOST_DEEDS = { setAddress, checkAddress, invite, fromWeb };

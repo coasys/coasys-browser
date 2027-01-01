@@ -71,7 +71,7 @@ interface User {
 /** Same three sentences as the host page. A missing policy says nothing, and the tree keeps its own line. */
 const WHO: Record<string, string> = {
   anyone: 'Everybody who has the address may join',
-  by_invite: 'Who has an invitation may join',
+  by_invite: 'Who has an invite may join',
   no_one: 'Nobody new may join',
 };
 

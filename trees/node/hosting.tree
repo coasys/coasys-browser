@@ -15,7 +15,7 @@ VIEW
         we:text
           PROP ( NAME variant, VALUE "heading-lg" )
           PROP ( NAME data-who, VALUE true )
-          TEXT ( EXPR "thing.values.policy.signup == 'anyone' ? 'Everybody' : thing.values.policy.signup == 'by_invite' ? 'Who has an invitation' : 'Nobody'" )
+          TEXT ( EXPR "thing.values.policy.signup == 'anyone' ? 'Everybody' : thing.values.policy.signup == 'by_invite' ? 'Who has an invite' : 'Nobody'" )
         we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${count(thing.values.tenants)} here now${thing.values.policy.maxTenants ? `, at most ${thing.values.policy.maxTenants}` : ''}`" ) )
       we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "What it costs them" )
       IF

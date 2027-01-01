@@ -105,3 +105,11 @@ test('who is on the other side of the space is said, and it is news when they tu
   assert.equal(b.a.list()[0]!.back, undefined);
   a.a.stop(); b.a.stop();
 });
+test('who is in a call and still on the way to its host says so, and it is heard', async () => {
+  const s = space();
+  const [a, b] = [s.one('did:a', 'x'), s.one('did:b', 'y')];
+  await a.a.be({ path: [] });
+  await b.a.be({ path: [], call: { id: 'c1', at: '[]', how: 'comes' } });
+  assert.equal(a.a.list()[0].call?.how, 'comes');
+  a.a.stop(); b.a.stop();
+});

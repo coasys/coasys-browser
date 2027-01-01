@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { after, type Going, together, wayWords } from '../src/calls/ways';
+import { after, awaits, type Because, type Going, misses, PATIENT, returns, together, wayLine, wayWords } from '../src/calls/ways';
 
 const at = (how: Going['how'], turn = 0): Going => ({ how, turn });
 test('without a choice one who goes directly takes all along', () => {
@@ -30,18 +30,18 @@ test('who can not go through the node takes the choice and stays, and then all d
   assert.deepEqual(together(on, [stays], true), stays);
 });
 test('the words at the switch', () => {
-  const on = wayWords('relay', ['signals', 'relay'], false);
+  const on = wayWords('relay', ['signals', 'relay']);
   assert.equal(on.via, true);
   assert.equal(on.viaFixed, false);
   assert.equal(on.viaSays, 'Through the host.');
   assert.equal(on.viaNo, '');
-  const grey = wayWords('mesh', ['signals'], false);
+  const grey = wayWords('mesh', ['signals']);
   assert.equal(grey.viaFixed, true);
   assert.match(grey.viaSays, /Only when everybody in the call is at the same host/);
-  assert.equal(wayWords('mesh', ['signals', 'shut'], false).viaFixed, false);
-  assert.match(wayWords('mesh', ['signals', 'shut'], false, 'mine').viaNo, /stays direct/);
-  assert.equal(wayWords('relay', ['relay'], false).viaFixed, true);
-  assert.match(wayWords('relay', ['relay'], false).viaSays, /no signals/);
+  assert.equal(wayWords('mesh', ['signals', 'shut']).viaFixed, false);
+  assert.match(wayWords('mesh', ['signals', 'shut'], undefined, 'mine').viaNo, /stays direct/);
+  assert.equal(wayWords('relay', ['relay']).viaFixed, true);
+  assert.match(wayWords('relay', ['relay']).viaSays, /no signals/);
 });
 test('the call bar says through the host, and why that line is grey', () => {
   const here = new URL('.', import.meta.url);
@@ -66,8 +66,42 @@ test('one from another host takes everybody to the direct way, and it stays so w
   assert.deepEqual(together(at('relay', 2), [at('mesh', 0)], false), at('mesh', 2));
 });
 test('the switch is grey as long as the node does not serve everybody in the call', () => {
-  const grey = wayWords('mesh', ['signals', 'relay'], false, undefined, false);
+  const grey = wayWords('mesh', ['signals', 'relay'], undefined, undefined, false);
   assert.equal(grey.viaFixed, true);
   assert.equal(grey.viaGrey, 'Only when everybody in the call is at the same host');
-  assert.equal(wayWords('mesh', ['signals', 'relay'], false, undefined, true).viaFixed, false);
+  assert.equal(wayWords('mesh', ['signals', 'relay'], undefined, undefined, true).viaFixed, false);
+});
+
+test('a slow host is waited for, as long as the call goes through it', () => {
+  // This host answers some calls in 3 to 8 seconds.
+  assert.equal(awaits(undefined, [], 8000), true);
+  assert.equal(awaits(undefined, [at('relay')], 8000), true);
+  assert.equal(awaits(undefined, [], PATIENT), false);
+  // Its word is there, whatever it is; or somebody goes directly, and then it makes no difference.
+  assert.equal(awaits(true, [], 0), false);
+  assert.equal(awaits(false, [], 0), false);
+  assert.equal(awaits(undefined, [at('mesh')], 0), false);
+});
+test('a word that came too late still counts while nobody else is in the call', () => {
+  assert.equal(returns(at('mesh'), 'late', true, true), true);
+  assert.equal(returns(at('mesh'), 'late', true, false), false, 'nobody is cut off for it');
+  assert.equal(returns(at('mesh'), 'late', undefined, true), false);
+  assert.equal(returns(at('mesh'), 'late', false, true), false);
+  assert.equal(returns(at('mesh', 1), 'late', true, true), false, 'somebody has chosen');
+  for (const why of ['elsewhere', 'silent', 'apart', 'failed', 'theirs', 'chosen', undefined] as (Because | undefined)[]) assert.equal(returns(at('mesh'), why, true, true), false, why);
+});
+test('who is still on the way to the host is not missed there', () => {
+  assert.equal(misses([{ who: 'a', going: { ...at('relay'), comes: true } }], []), false);
+  assert.equal(misses([{ who: 'a', going: at('relay') }], []), true);
+  assert.equal(misses([{ who: 'a', going: at('relay') }], ['a']), false);
+});
+test('it is said why a call goes directly, in one sentence, and the line for the console names nobody', () => {
+  const says = (because?: Because, served = true) => wayWords('mesh', ['signals', 'relay'], because, undefined, served).viaSays;
+  assert.equal(says('silent'), 'Directly between you: no sound came through the host.');
+  assert.equal(says('late'), 'Directly between you: the host did not answer in time.');
+  assert.equal(says(), 'Directly between you.');
+  // The reason of now goes before the one of then.
+  assert.equal(says('elsewhere', false), 'Directly between you. Only when everybody in the call is at the same host');
+  assert.equal(wayWords('relay', ['signals', 'relay'], 'late').viaSays, 'Through the host.');
+  assert.equal(wayLine({ how: 'mesh', turn: 0, because: 'late', carries: ['signals', 'relay'] }, 1, 10_000), 'Call: directly (late). 1 in it, the space carries signals and relay, the host serves them: not known, waited 10.0 s, choice 0');
 });

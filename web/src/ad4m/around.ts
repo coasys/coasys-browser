@@ -18,7 +18,7 @@ export interface Air {
   faced?(did: string, face: string): void;
 }
 /** `path`: the addresses from the space inwards. `on`: the thing there they look at. `hidden`: they are in the call, and where they look is not said. `back`: they look at the other side of the space, its DNA. `call`: the one they are in, and where it is. */
-export interface Where { path: string[]; on?: string; back?: boolean; hidden?: boolean; call?: { id: string; at: string; note?: string; /** By which way their sound goes: `relay` of a node, or `mesh`, from person to person. */ how?: string; /** The number of the choice that is about. */ turn?: number }; }
+export interface Where { path: string[]; on?: string; back?: boolean; hidden?: boolean; call?: { id: string; at: string; note?: string; /** By which way their sound goes: `relay` of a node, or `mesh`, from person to person. `comes`: by the node, and there is no line to it yet. */ how?: string; /** The number of the choice that is about. */ turn?: number }; }
 export interface Point { on: string; x: number; y: number }
 export interface Seen extends Where { did: string; device: string; point?: Point }
 
@@ -113,7 +113,7 @@ export class Around {
       if (!had && this.seen.size >= MOST) continue;
       if (text(said.f) && said.f.length < 40) this.air.faced?.(author, said.f);
       const [id, at, note, how, turn] = Array.isArray(said.c) ? said.c : [];
-      const next = { did: author, device: source, path: said.p.slice(0, DEEP) as string[], ...(text(said.l) && said.l ? { on: said.l } : {}), ...(said.b === true ? { back: true } : {}), ...(said.h === true ? { hidden: true } : {}), ...(text(id) && text(at) ? { call: { id, at, ...(text(note) && note ? { note } : {}), ...(how === 'relay' || how === 'mesh' ? { how } : {}), ...(Number.isSafeInteger(turn) && (turn as number) > 0 && (turn as number) < 1e6 ? { turn: turn as number } : {}) } } : {}), at: now, n: said.n, point: had?.point, pointAt: had?.pointAt ?? 0, pointN: had?.pointN ?? 0 };
+      const next = { did: author, device: source, path: said.p.slice(0, DEEP) as string[], ...(text(said.l) && said.l ? { on: said.l } : {}), ...(said.b === true ? { back: true } : {}), ...(said.h === true ? { hidden: true } : {}), ...(text(id) && text(at) ? { call: { id, at, ...(text(note) && note ? { note } : {}), ...(how === 'relay' || how === 'mesh' || how === 'comes' ? { how } : {}), ...(Number.isSafeInteger(turn) && (turn as number) > 0 && (turn as number) < 1e6 ? { turn: turn as number } : {}) } } : {}), at: now, n: said.n, point: had?.point, pointAt: had?.pointAt ?? 0, pointN: had?.pointN ?? 0 };
       const there = had && JSON.stringify([had.path, had.call]) === JSON.stringify([next.path, next.call]);
       const same = there && had.on === next.on && had.back === next.back && had.hidden === next.hidden;
       // Who went elsewhere points at nothing here.

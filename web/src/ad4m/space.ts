@@ -2108,17 +2108,19 @@ export class Ad4mSpace implements PageSource {
   }
 
   /** Those who were asked about, by the address of the question. */
-  private serving = new Map<string, { yes: boolean; at: number }>();
+  private serving = new Map<string, { /** Nothing: there was no answer yet. */ yes?: boolean; /** When it is asked again. */ till: number }>();
   private served(address: string): Tree {
     const had = this.serving.get(address);
-    if (this.writer && this.handle.sharedUrl && (!had || Date.now() - had.at > SERVED_FOR)) {
+    if (this.writer && this.handle.sharedUrl && !this.busy.has(address) && (!had || Date.now() >= had.till)) {
       this.ask(address, async () => {
-        const yes = await this.writer!.serves(this.handle.uuid, JSON.parse(address.slice(SERVED.length)) as string[]);
-        this.serving.set(address, { yes, at: Date.now() });
+        const yes = await this.writer!.serves(this.handle.uuid, JSON.parse(address.slice(SERVED.length)) as string[]).catch(() => undefined);
+        // What it said before holds while it does not answer.
+        this.serving.set(address, { yes: yes ?? this.serving.get(address)?.yes, till: Date.now() + (yes === undefined ? RETRY.first : SERVED_FOR) });
         this.log.push({ address });
+        if (yes === undefined) setTimeout(() => (this.log.push({ address }), this.tell()), RETRY.first);
       });
     }
-    return n('GROUP', null, n('NAME', address), had ? n('SERVED', had.yes) : pending);
+    return n('GROUP', null, n('NAME', address), had?.yes === undefined ? pending : n('SERVED', had.yes));
   }
 
   private askCarries(): void {

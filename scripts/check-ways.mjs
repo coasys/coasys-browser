@@ -85,7 +85,7 @@ async function shut() {
   await enter(tomas, 'Call');
   await enter(lev, 'Join');
   ok('one gets nothing through the node: both go directly by themselves', (await go(two, 'direct')) && (await all(two)), [await way(tomas), await way(lev)]);
-  ok('and it is said why', /came through this node/.test((await way(tomas))[1]), await way(tomas));
+  ok('and it is said why', /no sound came through the host/.test((await way(tomas))[1]), await way(tomas));
   await press(tomas, 'via');
   await tomas.page.waitForTimeout(300);
   ok('switched on there it says that it stays direct', /stays direct/.test((await way(tomas))[1]) && (await all(two)), await way(tomas));

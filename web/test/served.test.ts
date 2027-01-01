@@ -5,7 +5,7 @@ import { NOUNS } from '../src/node/description';
 import { NodeSource } from '../src/node/source';
 
 /** A host. `old`: it does not know the question by agents. Of the agents it serves `did:me` and `did:guest`; one of the members is elsewhere. */
-const host = { old: false, signals: true, shut: false, asked: [] as string[] };
+const host = { old: false, /** It has too much to do, and answers this many of the questions about agents with a mistake. */ fails: 0, signals: true, shut: false, asked: [] as string[] };
 class Line {
   static readonly OPEN = 1;
   readyState = 0;
@@ -21,6 +21,7 @@ class Line {
     if (type === 'neighbourhood.hasTelepresence') return void answer({ result: host.signals });
     if (type === 'sfu.servesAllMembers') return void answer({ result: false });
     if (type === 'sfu.servesAgents') {
+      if (host.fails > 0) return host.fails--, void answer({ error: { code: 503, message: 'SFU service not yet available' } });
       const dids = (params.params ?? params).dids ?? [];
       return void answer(host.old ? { error: { code: 400, message: `Unknown type: ${type}` } } : { result: dids.length > 0 && dids.every((d) => ['did:me', 'did:guest'].includes(d)) });
     }
@@ -33,10 +34,10 @@ class Line {
   }
 }
 
-async function at(old: boolean, signals: boolean, does: (source: NodeSource) => Promise<void>, shut = false): Promise<void> {
+async function at(old: boolean, signals: boolean, does: (source: NodeSource) => Promise<void>, shut = false, fails = 0): Promise<void> {
   const was = globalThis.WebSocket;
   globalThis.WebSocket = Line as never;
-  Object.assign(host, { old, signals, shut, asked: [] });
+  Object.assign(host, { old, signals, shut, fails, asked: [] });
   const source = await NodeSource.open(shut ? 'https://host.example' : 'http://127.0.0.1:1', 'a', () => {}, { all: false, closed: false });
   try { await does(source); } finally { source.rpc.close(); globalThis.WebSocket = was; }
 }
@@ -62,3 +63,10 @@ test('a host whose address for calls can not be reached from here never carries,
   at(false, true, async (source) => {
     assert.deepEqual(await source.records.carries('u'), ['signals', 'shut']);
   }, true));
+
+test('a host that fails at the question once still carries, and no answer is not a no', () =>
+  at(false, true, async (source) => {
+    assert.deepEqual(await source.records.carries('u'), ['signals', 'relay']);
+    await assert.rejects(source.records.serves('u', ['did:me']));
+    assert.equal(await source.records.serves('u', ['did:me']), true);
+  }, false, 2));

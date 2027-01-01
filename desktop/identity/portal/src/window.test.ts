@@ -345,13 +345,13 @@ describe('the enter-offer screen', () => {
   });
 
   it('shows the link the person gave again, with the error, and sends it on Continue', async () => {
-    const sent = await open({ screen: 'enter-offer', error: 'that offer has expired', link: 'coasys:offer:1:x' });
-    expect(document.querySelector<HTMLInputElement>('input[type=text]')!.value).toBe('coasys:offer:1:x');
+    const sent = await open({ screen: 'enter-offer', error: 'that offer has expired', link: 'coasys:offer:2:x' });
+    expect(document.querySelector<HTMLInputElement>('input[type=text]')!.value).toBe('coasys:offer:2:x');
     expect(document.body.textContent).toContain('that offer has expired');
     Array.from(document.querySelectorAll('button'))
       .find((b) => b.textContent === 'Continue')!
       .click();
-    expect(sent).toEqual([{ kind: 'offer', link: 'coasys:offer:1:x' }]);
+    expect(sent).toEqual([{ kind: 'offer', link: 'coasys:offer:2:x' }]);
   });
 });
 
@@ -631,7 +631,7 @@ describe('a link to hand over', () => {
 
   const offer = (bot: boolean): Screen => ({
     screen: 'offer',
-    link: 'coasys:offer:1:' + 'x'.repeat(300),
+    link: 'coasys:offer:2:' + 'x'.repeat(300),
     qrSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
     expires: Date.now() / 1000 + 300,
     bot,
@@ -678,7 +678,7 @@ describe('a link to hand over', () => {
   it('says "Copied" only after the clipboard takes the link', async () => {
     const writeText = vi.fn(() => Promise.resolve());
     const { copy, link, problem } = await copyWith({ writeText });
-    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^coasys:offer:1:/));
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^coasys:offer:2:/));
     expect(copy.textContent).toBe('Copied');
     expect(link.hidden).toBe(true);
     expect(problem.hidden).toBe(true);
@@ -689,7 +689,7 @@ describe('a link to hand over', () => {
     expect(copy.textContent).toBe('Copy link');
     expect(problem.hidden).toBe(false);
     expect(link.hidden).toBe(false);
-    expect(link.textContent).toMatch(/^coasys:offer:1:/);
+    expect(link.textContent).toMatch(/^coasys:offer:2:/);
   });
 
   it('shows the link to copy by hand when there is no clipboard', async () => {

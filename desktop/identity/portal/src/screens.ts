@@ -221,7 +221,7 @@ export type StepInput =
   | { kind: 'change-email' }
   | { kind: 'confirm'; name?: string; keepMaster?: boolean; thisName?: string }
   | { kind: 'code'; code: string }
-  /** The offer link or `coasys:offer:1:` string `enter-offer` was given. Not a custody step: only
+  /** The offer link or `coasys:offer:2:` string `enter-offer` was given. Not a custody step: only
    *  the phone shows `enter-offer`. */
   | { kind: 'offer'; link: string }
   | { kind: 'wait-link' }

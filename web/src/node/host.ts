@@ -116,13 +116,15 @@ const webUrl = (text: string): URL | undefined => { try { const u = new URL(text
 export const looksLikeInvite = (text: string): boolean => webUrl(text.trim())?.pathname.replace(/\/+$/, '') === '/invite';
 /**
  * The host and the secret of an invite link, the inverse of `inviteLink` and of `ad4m host invite create`. Undefined for
- * anything else: the older form with the host in the query (a server would log it), no host or no secret, a host with a
- * password in it, a host that is neither https nor this computer's own.
+ * anything else: the older form with the host in the query (a server would log it), no host or no secret, a host or a
+ * secret twice, a host with a password in it, a host that is neither https nor this computer's own.
  */
 export function readInvite(text: string): { host: string; secret: string } | undefined {
   const url = webUrl(text.trim());
   if (!url || !looksLikeInvite(url.href) || url.searchParams.has('host') || url.searchParams.has('secret')) return undefined;
   const fragment = new URLSearchParams(url.hash.slice(1));
+  // Two of one is no link the host made: which of them it meant can not be told.
+  if (fragment.getAll('host').length > 1 || fragment.getAll('secret').length > 1) return undefined;
   const host = webUrl(fragment.get('host') ?? '');
   const secret = fragment.get('secret') ?? '';
   if (!host || !SECRET.test(secret) || (host.protocol !== 'https:' && !LOCAL.test(host.hostname))) return undefined;
@@ -137,11 +139,12 @@ async function invite(o: Own, v: Row): Promise<unknown> {
 }
 /** An invite as `host.listInvites` answers it: `expiresAt` in seconds. */
 interface InviteView { id: string; createdAt: number; expiresAt: number; usedBy?: string | null; revoked: boolean; note?: string | null }
-/** One word for where an invite stands, the same as `ad4m host invite list` and WE say it. */
+/** One word for where an invite stands, the same as `ad4m host invite list` and WE say it. One with no expiry that can be read is not open. */
 export function inviteState(i: InviteView, now = Date.now()): 'Cancelled' | 'Used' | 'Expired' | 'Open' {
-  return i.revoked ? 'Cancelled' : i.usedBy ? 'Used' : i.expiresAt * 1000 <= now ? 'Expired' : 'Open';
+  return i.revoked ? 'Cancelled' : i.usedBy ? 'Used' : !Number.isFinite(i.expiresAt) || i.expiresAt * 1000 <= now ? 'Expired' : 'Open';
 }
-const dateOf = (seconds: number): string => new Date(seconds * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+/** A day in words; nothing for a time that can not be read. */
+const dateOf = (seconds: number): string => (Number.isFinite(seconds) ? new Date(seconds * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 /** The invites, newest first, in words. A list shows only the title of each (`said`): who it is for and where it stands. Only an open one can be cancelled (`_open`). */
 async function invites(o: Own): Promise<Row[]> {
   const all = (await o.rpc.call('host.listInvites')) as InviteView[];

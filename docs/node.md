@@ -131,10 +131,11 @@ program (`desktop/electron/load.js`); a page in a web browser says that it can n
   `https://<site>/invite#host=<origin>&secret=<secret>`, the form `ad4m host invite create` (AD4M #2346) writes too. "Create invite" asks for who
   it is for and for how many days (1 to 30, 7 when empty), calls `host.createInvite`, and shows the link once with "Copy the link". Without an
   address for others the host in the link is this computer's own, and the words say that it works only here. `readInvite` reads a link back:
-  one with the host in its query (the older form, which a server logs), without a host or a secret, or with a host that is not https or this
-  computer, is no invite. "Invites" (`invites`) lists `host.listInvites` newest first with one word for each: Cancelled, Used, Expired or Open,
-  in that order. A list shows only the title of a row, so its title (`said`) is who it is for and that word, "Sam · Open until Jan 7,
-  2027"; opened, it has its expiry and the day it was made. Only an open one has "Cancel invite" (`host.revokeInvite`). Who used one is not shown.
+  one with the host in its query (the older form, which a server logs), without a host or a secret, with a host or a secret twice, or with a
+  host that is not https or this computer, is no invite. "Invites" (`invites`) lists `host.listInvites` newest first with one word for each:
+  Cancelled, Used, Expired or Open, in that order; one whose expiry is missing or no number is Expired. A list shows only the title of a
+  row, so its title (`said`) is who it is for and that word, "Sam · Open until Jan 7, 2027"; opened, it has its expiry and the day it was made. Only an open one has "Cancel invite" (`host.revokeInvite`, with the row's id as
+  `inviteId`). Who used one is not shown.
 - **Spaces of guests** are in the executor's list for its operator, with their names. The browser leaves them out.
 
 ## From a web browser to the node of the program
@@ -158,9 +159,10 @@ AppImage. The executor is the one AD4M's CI built for the commit in `desktop/exe
 - **A hosted device** is added under "Your ID" with "Add a hosted device", where the master key is on this computer. The person pastes an
   invite link or the host's address (`hostedStep` in `web/src/machine/host.ts`). A link opens the window on
   `{ kind: 'add-hosted-device', host: { kind: 'address', url: <host> }, invite: <secret> }`, and the keeper skips its own invite screen;
-  a link that cannot be read ("That invite link isn't complete. Ask the host for a new one.") opens nothing. An address opens the step
+  a link that cannot be read ("That invite link isn't complete. Ask the host for a new one.") opens nothing, and so does any other text with a `#`
+  or a `secret=` in it: it may hold a secret, and the window shows an address. An address opens the step
   without `invite`, and a host that wants one asks for it in the window. `identityWindow.js` lets `invite` through only as text. The
-  keeper reads `invite` from AD4M #2346 on: an older one ignores it and asks for the invite in the window, and it cannot read a link of
+  keeper reads `invite` from AD4M #2346 on (the pinned one is its merge): an older one ignores it and asks for the invite in the window, and it cannot read a link of
   the `#host=…&secret=…` form there.
 - **Copies** (`copy.js`): everything in one file, sealed with a password. **Care** (`care.js`): too little room, and data of a newer version, are said before the
   node is started on it.

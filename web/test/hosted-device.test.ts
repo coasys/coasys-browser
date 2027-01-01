@@ -15,6 +15,19 @@ test('a pasted invite link opens the window on its host, with its secret; anythi
   assert.throws(() => hostedStep('  '), /Paste the invite link, or the host's address\./);
 });
 
+test('a paste that is almost an invite, with a secret in it, is refused and never becomes the address', () => {
+  const almost = [
+    'coasys.id/invite#host=https%3A%2F%2Fh.example&secret=s3cret', // no scheme
+    'https://coasys.id/invites#host=https%3A%2F%2Fh.example&secret=s3cret', // another path
+    'https://me:pw@coasys.id/invite#host=https%3A%2F%2Fh.example&secret=s3cret', // userinfo
+    'h.example/?secret=s3cret', 'https://h.example/#s3cret', 'h.example#s3cret',
+    'https://coasys.id/invite#host=https%3A%2F%2Fh.example&secret=s3cret&secret=other', // a secret twice
+    'https://coasys.id/invite#host=https%3A%2F%2Fh.example&host=https%3A%2F%2Fevil.example&secret=s3cret', // a host twice
+  ];
+  for (const text of almost) assert.throws(() => hostedStep(text), (e: Error) => e.message === "That invite link isn't complete. Ask the host for a new one." && !e.message.includes('s3cret'), text);
+  for (const address of ['https://h.example', 'h.example:12001', 'http://127.0.0.1:12000/']) assert.deepEqual(hostedStep(address), { kind: 'add-hosted-device', host: { kind: 'address', url: address } }, address);
+});
+
 /** The identity, with its master key on this computer, and a bridge that hears which step the window was opened on. */
 async function holder(how: 'done' | 'cancelled' | 'failed' = 'done') {
   const state = { phase: 'running', words: '', facts: {}, person: { did: 'did:key:z6Mk', holdsMaster: { index: 0 }, blocked: null, pending: null, masterWaiting: false, unsent: false, encMismatch: false, anotherCopy: false, devices: [], requests: [] } };
@@ -34,6 +47,9 @@ test('Add a hosted device takes the invite link, and the window shows the rest',
   assert.deepEqual(asked, [{ kind: 'add-hosted-device', host: { kind: 'address', url: 'https://host.example' }, invite: 's1' }]);
   await assert.rejects(deed.run({ link: 'https://coasys.id/invite#secret=s1' }), /isn't complete/);
   assert.equal(asked.length, 1, 'a link that is not complete opens no window');
+  await assert.rejects(deed.run({ link: 'coasys.id/invite#host=https%3A%2F%2Fh.example&secret=s1' }), /isn't complete/);
+  assert.equal(asked.length, 1, 'nor does one without its scheme: its secret is not sent to the window as an address');
+  assert.doesNotMatch(JSON.stringify(asked), /secret=/);
   assert.match(String(await (await holder('cancelled')).deed.run({ link: 'host.example' })), /nothing was changed/);
   await assert.rejects((await holder('failed')).deed.run({ link: 'host.example' }), /The window said why/);
 });

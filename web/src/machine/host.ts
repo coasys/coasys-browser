@@ -10,14 +10,15 @@ import { looksLikeInvite, readInvite } from '../node/host';
 /**
  * The step of the identity window that adds a hosted device, from what the person pasted: an invite link gives the host
  * and its secret, and custody skips its own invite screen. Anything else is the host's address, as custody reads it
- * (`hosted::host_url`); a host that wants an invite then asks for one in the window.
+ * (`hosted::host_url`); a host that wants an invite then asks for one in the window. Text with a `#` or a `secret=` in it
+ * that is no invite is refused: it may hold a secret, and an address is shown in the window.
  */
 export function hostedStep(text: string): { kind: 'add-hosted-device'; host: { kind: 'address'; url: string }; invite?: string } {
   const typed = text.trim();
   if (!typed) throw new Error("Paste the invite link, or the host's address.");
   const invite = readInvite(typed);
   if (invite) return { kind: 'add-hosted-device', host: { kind: 'address', url: invite.host }, invite: invite.secret };
-  if (looksLikeInvite(typed)) throw new Error("That invite link isn't complete. Ask the host for a new one.");
+  if (looksLikeInvite(typed) || typed.includes('#') || /secret=/i.test(typed)) throw new Error("That invite link isn't complete. Ask the host for a new one.");
   return { kind: 'add-hosted-device', host: { kind: 'address', url: typed } };
 }
 

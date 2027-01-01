@@ -1,7 +1,7 @@
 {
  "name": "This node",
  "whatFor": "The program that carries your spaces and speaks for you",
- "commit": "a537e3db4d9fdb160cc33a68c10970f22346ba79",
+ "commit": "991b68d981a794583e5b7753a63cd5c4667f106a",
  "keptBy": "me",
  "keptWhat": "Whoever runs this machine decides",
  "inside": {
@@ -2435,6 +2435,7 @@
      "method": "host.revokeInvite",
      "label": "Cancel invite",
      "kind": "delete",
+     "idParam": "inviteId",
      "needs": {
       "field": "_open",
       "why": "only an open invite can be cancelled"

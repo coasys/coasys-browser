@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { offered } from '../src/engine/can.ts';
+import { textOf, type Tree } from '../src/engine/tree.ts';
 import { NOUNS } from '../src/node/description.ts';
+import { NodeSource } from '../src/node/source.ts';
 import { DEEDS, READS } from '../src/node/own.ts';
 import { bytes, counters, HOST_DEEDS, HOST_READS, inviteLink, inviteState, looksLikeInvite, near, publicAddress, readInvite } from '../src/node/host.ts';
 
@@ -36,6 +39,11 @@ test('an invite link is read back to its host and secret, in the form the host C
     'https://coasys.id/invite#host=http%3A%2F%2Fh.example&secret=abc', 'https://coasys.id/invite#host=https%3A%2F%2Fa%3Ab%40h.example&secret=abc', 'https://coasys.id/invite#host=https%3A%2F%2Fh.example&secret=has%20space',
     'https://coasys.id/i#abc', 'h.example', '',
   ]) assert.equal(readInvite(bad), undefined, bad);
+  // A host or a secret twice: which one the host meant can not be told.
+  for (const twice of [
+    'https://coasys.id/invite#host=https%3A%2F%2Fh.example&host=https%3A%2F%2Fother.example&secret=abc', 'https://coasys.id/invite#host=https%3A%2F%2Fh.example&secret=abc&secret=def',
+    'https://coasys.id/invite#host=https%3A%2F%2Fh.example&secret=abc&host=https%3A%2F%2Fh.example',
+  ]) assert.equal(readInvite(twice), undefined, twice);
   assert.equal(looksLikeInvite('https://coasys.id/invite#host=x'), true);
   for (const no of ['h.example', 'https://h.example', 'https://coasys.id/invites', 'ftp://coasys.id/invite']) assert.equal(looksLikeInvite(no), false, no);
 });
@@ -46,6 +54,8 @@ test('an invite is cancelled, used, expired or open, in that order', () => {
   assert.equal(inviteState({ ...i, expiresAt: now / 1000 }, now), 'Expired');
   assert.equal(inviteState({ ...i, usedBy: 'tenant-1', expiresAt: 1 }, now), 'Used');
   assert.equal(inviteState({ ...i, usedBy: 'tenant-1', revoked: true }, now), 'Cancelled');
+  // An expiry that is missing or no number is not open: `NaN <= now` would say it is.
+  for (const expiresAt of [undefined, null, 'soon', Number.NaN, Infinity]) assert.equal(inviteState({ ...i, expiresAt } as never, now), 'Expired', String(expiresAt));
 });
 /** An `Own` whose executor answers `host.*` from a list of invites, as `rpc_host.rs` does. */
 function hostOf(list: Record<string, unknown>[], origins?: string[]) {
@@ -94,4 +104,40 @@ test('the list of invites is read and acted on by this file, with the calls the 
   const [row] = (await HOST_READS.invites(o)) as Record<string, unknown>[];
   assert.deepEqual(Object.keys(row).filter((k) => !k.startsWith('_')).sort(), Object.keys(noun.fields!).sort(), 'each word of a row has a field, and each field a word');
   assert.equal(noun.title, 'said', 'a list shows the title of each row, and that says where the invite stands');
+});
+
+/** The host's own page over a line in memory: it answers `host.listInvites` with these, and notes every call. */
+function invitesAt(list: Record<string, unknown>[]) {
+  const calls: [string, unknown][] = [];
+  const rpc = {
+    url: 'http://127.0.0.1:12000',
+    call: async (type: string, p?: unknown) => (calls.push([type, p]), type === 'host.listInvites' ? list : type === 'host.revokeInvite' ? true : null),
+    on() {}, onBack() {}, watch() {}, close() {},
+  };
+  const source: NodeSource = Reflect.construct(NodeSource, [rpc, { role: 'operator', local: true, operatorSource: 'credential' }, () => {}, { all: false, closed: false }]);
+  return { source, calls };
+}
+const actOn = (address: string, name: string): Tree => ['EMIT', null, false, [['OP', 'act', false, [['ARG', address, false, []], ['ARG', name, false, []], ['ARG', null, false, [['OBJECT', null, false, []]]]]]]];
+test('an open invite offers Cancel invite, and cancelling it sends its id as inviteId; a used, expired or cancelled one does not', async () => {
+  const late = Date.now() / 1000 + 86_400;
+  const { source, calls } = invitesAt([
+    { id: 'open-1', createdAt: 4, expiresAt: late, revoked: false, usedBy: null, note: 'Sam' },
+    { id: 'used-1', createdAt: 3, expiresAt: late, revoked: false, usedBy: 'tenant-1', note: 'Kim' },
+    { id: 'gone-1', createdAt: 2, expiresAt: 150, revoked: false, usedBy: null, note: 'Ana' },
+    { id: 'cut-1', createdAt: 1, expiresAt: late, revoked: true, usedBy: null, note: null },
+    { id: 'odd-1', createdAt: 0, revoked: false, usedBy: null, note: 'Lee' },
+  ]);
+  try {
+    source.open('Invite');
+    await new Promise((done) => setImmediate(done));
+    const cancel = (id: string) => offered(source.open(`Invite/${id}`)!).find((a) => a.name === 'revoke');
+    assert.equal(cancel('open-1')?.label, 'Cancel invite');
+    assert.equal(textOf(source.open('Invite/odd-1')!, 'NAME'), 'Lee · Expired', 'an invite with no expiry that can be read says Expired, and no day');
+    for (const id of ['used-1', 'gone-1', 'cut-1', 'odd-1']) assert.equal(cancel(id), undefined, id);
+    assert.notEqual(source.act(actOn('Invite/open-1', 'revoke'))[0], 'REFUSAL');
+    await new Promise((done) => setImmediate(done));
+    assert.deepEqual(calls.filter(([type]) => type === 'host.revokeInvite'), [['host.revokeInvite', { inviteId: 'open-1' }]]);
+    for (const id of ['used-1', 'gone-1', 'cut-1', 'odd-1']) assert.equal(source.act(actOn(`Invite/${id}`, 'revoke'))[0], 'REFUSAL', id);
+    assert.equal(calls.filter(([type]) => type === 'host.revokeInvite').length, 1, 'nothing else was cancelled');
+  } finally { source.close(); }
 });

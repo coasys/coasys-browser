@@ -88,13 +88,24 @@ handler map (`map.json`, by `scripts/node-map.mjs`). No file outside `web/src/no
 
 A list that grows at its end (a field of `TYPE lines`) has one component, `lines.ts`. Hosting and wallet are drawn by views that are
 trees (`trees/node/`), as if the node had brought them; "As a plain list" shows the same without. What moves money, and what joins or
-resets the wallet, is offered with the node's own question and is not sent from here (`held` in the description).
+resets the wallet, is offered with the node's own question and is not sent from here (`held` in the description). The one join that is
+sent is that of host mode, below.
 
 While a node on this computer is open for others, its operator has host mode: the host pages over all of the window
 (`web/src/node/hostSurface.ts`). `web/src/node/hostFollow.ts` puts it up and takes it down when the switch changes. Switched in this
 page, the settings close and it is there at once, on the page "Node"; "Host pages" in My host leads back to it. Switched by another window
 or client, the executor sends no event, so `user.multiUserEnabled` is read again every few seconds, on focus, on a line that came back and
 after `config-changed`. Somebody in a call or writing keeps the screen and gets one line with "Open the host pages".
+
+Paid hosting begins with "Join HoloFuel" on the page "Node" (`trees/host/node.tree`). It asks for one thing, the email address the
+Coasys ID of this computer was vouched with, and sends `runtime.unytJoin` with only that (`web/src/node/hostAct.ts`). The executor asks
+identity services for the joining proof itself; no hosting index, account or password is in between. While it joins, the button is off
+and a second press is not sent. The port tells the join's state at once (`onJoin`), and the layer shows every picture with it, the late
+one of the wallet included: a wallet that answers late neither holds back the wait line nor takes away a refusal. A join that would
+remove the wallet of another HoloFuel network (the executor's 409 with `data.code` `replace-needed`) says so, and "Replace wallet"
+sends `runtime.unytJoin` again with `replace: true`. A refusal of identity services that the browser knows by its `data.code` (`email-not-vouched`, `agent-limit`, `agent-already-joined`,
+`RATE_LIMITED`, `joining-failed`, `joining-unconfigured`, `agent-signature-invalid`, the executor's `replace-needed`) gets the sentence of `COPY.joinRefused`; any other refusal is shown as the executor said it. Where it says this computer has joined no Coasys ID (403,
+`membrane-required`, `membrane-invalid`), the desktop program adds where to make or restore one: Settings, "Your ID". Money stays held.
 
 `web/src/machine` is what no executor can answer when it is off: is it running, start, stop, the last lines of its log file, its data
 folder, its version. The same three calls. A web page has none and says so; `?machine=1` in the build for the checks has one that is not real.

@@ -12,7 +12,7 @@
   - `trees/data/tool-library.tree` and `trees/data/field-guide.tree`: the sample content of the Tool Library and Field Guide cartridges. `trees/host/tool-library.tree`, `field-guide.tree` and `coasys.tree`: the names and icons of those templates' views, and invented people.
   - `trees/themes/glow-dark.tree` and `glow-light.tree`: Coasys Glow from `packages/templates/cartridges/src/coasys-core/themes.ts` at `2b6d9f20ef07f8efbd087e8236335277cb0eb409` (coasys/we#880), by Josh Field; the roles under `browser` are ours. `glow.tree`: the first theme of the Coasys app's bundle at `0e712f95e`. `moss.tree` and `workshop.tree`: the themes of the Field Guide and Tool Library cartridges.
   - `trees/node/ai-setup.tree`: translated from `packages/templates/shell/src/appSettings/ai.ts` and `AiSettings.schema.ts` at `9f8a2f31a` (branch dev), then changed here.
-  - The pages of a host in `trees/host` (`dashboard`, `users`, `wallet` and the others) say the sentences of We's `HostMode.schema.ts`.
+  - The pages of a host in `trees/host` (`dashboard`, `users`, `wallet` and the others) say the sentences of We's `HostMode.schema.ts`, but for the card "Join HoloFuel", whose sentences are ours.
   - `trees/bundles/affairs.tree`: the goal of We's bundle "Project management", with its address and predicates.
 - `web/src/ad4m/discussion.json`: the kinds, notes and flows of the Coasys app, made from We's own code by `scripts/coasys-shapes.mjs` at the commit it names.
 - `crates/engine/src/functions.rs`: written after We's TypeScript (`schema-system/expressions/src/functions.ts`, `schema-system/shared/src/spanningForest.ts`). MIT, same copyright.

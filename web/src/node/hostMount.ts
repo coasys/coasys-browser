@@ -35,6 +35,7 @@ export async function mountHostViews(opts: {
   thing: HostThing;
   rpc: { url?: string; call(type: string, params?: Record<string, unknown>): Promise<unknown>; on?(heard: (type: string, payload: Record<string, unknown>) => void): void };
   onRow?(row: Record<string, unknown>): void;
+  onJoin?(fields: Record<string, string>): void;
   view(page: string): string;
   onPage(page: string): void;
   onStop(): void;
@@ -49,7 +50,7 @@ export async function mountHostViews(opts: {
   let thing = opts.thing;
   let pageName = thing.fields.page ?? 'dashboard';
   let closed = false;
-  const port = openHostPort(call, { url: opts.rpc.url, onRow: opts.onRow, onStop: () => opts.onStop(), onTell: () => pokeAll('host'), on: opts.rpc.on?.bind(opts.rpc) });
+  const port = openHostPort(call, { url: opts.rpc.url, onRow: opts.onRow, onJoin: opts.onJoin, onStop: () => opts.onStop(), onTell: () => pokeAll('host'), on: opts.rpc.on?.bind(opts.rpc) });
   port.listen();
   addPort('host', {
     open: () => null,

@@ -45,6 +45,7 @@ type Paint = (opts: {
   onPage(page: string): void;
   onStop(): void;
   onRow?(row: Record<string, unknown>): void;
+  onJoin?(fields: Record<string, string>): void;
 }) => Promise<Painter>;
 
 let trees: HostTreeText[] = [];
@@ -111,10 +112,12 @@ export async function mountHosting(parent: HTMLElement, rpc: HostRpc & { url?: s
   current?.close();
 
   let row: Record<string, unknown> = {};
+  /** The port's join fields. Every row is shown with them: the first picture, its late wallet picture, the port's. */
+  let join: Record<string, string> = {};
   let page = 'dashboard';
   const narrow = narrowNow(opts.narrow);
   const nodeAddress = here ?? '';
-  const thing = () => thingFrom(row, { page, narrow: narrow ? 'true' : 'false', node: nodeAddress });
+  const thing = () => thingFrom({ ...row, ...join }, { page, narrow: narrow ? 'true' : 'false', node: nodeAddress, carried: opts.carried === true ? 'true' : 'false' });
   const saved: Saved[] = [];
   const layer = document.createElement('div');
   layer.setAttribute('data-host-layer', 'true');
@@ -159,7 +162,12 @@ export async function mountHosting(parent: HTMLElement, rpc: HostRpc & { url?: s
     row = next;
     painter?.update(thing());
   };
-  handle = { mounted: true, close, page: () => page, picture: () => row };
+  const onJoin = (fields: Record<string, string>) => {
+    if (closed || mine !== generation) return;
+    join = fields;
+    painter?.update(thing());
+  };
+  handle = { mounted: true, close, page: () => page, picture: () => ({ ...row, ...join }) };
   row = await buildHostPicture((type, params) => rpc.call(type, params ?? {}), opts.now, { known: { session: session as Record<string, unknown>, enabled: enabledRaw }, onWallet: apply });
   if (mine !== generation || closed) return (close(), absent());
   page = shownPage(row.free === 'true', takeFromSettings() || hostingRequested(search, opts.checks) ? 'node' : 'dashboard');
@@ -183,9 +191,9 @@ export async function mountHosting(parent: HTMLElement, rpc: HostRpc & { url?: s
   if (browser) {
     const { mountHostViews } = await import('./hostMount');
     if (mine !== generation || closed) return (close(), absent());
-    painter = await mountHostViews({ rail, page: main, trees: list, thing: thing(), rpc, view: hostView, onPage, onStop: close, onRow: apply });
+    painter = await mountHostViews({ rail, page: main, trees: list, thing: thing(), rpc, view: hostView, onPage, onStop: close, onRow: apply, onJoin });
   } else if (opts.paint) {
-    painter = await opts.paint({ rail, page: main, trees: list, thing: thing(), rpc, view: hostView, onPage, onStop: close, onRow: apply });
+    painter = await opts.paint({ rail, page: main, trees: list, thing: thing(), rpc, view: hostView, onPage, onStop: close, onRow: apply, onJoin });
   } else {
     close();
     throw new Error('host mode has no painter');

@@ -41,7 +41,6 @@ function fx(over) {
       role: 'operator',
       did: 'did:op',
       email: over.email ?? '',
-      stage: over.stage,
       modeConfirmed: over.modeConfirmed,
       setupDone: over.setupDone,
       verified: over.verified,
@@ -54,26 +53,29 @@ function fx(over) {
     balance: over.balance === null ? null : balance,
     history: over.history ?? history,
     config: over.address === false ? noAddress : address,
+    joinRefusal: over.joinRefusal ?? null,
   };
 }
 
-const ready = { joined: true, modeConfirmed: true, setupDone: true, verified: true, stage: 'ready', ratesUnsaved: true, pricesConfirmed: false };
+const ready = { joined: true, modeConfirmed: true, setupDone: true, verified: true, ratesUnsaved: true, pricesConfirmed: false };
 const shots = [
   { n: '01', name: 'dashboard-paid', page: 'dashboard', fx: fx(ready) },
-  { n: '02', name: 'dashboard-free', page: 'dashboard', fx: fx({ free: true, joined: false, modeConfirmed: true, setupDone: true, verified: true, stage: 'signed-out', ratesUnsaved: false, pricesConfirmed: true }) },
+  { n: '02', name: 'dashboard-free', page: 'dashboard', fx: fx({ free: true, joined: false, modeConfirmed: true, setupDone: true, verified: true, ratesUnsaved: false, pricesConfirmed: true }) },
   { n: '03', name: 'users', page: 'users', fx: fx(ready) },
   { n: '04', name: 'prices', page: 'prices', fx: fx(ready) },
   { n: '05', name: 'wallet', page: 'wallet', fx: fx(ready) },
-  { n: '06', name: 'node-mode', page: 'node', fx: fx({ joined: false, modeConfirmed: false, setupDone: false, verified: false, stage: 'signed-out', ratesUnsaved: false, pricesConfirmed: false }) },
-  { n: '07', name: 'node-account', page: 'node', fx: fx({ joined: false, modeConfirmed: true, setupDone: false, verified: false, stage: 'signed-out', ratesUnsaved: false, pricesConfirmed: false, address: false }) },
-  { n: '08', name: 'node-verify', page: 'node', fx: fx({ joined: false, modeConfirmed: true, setupDone: false, verified: false, stage: 'verify', email: 'ada@host.example', ratesUnsaved: false, pricesConfirmed: false }) },
-  { n: '09', name: 'node-join', page: 'node', fx: fx({ joined: false, modeConfirmed: true, setupDone: false, verified: false, stage: 'ready', ratesUnsaved: false, pricesConfirmed: false }) },
-  { n: '10', name: 'node-prices', page: 'node', fx: fx({ joined: true, modeConfirmed: true, setupDone: false, verified: false, stage: 'ready', ratesUnsaved: true, pricesConfirmed: false }) },
-  { n: '11', name: 'node-reach', page: 'node', fx: fx({ joined: true, modeConfirmed: true, setupDone: false, verified: false, stage: 'ready', ratesUnsaved: false, pricesConfirmed: true, address: false, rates: [{ description: 'llm', label: 'LLM', priceInHOT: 0.05, per: 'per token', saved: true }] }) },
+  { n: '06', name: 'node-mode', page: 'node', fx: fx({ joined: false, modeConfirmed: false, setupDone: false, verified: false, ratesUnsaved: false, pricesConfirmed: false }) },
+  { n: '07', name: 'node-join', page: 'node', fx: fx({ joined: false, modeConfirmed: true, setupDone: false, verified: false, ratesUnsaved: false, pricesConfirmed: false, address: false }) },
+  // The executor's sentence for an email the Coasys ID was not vouched with (rust-executor/src/unyt_join.rs).
+  { n: '08', name: 'node-join-refused', page: 'node', join: 'bob@example.com', fx: fx({ joined: false, modeConfirmed: true, setupDone: false, verified: false, ratesUnsaved: false, pricesConfirmed: false, joinRefusal: { code: 403, message: 'that email is not the one this Coasys ID was vouched with: join with the email address you vouched with', data: { code: 'email-not-vouched', correlationId: 'c-1' } } }) },
+  { n: '09', name: 'node-join-no-id', page: 'node', join: 'ada@example.com', fx: fx({ joined: false, modeConfirmed: true, setupDone: false, verified: false, ratesUnsaved: false, pricesConfirmed: false, joinRefusal: { code: 403, message: 'this executor must join a Coasys ID first (`ad4m-executor claim` or `ad4m-executor link-code`): its main agent has no identity whose membrane identity services accept' } }) },
+  { n: '09b', name: 'node-join-replace', page: 'node', join: 'ada@example.com', fx: fx({ joined: false, modeConfirmed: true, setupDone: false, verified: false, ratesUnsaved: false, pricesConfirmed: false, joinRefusal: { code: 409, message: 'an alliance cell for DNA uhC0k-old is installed and this provision is for uhC0k-new: joining removes it and its local source chain. Pass replace: true to do that', data: { code: 'replace-needed' } } }) },
+  { n: '10', name: 'node-prices', page: 'node', fx: fx({ joined: true, modeConfirmed: true, setupDone: false, verified: false, ratesUnsaved: true, pricesConfirmed: false }) },
+  { n: '11', name: 'node-reach', page: 'node', fx: fx({ joined: true, modeConfirmed: true, setupDone: false, verified: false, ratesUnsaved: false, pricesConfirmed: true, address: false, rates: [{ description: 'llm', label: 'LLM', priceInHOT: 0.05, per: 'per token', saved: true }] }) },
   { n: '12', name: 'node-ready', page: 'node', fx: fx({ ...ready, ratesUnsaved: false, pricesConfirmed: true, rates: [{ description: 'llm', label: 'LLM', priceInHOT: 0.05, per: 'per token', saved: true }] }) },
   { n: '13', name: 'stop', page: 'stop', fx: fx(ready) },
   { n: '14', name: 'rail-paid-open', page: 'dashboard', open: true, fx: fx(ready) },
-  { n: '15', name: 'rail-free-open', page: 'dashboard', open: true, fx: fx({ free: true, joined: false, modeConfirmed: true, setupDone: true, verified: true, stage: 'signed-out', ratesUnsaved: false, pricesConfirmed: true }) },
+  { n: '15', name: 'rail-free-open', page: 'dashboard', open: true, fx: fx({ free: true, joined: false, modeConfirmed: true, setupDone: true, verified: true, ratesUnsaved: false, pricesConfirmed: true }) },
   { n: '16', name: 'wallet-no-payout', page: 'wallet', fx: fx({ ...ready, balance: null, history: [] }) },
 ];
 
@@ -118,6 +120,7 @@ try {
       await context.addInitScript((data) => {
         window.__coasysRpc = {
           async call(type) {
+            if (type === 'runtime.unytJoin' && data.joinRefusal) throw data.joinRefusal;
             const table = {
               'user.currentSession': data.session,
               'user.multiUserEnabled': true,
@@ -156,6 +159,11 @@ try {
         } else if (shot.open && w >= 640) {
           await page.hover('[data-host-rail]');
           await page.waitForTimeout(400);
+        }
+        if (shot.join) {
+          await page.locator('[data-host-join] input').fill(shot.join);
+          await page.click('[data-join]');
+          await page.waitForSelector('[data-join-error]', { timeout: 15_000 });
         }
         await page.waitForTimeout(200);
         await page.screenshot({ path: png });

@@ -1,11 +1,14 @@
 /**
  * What a host-mode tree sends. Money stays held: the call is not made.
  * The address and the check of it go through the host deeds, which keep this computer's own addresses.
+ * Joining HoloFuel is sent: `runtime.unytJoin` with the email the Coasys ID was vouched with. The executor asks
+ * identity services for the joining proof itself. A refusal it knows gets our sentence (`joinRefusal`), any other the executor's.
  * A deed answers twice, as the node source does: a receipt now, and `LAST` on `changes` when it settles.
  */
 import { buildHostPicture } from './hostPicture';
 import { HELD } from './hostMode';
 import { HOST_DEEDS } from './host';
+import { COPY } from './hostCopy';
 import type { Rpc } from './rpc';
 
 type Tree = [string, string | number | boolean | null, boolean, Tree[]];
@@ -48,10 +51,38 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : 'The node did not do it';
 }
 
+/** The sentence for a refused join: ours for a refusal we know, else the executor's own. */
+export function joinRefusal(error: unknown): string {
+  const data = error && typeof error === 'object' ? (error as { data?: { code?: unknown } | null }).data : undefined;
+  const said = data && typeof data === 'object' ? data.code : undefined;
+  return (typeof said === 'string' && Object.hasOwn(COPY.joinRefused, said) && COPY.joinRefused[said]) || messageOf(error);
+}
+
+/** The executor refused because the join would remove the wallet of another network: `data.code` `replace-needed`. */
+export function joinNeedsReplace(error: unknown): boolean {
+  const data = error && typeof error === 'object' ? (error as { data?: { code?: unknown } | null }).data : undefined;
+  return !!data && typeof data === 'object' && data.code === 'replace-needed';
+}
+
+/**
+ * The executor refused the join because it has joined no Coasys ID: it has no membrane for identity
+ * services (403 without a code), or identity services refused the one it sent (`membrane-required`,
+ * `membrane-invalid` in `data.code`).
+ */
+export function joinNeedsId(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const { code, data } = error as { code?: unknown; data?: { code?: unknown } | null };
+  const said = data && typeof data === 'object' ? data.code : undefined;
+  if (said === 'membrane-required' || said === 'membrane-invalid') return true;
+  return said === undefined && code === 403;
+}
+
 export interface HostLink {
   url?: string;
   /** The picture after a deed, with `error` set when the node refused. */
   onRow?(row: Row): void;
+  /** The join's fields (`joining`, `joinError`, `joinNeedsId`, `joinReplace`) each time they change. Rows carry none of them. */
+  onJoin?(fields: Record<string, string>): void;
   onStop?(): void;
   /** `LAST` was written. The browser pokes the port so a waiting view sees it. */
   onTell?(): void;
@@ -68,6 +99,15 @@ export function openHostPort(call: Call, link: HostLink = {}) {
     log.push(['HostScreen/-', tree]);
     link.onTell?.();
   };
+  /** The join while it runs, and how the last one ended: the executor's sentence, and whether it lacks a Coasys ID. */
+  const joining = { running: false, error: '', needsId: false, replace: false };
+  /** Told at once, not with a picture: a picture waits on the wallet. */
+  const tellJoin = () => link.onJoin?.({
+    joining: joining.running ? 'true' : 'false',
+    joinError: joining.error,
+    joinNeedsId: joining.needsId ? 'true' : 'false',
+    joinReplace: joining.replace ? 'true' : 'false',
+  });
   const refresh = async (error?: string) => {
     if (!link.onRow) return;
     const row = await buildHostPicture((type, params) => call(type, params ?? {})).catch(() => null);
@@ -91,11 +131,41 @@ export function openHostPort(call: Call, link: HostLink = {}) {
       void refresh('Name an address first');
       return refusal('invalid', 'Name an address first');
     }
-    const known = name === 'stop' || name === 'freeAccess' || name === 'setAddress' || name === 'checkAddress';
+    const known = name === 'stop' || name === 'freeAccess' || name === 'setAddress' || name === 'checkAddress' || name === 'join';
     if (!known) return refusal('not-found', `${name || 'that'}: not an action of this host`);
+    if (name === 'join') {
+      const email = String(values.email ?? '').trim();
+      if (joining.running) return refusal('unavailable', COPY.joinWait);
+      if (!email) {
+        Object.assign(joining, { error: COPY.joinNoEmail, needsId: false, replace: false });
+        tellJoin();
+        return refusal('invalid', COPY.joinNoEmail);
+      }
+    }
     const mine = ++ticket;
     const own = ownOf(call, link.url);
-    if (name === 'stop') {
+    if (name === 'join') {
+      Object.assign(joining, { running: true, error: '', needsId: false, replace: false });
+      tellJoin();
+      // `replace` only after the page asked: the executor then removes the wallet of the other network.
+      const replace = values.replace === true || values.replace === 'true';
+      void call('runtime.unytJoin', { email: String(values.email).trim(), ...(replace ? { replace: true } : {}) }).then(
+        () => {
+          told(name, mine, node('OK'));
+          // The wait line stays until the picture of the joined node is there.
+          void refresh().finally(() => {
+            joining.running = false;
+            tellJoin();
+          });
+        },
+        (error) => {
+          const what = joinRefusal(error);
+          Object.assign(joining, { running: false, error: what, needsId: joinNeedsId(error), replace: joinNeedsReplace(error) });
+          told(name, mine, refusal('unavailable', what));
+          tellJoin();
+        },
+      );
+    } else if (name === 'stop') {
       void call('user.setMultiUserEnabled', { enabled: false }).then(
         () => { told(name, mine, node('OK')); link.onStop?.(); },
         (error) => fail(name, mine, error),
